@@ -39,6 +39,26 @@ interface ApplicationCardWithDeleteProps {
   canMarkSubmitted?: boolean;
 }
 
+/** Plain-English stage names and the colour each stage carries across the app. */
+const STAGE_LABEL: Record<string, string> = {
+  FILLING: "In progress",
+  REVIEW_REQUIRED: "Ready to review",
+  NEEDS_INPUT: "Needs your input",
+  APPROVED: "Approved to submit",
+  SUBMITTED: "Submitted",
+  FAILED: "Stopped with a problem",
+  STOPPED: "Stopped",
+};
+const STAGE_BAR: Record<string, string> = {
+  FILLING: "bg-amber-500",
+  REVIEW_REQUIRED: "bg-amber-500",
+  NEEDS_INPUT: "bg-amber-500",
+  APPROVED: "bg-emerald-500",
+  SUBMITTED: "bg-emerald-500",
+  FAILED: "bg-red-500",
+  STOPPED: "bg-slate-400",
+};
+
 export function ApplicationCardWithDelete({
   id,
   grantName,
@@ -90,22 +110,23 @@ export function ApplicationCardWithDelete({
 
   return (
     <>
-      <Card className="group min-w-0 overflow-hidden transition-colors hover:bg-muted/50">
-        <CardContent className="flex min-w-0 flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <Card className="group relative min-w-0 overflow-hidden rounded-2xl py-0 transition-shadow hover:shadow-md">
+        <span className={`absolute inset-y-0 left-0 w-1.5 ${STAGE_BAR[displayStatus] ?? "bg-slate-300"}`} aria-hidden="true" />
+        <CardContent className="flex min-w-0 flex-col gap-3 p-4 pl-5 sm:flex-row sm:items-center sm:justify-between">
           <Link href={`/applications/${id}`} className="min-w-0 sm:flex-1">
             <div className="min-w-0">
-              <p className="break-words font-medium leading-snug">{grantName}</p>
+              <p className="break-words text-base font-bold leading-snug text-[#071a3a]">{grantName}</p>
               <p className="mt-1 break-words text-sm text-muted-foreground">{funder}</p>
             </div>
           </Link>
           <div className="flex min-w-0 flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">
             {needsOutcomeReminder && (
               <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-900">
-                Outcome?
+                Add the result
               </Badge>
             )}
             <Badge variant="secondary" className={STATUS_COLORS[displayStatus] ?? ""}>
-              {displayStatus.replace(/_/g, " ")}
+              {STAGE_LABEL[displayStatus] ?? displayStatus.replace(/_/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase())}
             </Badge>
             <div className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
               <Clock className="h-3 w-3" />

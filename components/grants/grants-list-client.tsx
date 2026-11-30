@@ -266,8 +266,8 @@ export function GrantsListClient({
 
   return (
     <div className="min-w-0">
-      <div className="mb-6 flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-        <p className="text-sm text-muted-foreground">
+      <div className="mb-5 grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap sm:gap-3">
+        <p className="col-span-2 text-sm text-muted-foreground">
           {visibleCount} {shelf === "expired" ? "archived " : ""}grant{visibleCount !== 1 ? "s" : ""}
           {totalPages > 1 && ` \u00b7 Page ${safePage} of ${totalPages}`}
         </p>
@@ -281,7 +281,7 @@ export function GrantsListClient({
             setCurrentPage(1);
             if (isServerPaged) updateServerParams({ sort: value, page: 1 });
           }}
-          className="min-w-0 rounded-md border border-input bg-background px-3 py-1.5 text-sm"
+          className="h-10 min-w-0 rounded-lg border border-input bg-card px-3 text-sm font-medium"
           aria-label="Sort grants"
         >
           {SORT_OPTIONS.map((o) => (
@@ -297,7 +297,7 @@ export function GrantsListClient({
             setCurrentPage(1);
             if (isServerPaged) updateServerParams({ region: e.target.value, page: 1 });
           }}
-          className="min-w-0 rounded-md border border-input bg-background px-3 py-1.5 text-sm"
+          className="h-10 min-w-0 rounded-lg border border-input bg-card px-3 text-sm font-medium"
           aria-label="Filter by region"
         >
           {REGION_OPTIONS.map((o) => (
@@ -314,7 +314,7 @@ export function GrantsListClient({
               setCurrentPage(1);
               if (isServerPaged) updateServerParams({ funder: e.target.value, page: 1 });
             }}
-            className="min-w-0 rounded-md border border-input bg-background px-3 py-1.5 text-sm"
+            className="h-10 min-w-0 rounded-lg border border-input bg-card px-3 text-sm font-medium"
             aria-label="Filter by funder"
           >
             <option value="">All funders</option>
@@ -335,55 +335,14 @@ export function GrantsListClient({
             setCurrentPage(1);
             if (isServerPaged) updateServerParams({ pageSize: value, page: 1 });
           }}
-          className="min-w-0 rounded-md border border-input bg-background px-3 py-1.5 text-sm"
+          className="h-10 min-w-0 rounded-lg border border-input bg-card px-3 text-sm font-medium"
           aria-label="Grants per page"
         >
           {PAGE_SIZE_OPTIONS.map((n) => (
             <option key={n} value={n}>{n} per page</option>
           ))}
         </select>
-        {shelf === "active" && (
-          <>
-            <label className="flex items-center gap-1.5 text-sm" htmlFor="grants-hide-expired">
-              <input
-                id="grants-hide-expired"
-                name="hideExpired"
-                type="checkbox"
-                checked={hideExpired}
-                onChange={(e) => {
-                  setHideExpired(e.target.checked);
-                  setCurrentPage(1);
-                  if (isServerPaged) updateServerParams({ hideExpired: e.target.checked ? "1" : "0", page: 1 });
-                }}
-                className="rounded border-input"
-              />
-              Hide expired
-            </label>
-            <label className="flex items-center gap-1.5 text-sm" htmlFor="grants-hide-broken">
-              <input
-                id="grants-hide-broken"
-                name="hideBroken"
-                type="checkbox"
-                checked={hideBroken}
-                onChange={(e) => {
-                  setHideBroken(e.target.checked);
-                  setCurrentPage(1);
-                  if (isServerPaged) updateServerParams({ hideBroken: e.target.checked ? "1" : null, page: 1 });
-                }}
-                className="rounded border-input"
-              />
-              Hide broken links
-            </label>
-          </>
-        )}
       </div>
-
-      {shelf === "expired" && (
-        <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-          Expired and unavailable grants are kept here for auditability. They are not mixed into current matches,
-          daily alerts, or proactive WhatsApp/email notifications.
-        </div>
-      )}
 
       {!hasProfile && (
         <div className="mb-6 rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
@@ -403,7 +362,7 @@ export function GrantsListClient({
           </p>
         </div>
       ) : (
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3">
           {displayGrants.map((grant) => {
           const cached = cachedScores[grant.id];
           const fitPreview = fitPreviews[grant.id];

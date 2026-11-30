@@ -294,64 +294,53 @@ export default async function GrantsPage({
 
   return (
     <div className="mx-auto max-w-7xl min-w-0 px-4 py-6 sm:p-6">
-      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Grant Library</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-[#071a3a]">Grant Library</h1>
           <p className="mt-1 text-muted-foreground">
-            {shelf === "expired"
-              ? "Review expired or unavailable opportunities separately from current grants."
-              : "Browse all current grants. For personalised AI-scored recommendations, use My Matches."}
+            {shelf === "expired" ? "Closed and unavailable opportunities." : "Every open grant we hold, with a closing date still ahead."}
           </p>
-          <div className="mt-2 space-y-1 text-xs font-medium text-muted-foreground">
-            {latestCreatedAt && (
-              <p>
-                Latest new grant added {new Date(latestCreatedAt).toLocaleString("en-GB", {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                })}
-              </p>
-            )}
-            {latestRefreshAt && (
-              <p>
-                Source refresh last touched records {new Date(latestRefreshAt).toLocaleString("en-GB", {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                })}
-              </p>
-            )}
-            <p>{newTodayCount} new today - {newThisWeekCount} new in the last 7 days</p>
-          </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/grants/eligible"
-            className="shrink-0 rounded-md border bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-          >
-            View My Matches
+          <Link href="/grants/eligible" className="shrink-0 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">
+            My Matches
           </Link>
-          <Link
-            href={buildShelfHref("active")}
-            className={`shrink-0 rounded-md border px-4 py-2 text-sm font-medium ${
-              shelf === "active" ? "bg-primary text-primary-foreground" : "bg-background hover:bg-muted"
-            }`}
-          >
-            Current grants
-          </Link>
-          <Link
-            href={buildShelfHref("expired")}
-            className={`shrink-0 rounded-md border px-4 py-2 text-sm font-medium ${
-              shelf === "expired" ? "bg-primary text-primary-foreground" : "bg-background hover:bg-muted"
-            }`}
-          >
-            Expired archive
-          </Link>
-          <Link
-            href="/apply-by-link"
-            className="shrink-0 rounded-md border bg-background px-4 py-2 text-sm font-medium hover:bg-muted"
-          >
+          <Link href="/apply-by-link" className="shrink-0 rounded-lg border bg-card px-4 py-2 text-sm font-semibold hover:bg-muted">
             Apply by link
           </Link>
         </div>
+      </div>
+
+      <div className="mb-5 grid grid-cols-3 gap-2 sm:gap-3">
+        {[
+          { label: shelf === "expired" ? "In the archive" : "Open grants", value: totalItems.toLocaleString("en-GB") },
+          { label: "New this week", value: newThisWeekCount.toLocaleString("en-GB") },
+          { label: "New today", value: newTodayCount.toLocaleString("en-GB") },
+        ].map((stat) => (
+          <div key={stat.label} className="min-w-0 rounded-2xl border bg-card p-3 sm:p-4">
+            <div className="truncate text-xs font-medium text-muted-foreground sm:text-sm">{stat.label}</div>
+            <div className="text-xl font-bold tracking-tight text-[#071a3a] sm:text-2xl">{stat.value}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="mb-4 inline-flex rounded-xl border bg-card p-1 text-sm font-semibold" role="tablist" aria-label="Which grants to show">
+        <Link
+          href={buildShelfHref("active")}
+          role="tab"
+          aria-selected={shelf === "active"}
+          className={`rounded-lg px-4 py-1.5 ${shelf === "active" ? "bg-blue-600 text-white" : "text-[#243a5a] hover:bg-muted"}`}
+        >
+          Open
+        </Link>
+        <Link
+          href={buildShelfHref("expired")}
+          role="tab"
+          aria-selected={shelf === "expired"}
+          className={`rounded-lg px-4 py-1.5 ${shelf === "expired" ? "bg-blue-600 text-white" : "text-[#243a5a] hover:bg-muted"}`}
+        >
+          Closed
+        </Link>
       </div>
 
       <GrantsListClient
