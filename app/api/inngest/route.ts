@@ -1,3 +1,4 @@
+import { inngestJobsEnabled } from "@/lib/inngest-limits";
 import { criteriaRefreshRequested } from "@/inngest/criteria-refresh";
 import { serve } from "inngest/next";
 import { inngest } from "@/inngest/client";
@@ -31,9 +32,10 @@ import {
 } from "@/inngest/daily-notification-safeguard";
 import { grantPostprocessRequested } from "@/inngest/grant-postprocess";
 
+// Preview builds register no jobs: see inngestJobsEnabled.
 export const { GET, POST, PUT } = serve({
   client: inngest,
-  functions: [
+  functions: !inngestJobsEnabled() ? [] : [
     criteriaRefreshRequested,
     grantSync,
     grantSyncSourceRequested,
