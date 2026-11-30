@@ -19,7 +19,21 @@ const PROFILE_TYPE_TERMS: Record<string, RegExp> = {
   "social enterprise": /\b(social enterprise|community interest compan(?:y|ies)|\bcic\b)\b/i,
 };
 
-const BROAD_APPLICANT_TERMS = /\b(sme|small business(?:es)?|business(?:es)?|compan(?:y|ies)|startup|start-up|sole trader|limited compan(?:y|ies)|\bltd\b|private sector)\b/i;
+// Checked only against the structured applicantTypes list, never free text: words like
+// "university" or "council" appear in eligibility prose for grants that are open to businesses.
+const EXPLICIT_ONLY_REQUIREMENT_TERMS: Record<string, RegExp> = {
+  "university / research organisation": /\b(universit(?:y|ies)|academic|higher education|research (?:organi[sz]ations?|institut\w+|bod(?:y|ies))|researchers?)\b/i,
+  "public sector body": /\b(public sector|public bod(?:y|ies)|local authorit(?:y|ies)|councils?|schools?|nhs)\b/i,
+  "individual": /\b(individuals?|students?|households?|residents?|artists?)\b/i,
+};
+
+const EXPLICIT_ONLY_PROFILE_TERMS: Record<string, RegExp> = {
+  "university / research organisation": /\b(universit(?:y|ies)|academic|research)\b/i,
+  "public sector body": /\b(public sector|public body|local authority|council|school|nhs)\b/i,
+  "individual": /\b(individual|sole trader|self[-\s]?employed|freelanc\w+|artist)\b/i,
+};
+
+const BROAD_APPLICANT_TERMS = /\b(smes?|small business(?:es)?|business(?:es)?|compan(?:y|ies)|startups?|start-ups?|sole traders?|limited compan(?:y|ies)|\bltd\b|private sector)\b/i;
 const RESTRICTIVE_CONTEXT = /\b(open to|eligible (?:to|for)|restricted to|only|must be|applicants? (?:must be|are|should be)|available to|for)\b/i;
 
 function unique(values: string[]): string[] {
@@ -36,7 +50,7 @@ function profileMatchesRequiredTypes(profileBusinessType: string | null | undefi
   const profileType = profileBusinessType?.trim() ?? "";
   if (!profileType) return false;
   return requiredTypes.some((type) => {
-    const pattern = PROFILE_TYPE_TERMS[type];
+    const pattern = PROFILE_TYPE_TERMS[type] ?? EXPLICIT_ONLY_PROFILE_TERMS[type];
     return pattern ? pattern.test(profileType) : profileType.toLowerCase().includes(type.toLowerCase());
   });
 }
@@ -49,8 +63,14 @@ export function getApplicantTypeGate(
   const applicantTypesText = applicantTypes.join(" ");
   const eligibilityText = grant.eligibility ?? "";
 
-  const explicitRequired = unique(applicantTypesFromText(applicantTypesText));
-  const applicantTypesAllowBroadBusiness = BROAD_APPLICANT_TERMS.test(applicantTypesText);
+  const explicitOnlyRequired = Object.entries(EXPLICIT_ONLY_REQUIREMENT_TERMS)
+    .filter(([, pattern]) => pattern.test(applicantTypesText))
+    .map(([type]) => type);
+  const explicitRequired = unique([...applicantTypesFromText(applicantTypesText), ...explicitOnlyRequired]);
+  // "Social enterprise" and "community interest company" are not general business terms.
+  const applicantTypesAllowBroadBusiness = BROAD_APPLICANT_TERMS.test(
+    applicantTypesText.replace(/social enterprises?|community interest compan(?:y|ies)/gi, " "),
+  );
   if (explicitRequired.length > 0 && !applicantTypesAllowBroadBusiness) {
     return {
       requiredTypes: explicitRequired,

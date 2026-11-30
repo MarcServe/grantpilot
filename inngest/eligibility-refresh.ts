@@ -1,3 +1,4 @@
+import { DIGEST_WITHIN_REACH_MIN_SCORE } from "@/lib/eligible-match-rules";
 import { inngest } from "./client";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { getEligibilityDecision } from "@/lib/claude";
@@ -61,9 +62,10 @@ const REFRESH_ENQUEUE_CHUNK_SIZE = positiveIntFromEnv("ELIGIBILITY_REFRESH_ENQUE
 const REFRESH_WORKER_CONCURRENCY = positiveIntFromEnv("ELIGIBILITY_REFRESH_WORKER_CONCURRENCY", 2);
 const DEEP_SCORE_WORKER_CONCURRENCY = positiveIntFromEnv("ELIGIBILITY_DEEP_SCORE_WORKER_CONCURRENCY", 3);
 const DIGEST_STRONG_LIMIT = positiveIntFromEnv("ELIGIBILITY_DIGEST_STRONG_LIMIT", 20);
-const DIGEST_OTHER_LIMIT = positiveIntFromEnv("ELIGIBILITY_DIGEST_OTHER_LIMIT", 4);
+// Grants scoring under 50 are not sent in notifications: users reported them as irrelevant.
+const DIGEST_OTHER_LIMIT = 0;
 const GRANT_REFRESH_SELECT_BASE =
-  "id, name, funder, amount, deadline, applicationUrl, eligibility, description, objectives, applicantTypes, sectors, regions, funderLocations, required_attachments, url_status, createdAt, source, detailUrl";
+  "id, name, funder, amount, applicantMaxAmount, fundingValueType, deadline, applicationUrl, eligibility, description, objectives, applicantTypes, sectors, regions, funderLocations, required_attachments, url_status, createdAt, source, detailUrl";
 const GRANT_REFRESH_SELECT_WITH_URL_QUALITY =
   `${GRANT_REFRESH_SELECT_BASE}, directApplicationUrl, applicationUrlQuality, applicationUrlKind`;
 
@@ -255,9 +257,10 @@ function sortDigestByFreshScore(
   a: DigestGrantItem,
   b: DigestGrantItem
 ): number {
+  // Best fit first; newest only breaks ties.
+  if (b.score !== a.score) return b.score - a.score;
   const addedDelta = grantCreatedTime(grantsById.get(b.grantId)) - grantCreatedTime(grantsById.get(a.grantId));
   if (addedDelta !== 0) return addedDelta;
-  if (b.score !== a.score) return b.score - a.score;
   return digestScoredTime(b) - digestScoredTime(a);
 }
 
@@ -607,7 +610,7 @@ export async function runEligibilityRefreshJob(options?: {
           country?: string | null;
           region?: string | null;
         });
-        const locationFiltered = actionableGrants.filter((g) => grantMatchesFunderLocations(g.funderLocations, userFunderLocations));
+        const locationFiltered = actionableGrants.filter((g) => grantMatchesFunderLocations(g.funderLocations, userFunderLocations, { grantRegions: g.regions }));
         console.info(`[eligibility-refresh]   ${locationFiltered.length} grants match funder locations (of ${actionableGrants.length} actionable, ${grantsList.length} total)`);
 
         if (locationFiltered.length === 0) {
@@ -919,7 +922,7 @@ export async function runEligibilityRefreshJob(options?: {
 
         const buildCurrentWithinReachDigest = async (limit = 4): Promise<DigestGrantItem[]> => {
           const withinReachMax = Math.min(maxScore, suggestedThreshold - 1);
-          if (withinReachMax < 50) return [];
+          if (withinReachMax < DIGEST_WITHIN_REACH_MIN_SCORE) return [];
 
           const { data: currentRows, error: currentErr } = await supabase
             .from("EligibilityAssessment")
@@ -928,7 +931,7 @@ export async function runEligibilityRefreshJob(options?: {
             .eq("profile_id", profileId)
             .is("notified_at", null)
             .in("scoring_source", ["openai", "intelligence"])
-            .gte("score", 50)
+            .gte("score", DIGEST_WITHIN_REACH_MIN_SCORE)
             .lte("score", withinReachMax)
             .order("updated_at", { ascending: false })
             .limit(40);
@@ -940,7 +943,7 @@ export async function runEligibilityRefreshJob(options?: {
 
           const items: DigestGrantItem[] = [];
           for (const row of (currentRows ?? []) as CachedEligibilityRow[]) {
-            const item = await buildDigestItem(row, { minScore: 50, maxScore: withinReachMax });
+            const item = await buildDigestItem(row, { minScore: DIGEST_WITHIN_REACH_MIN_SCORE, maxScore: withinReachMax });
             if (item) items.push(item);
           }
 
@@ -949,6 +952,7 @@ export async function runEligibilityRefreshJob(options?: {
             .slice(0, limit);
         };
         const buildCurrentOtherDigest = async (limit = DIGEST_OTHER_LIMIT): Promise<DigestGrantItem[]> => {
+          if (limit <= 0) return [];
           const { data: currentRows, error: currentErr } = await supabase
             .from("EligibilityAssessment")
             .select("grant_id, updated_at, score, decision, summary, notified_at, missing_criteria, improvement_plan, scoring_source")

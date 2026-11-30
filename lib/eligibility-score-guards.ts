@@ -2,6 +2,7 @@ import { getApplicantTypeGate } from "@/lib/eligibility-hard-gates";
 import { evaluateEligibilityPreScreen } from "@/lib/eligibility-prescreen";
 import { getGrantFreshnessStatus } from "@/lib/grant-freshness";
 import type { EligibilityResult } from "@/lib/claude";
+import { resolveGrantFundingValue } from "@/lib/grant-value";
 
 interface GuardProfile {
   location: string;
@@ -24,6 +25,8 @@ interface GuardProfile {
   matchFundingDetails?: string | null;
   eligibilityFactsText?: string | null;
   confirmedEligibilityFactsText?: string | null;
+  fundingMin?: number | null;
+  fundingMax?: number | null;
 }
 
 interface GuardGrant {
@@ -37,6 +40,32 @@ interface GuardGrant {
   applicantTypes?: string[];
   sectors?: string[];
   regions?: string[];
+  amount?: number | null;
+  applicantMaxAmount?: number | null;
+  fundingValueType?: string | null;
+}
+
+/**
+ * How far the largest award an applicant can receive falls short of the funding the business
+ * says it needs. Returns null when either figure is unknown or the award covers the target.
+ */
+export function fundingGap(
+  profile: Pick<GuardProfile, "fundingMin">,
+  grant: Pick<GuardGrant, "amount" | "applicantMaxAmount" | "fundingValueType">,
+): { award: number; target: number; gap: number } | null {
+  const target = Number(profile.fundingMin);
+  if (!Number.isFinite(target) || target <= 0) return null;
+  const value = resolveGrantFundingValue({
+    amount: grant.amount,
+    applicantMaxAmount: grant.applicantMaxAmount,
+    fundingValueType: grant.fundingValueType,
+  });
+  // A whole-programme pot or a typical award says nothing about the most one applicant can get.
+  if (value.type === "programme_total" || value.type === "applicant_typical") return null;
+  const award = Number(value.amount);
+  if (!Number.isFinite(award) || award <= 0) return null;
+  if (award >= target) return null;
+  return { award, target, gap: target - award };
 }
 
 function norm(value: string): string {
@@ -291,7 +320,10 @@ export function applyEligibilityScoreGuards(
       ],
     );
   }
-  const applicantGate = getApplicantTypeGate(profile.businessType, grant);
+  const applicantGate = getApplicantTypeGate(
+    [profile.businessType, profile.legalStructure].filter(Boolean).join(" "),
+    grant,
+  );
   if (applicantGate && !applicantGate.profileMatches) {
     guarded = capResult(
       guarded,
@@ -310,6 +342,18 @@ export function applyEligibilityScoreGuards(
       guarded,
       60,
       "Funding purpose does not clearly match the grant objectives",
+    );
+  }
+  const gap = fundingGap(profile, grant);
+  if (gap) {
+    // An award below the stated funding target cannot be a "Strong" match. Far below it
+    // (under a quarter of the target) the grant only belongs in "Within reach" at best.
+    const figures = `award up to ${Math.round(gap.award).toLocaleString("en-GB")} against a target of ${Math.round(gap.target).toLocaleString("en-GB")}`;
+    guarded = capResult(
+      guarded,
+      gap.award < gap.target * 0.25 ? 60 : 84,
+      `Funding gap: ${figures}`,
+      ["Treat this as part-funding, or lower the funding target in Business DNA if a smaller award is useful."],
     );
   }
   if (
@@ -352,7 +396,10 @@ export function applyEligibilityScoreGuards(
   const explicitMeasurableCriteria =
     hasExplicitMeasurableProfileCriteria(grant);
   const scoreRelevantMissing = (guarded.missing ?? []).filter(
-    (item) => explicitMeasurableCriteria || !isSoftProfileEvidenceGap(item),
+    (item) =>
+      // The funding gap has its own cap above; it is not missing evidence.
+      !item.startsWith("Funding gap:") &&
+      (explicitMeasurableCriteria || !isSoftProfileEvidenceGap(item)),
   );
   const warningText = [...scoreRelevantMissing, ...(guarded.reasons ?? [])]
     .join(" ")

@@ -41,17 +41,20 @@ export function normalizeFunderLocations(values: string[] | undefined | null): F
 /**
  * Returns true if a grant should be shown given the user's selected funder locations.
  * - No user selection (empty) → show all grants.
- * - Grant has no funderLocations (legacy) → show to everyone.
+ * - Grant has no funderLocations (legacy) → use options.grantRegions when given; show to everyone only if those are unknown too.
  * - Otherwise show only when there is at least one overlap.
  */
 export function grantMatchesFunderLocations(
   grantFunderLocations: string[] | undefined,
   userFunderLocations: string[] | undefined,
-  options?: { allowUnknownGrantLocation?: boolean }
+  options?: { allowUnknownGrantLocation?: boolean; grantRegions?: string[] | null }
 ): boolean {
   const user = normalizeFunderLocations(userFunderLocations);
   if (user.length === 0) return true;
-  const grant = normalizeFunderLocations(grantFunderLocations);
+  let grant = normalizeFunderLocations(grantFunderLocations);
+  // Older grants have no funderLocations. Read the country from their regions before
+  // treating the location as unknown, so an EU- or US-only grant is not shown to everyone.
+  if (grant.length === 0) grant = normalizeFunderLocations(options?.grantRegions);
   if (grant.length === 0) return options?.allowUnknownGrantLocation !== false;
   if (grant.includes("Global")) return true;
   return grant.some((r) => user.includes(r));

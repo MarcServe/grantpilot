@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { matchProfileToGrantIntelligence } from "../lib/grant-intelligence-match";
+import { matchProfileToGrantIntelligence, INTELLIGENCE_MAX_SCORE } from "../lib/grant-intelligence-match";
 import type { GrantIntelligence } from "../lib/grant-intelligence-schema";
 
 const baseProfile = {
@@ -57,9 +57,36 @@ const baseIntelligence: GrantIntelligence = {
 
 const strong = matchProfileToGrantIntelligence(baseProfile, baseGrant, baseIntelligence);
 assert.equal(strong.source, "intelligence");
-assert.equal(strong.decision, "likely_eligible");
-assert.ok(strong.score >= 85, `expected strong score, got ${strong.score}`);
-assert.equal(strong.requiresOpenAiReview, false);
+// Keyword-based intelligence can no longer award "Strong" by itself: it tops out at 84 and
+// always asks for the full AI assessment, which is the only route to 85+.
+assert.equal(strong.decision, "review");
+assert.equal(strong.score, INTELLIGENCE_MAX_SCORE, `expected capped score, got ${strong.score}`);
+assert.equal(strong.requiresOpenAiReview, true);
+
+const charitableOrganisation = matchProfileToGrantIntelligence(baseProfile, { ...baseGrant, applicantTypes: ["Charitable organisations"] }, {
+  ...baseIntelligence,
+  applicantTypes: ["Charitable organisations"],
+});
+assert.ok(charitableOrganisation.score <= 25, `charity-only applicant type must exclude a company, got ${charitableOrganisation.score}`);
+assert.ok((charitableOrganisation.missing ?? []).includes("Applicant type appears restricted"));
+
+const researchOrganisation = matchProfileToGrantIntelligence(baseProfile, baseGrant, {
+  ...baseIntelligence,
+  applicantTypes: ["Universities", "Research organisations"],
+});
+assert.ok(researchOrganisation.score <= 25, `research-only call must exclude a company, got ${researchOrganisation.score}`);
+
+const mixedApplicants = matchProfileToGrantIntelligence(baseProfile, baseGrant, {
+  ...baseIntelligence,
+  applicantTypes: ["Universities", "SMEs"],
+});
+assert.ok(mixedApplicants.score > 25, `a call open to SMEs as well as universities must stay, got ${mixedApplicants.score}`);
+
+const horizon = matchProfileToGrantIntelligence(baseProfile, { ...baseGrant, regions: ["EU"] }, {
+  ...baseIntelligence,
+  regions: ["EU", "Europe"],
+});
+assert.ok(horizon.score <= 25, `an EU-only call must not count as a UK location match, got ${horizon.score}`);
 
 const charityOnly = matchProfileToGrantIntelligence(baseProfile, baseGrant, {
   ...baseIntelligence,

@@ -126,7 +126,7 @@ export async function loadProfileMatches(
       if (
         !isGrantActionableNow(grant) ||
         applied.has(grant.id) ||
-        !grantMatchesFunderLocations(grant.funderLocations, locations)
+        !grantMatchesFunderLocations(grant.funderLocations, locations, { grantRegions: grant.regions })
       )
         continue;
       const assessment = assessmentById.get(grant.id)!;

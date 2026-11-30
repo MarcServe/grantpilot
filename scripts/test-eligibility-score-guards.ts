@@ -99,3 +99,73 @@ console.log("Eligibility score guard tests passed");
 
 const researchResult = applyEligibilityScoreGuards({...profile, fundingPurposes: ["R&D"]}, {...broadGrant, description: "Supports research and experimental development."}, strongBase);
 assert.ok(!researchResult.missing?.includes("Funding purpose does not clearly match the grant objectives"));
+
+// ── Relevance rules added after users reported irrelevant matches ──
+import { fundingGap } from "../lib/eligibility-score-guards";
+import { getApplicantTypeGate } from "../lib/eligibility-hard-gates";
+import { grantMatchesFunderLocations } from "../lib/constants";
+
+const fundedProfile = { ...profile, fundingMin: 50000, fundingMax: 100000 };
+
+assert.deepEqual(
+  fundingGap(fundedProfile, { amount: 1000 }),
+  { award: 1000, target: 50000, gap: 49000 },
+  "A GBP 1,000 award against a GBP 50,000 target is a GBP 49,000 gap.",
+);
+assert.equal(fundingGap(fundedProfile, { amount: 75000 }), null, "An award that covers the target has no gap.");
+assert.equal(fundingGap({ fundingMin: null }, { amount: 1000 }), null, "No funding target means no gap.");
+assert.equal(
+  fundingGap(fundedProfile, { amount: 2000, fundingValueType: "programme_total" }),
+  null,
+  "A whole-programme pot is not an applicant award.",
+);
+
+const tinyAward = applyEligibilityScoreGuards(fundedProfile, { ...broadGrant, amount: 1000 }, strongBase);
+assert.equal(tinyAward.score, 60, "An award under a quarter of the funding target caps the score at 60.");
+assert.ok((tinyAward.missing ?? []).some((item) => item.startsWith("Funding gap")));
+
+const partAward = applyEligibilityScoreGuards(fundedProfile, { ...broadGrant, amount: 40000 }, strongBase);
+assert.equal(partAward.score, 84, "An award below the funding target cannot be a Strong match.");
+
+const fullAward = applyEligibilityScoreGuards(fundedProfile, { ...broadGrant, amount: 60000 }, strongBase);
+assert.equal(fullAward.score, 88, "An award that covers the target keeps its score.");
+
+const researchOnly = applyEligibilityScoreGuards(
+  profile,
+  { ...broadGrant, applicantTypes: ["Universities", "Research organisations"] },
+  strongBase,
+);
+assert.equal(researchOnly.score, 25, "A call open only to universities and research organisations excludes a startup.");
+
+assert.equal(
+  getApplicantTypeGate("startup", { applicantTypes: ["Universities", "SMEs"] }),
+  null,
+  "A call that also names SMEs stays open to businesses.",
+);
+assert.equal(
+  getApplicantTypeGate("startup", { applicantTypes: ["Community Interest Company"] })?.profileMatches,
+  false,
+  "A CIC-only fund is not open to an ordinary company.",
+);
+assert.equal(
+  getApplicantTypeGate("startup sole trader", { applicantTypes: ["Individuals"] })?.profileMatches,
+  true,
+  "A sole trader can apply to a fund for individuals.",
+);
+
+assert.equal(
+  grantMatchesFunderLocations([], ["UK"], { grantRegions: ["EU"] }),
+  false,
+  "A grant with no funder location but an EU-only region is not shown to a UK business.",
+);
+assert.equal(
+  grantMatchesFunderLocations([], ["UK"], { grantRegions: ["England"] }),
+  true,
+  "A grant with no funder location but an English region is shown to a UK business.",
+);
+assert.equal(
+  grantMatchesFunderLocations([], ["UK"], { grantRegions: ["Somewhere unrecognised"] }),
+  true,
+  "A grant whose location cannot be read stays visible; the region guard scores it.",
+);
+console.log("relevance rule tests passed");

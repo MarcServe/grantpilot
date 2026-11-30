@@ -77,8 +77,8 @@ const withinReach = [april, may, june].sort((a, b) =>
 );
 assert.deepEqual(
   withinReach.map((item) => item.grantName),
-  ["June grant", "May grant", "April grant"],
-  "Within reach should prioritize newest grant createdAt before score/scored date",
+  ["May grant", "April grant", "June grant"],
+  "Within reach should put the best score first, then the newest grant",
 );
 
 const highFresh = {
