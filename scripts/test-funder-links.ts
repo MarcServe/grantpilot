@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { funderDomainMatches, funderInitials, pageNamesFunder } from "../lib/funder-domains";
-import { distinctiveNameWords, findFunderLink, outboundLinks, pageIsAboutGrant } from "../lib/funder-link-finder";
+import { distinctiveNameWords, findFunderLink, headlineNamesGrant, outboundLinks, pageIsAboutGrant } from "../lib/funder-link-finder";
 import { isDirectFunderUrl, resolveGrantSourceLinks } from "../lib/grant-source-links";
 import { isOpenAllYear, openAllYearScheme } from "../lib/open-all-year-schemes";
 import { isGrantRecommendableNow } from "../lib/grant-actionability";
@@ -59,7 +59,7 @@ async function main() {
     "https://blog.grantnews.net/post": `<a href="https://exampletrust.org.uk/ideas">Ideas Fund</a><a href="https://othersite.com/ideas-fund">Ideas Fund review</a>`,
     "https://exampletrust.org.uk/ideas": `<title>Ideas Fund | Example Trust</title><p>The Example Trust Ideas Fund supports new projects.</p>`,
     "https://othersite.com/ideas-fund": `<title>Ideas Fund review | Other Site</title><p>Our review of the Example Trust Ideas Fund.</p>`,
-    "https://unnamed-host.org/fund": `<meta property="og:site_name" content="Example Trust"><p>Example Trust Ideas Fund: apply now.</p>`,
+    "https://unnamed-host.org/fund": `<title>Ideas Fund</title><meta property="og:site_name" content="Example Trust"><h1>Ideas Fund</h1><p>Example Trust Ideas Fund: apply now.</p>`,
   };
   const fetchHtml = async (url: string) => pages[url] ?? null;
   const grant = { name: "Example Trust Ideas Fund", funder: "Example Trust", applicationUrl: "https://blog.grantnews.net/post" };
@@ -80,6 +80,18 @@ async function main() {
     { fetchHtml, search: async () => ["https://othersite.com/ideas-fund"] },
   );
   assert.equal(nothing, null, "when only third-party pages exist, no link is returned");
+
+  // A different scheme's page on the funder's own site is rejected even if it mentions this grant.
+  const sameSite = await findFunderLink(
+    { name: "Example Trust Ideas Fund", funder: "Example Trust", applicationUrl: "https://nowhere.deadsite.net/gone" },
+    {
+      fetchHtml: async () => `<title>Capital Grants | Example Trust</title><h1>Capital Grants</h1><p>See also the Example Trust Ideas Fund.</p>`,
+      search: async () => ["https://exampletrust.org.uk/capital-grants", "https://exampletrust.org.uk/news/ideas-fund-opens"],
+    },
+  );
+  assert.equal(sameSite, null, "another scheme's page and a news article are not the grant's page");
+  assert.equal(headlineNamesGrant(`<title>Ideas Fund | Example Trust</title>`, "https://exampletrust.org.uk/x", { name: "Example Trust Ideas Fund", funder: "Example Trust" }), true);
+  assert.equal(pageNamesFunder(`<title>Example Trust Ideas Fund - Funding Hub</title>`, "Example Trust"), null, "a hub listing the funder's scheme does not own it");
 
   const held = await findFunderLink({ ...grant, detailUrl: "https://exampletrust.org.uk/ideas" }, { fetchHtml });
   assert.equal(held?.method, "already_held");

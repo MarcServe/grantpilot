@@ -105,19 +105,49 @@ export function outboundLinks(html: string, pageUrl: string): Array<{ url: strin
  * "Funder's own site" means the address belongs to the funder, or the page itself names the
  * funder as the site's owner.
  */
+/** Pages on a funder's site that are never the grant's own page. */
+const NOT_A_GRANT_PAGE = /\/news\/|\/events?\/|\/search\b|\/press(-releases?)?\/|\/blog\/|mgIssueHistory|^https?:\/\/democracy\./i;
+
+/** The page's own headline: its title and main headings, plus the words in its address. */
+function headline(html: string, url: string): string {
+  const parts = [
+    html.match(/<title[^>]*>([\s\S]{0,300}?)<\/title>/i)?.[1] ?? "",
+    ...[...html.matchAll(/<h1[^>]*>([\s\S]{0,300}?)<\/h1>/gi)].map((match) => match[1]),
+    decodeURIComponent(new URL(url).pathname).replace(/[-_/]+/g, " "),
+  ];
+  return ` ${plainText(parts.join(" ")).toLowerCase().replace(/[^a-z0-9]+/g, " ")} `;
+}
+
+/**
+ * The page's headline must name this grant. A funder's site carries many schemes, and a page
+ * for a different one can mention this grant in its body. Words from the funder's own name are
+ * ignored, so "D-Prize" by D-Prize is satisfied by the funder's page.
+ */
+export function headlineNamesGrant(html: string, url: string, grant: FunderLinkGrant): boolean {
+  const funderWords = new Set(String(grant.funder ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").split(" "));
+  const words = [...new Set(distinctiveNameWords(grant.name))].filter((word) => !funderWords.has(word));
+  if (words.length === 0) return true;
+  const text = headline(html, url);
+  const found = words.filter((word) => text.includes(` ${word} `) || text.includes(` ${word}s `)).length;
+  return found >= Math.ceil(words.length / 2);
+}
+
 async function acceptCandidate(
   url: string,
   grant: FunderLinkGrant,
   deps: FunderLinkDeps,
 ): Promise<{ evidence: string } | null> {
   const page = safeExternalGrantUrl(url);
-  if (!page) return null;
+  if (!page || NOT_A_GRANT_PAGE.test(page)) return null;
   const addressIsFunder = isDirectFunderUrl(page, grant.funder);
   const html = await deps.fetchHtml(page);
   if (!html) return null;
   const ownerStatement = addressIsFunder ? null : pageNamesFunder(html, grant.funder);
   if (!addressIsFunder && !ownerStatement) return null;
   if (!pageIsAboutGrant(plainText(html), grant.name)) return null;
+  if (!headlineNamesGrant(html, page, grant)) return null;
+  // A withdrawn or archived page means the scheme has ended.
+  if (/<title[^>]*>[^<]{0,40}\b(withdrawn|archived)\b/i.test(html)) return null;
   return {
     evidence: addressIsFunder
       ? `Address ${hostOf(page)} belongs to ${grant.funder ?? "the funder"}; page names the grant.`

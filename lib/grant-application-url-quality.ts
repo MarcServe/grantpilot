@@ -85,6 +85,7 @@ const GRANT_AGGREGATOR_HOST_PATTERNS = [
   // Other grant finders, brokers and consultancies. Users must never be sent to a
   // competitor's site: only the funder's own pages are opened.
   /(^|\.)fundingagent\.co\.uk$/i,
+  /(^|\.)cascadefunding\.eu$/i,
   /(^|\.)granttree\.co\.uk$/i,
   /(^|\.)capitalise\.com$/i,
   /(^|\.)grantify\.io$/i,
