@@ -26,7 +26,7 @@ assert.equal(small.funding.reason, "£49k funding gap");
 
 const unknownAward = deriveFitChecks({ profile, grant: { ...openGrant, amount: null }, missing: [], score: 60, scoringSource: "openai" });
 assert.equal(unknownAward.funding.status, "check");
-assert.equal(unknownAward.funding.reason, "Award amount to confirm");
+assert.equal(unknownAward.funding.reason, "Ask the funder for the award size");
 
 const noTarget = deriveFitChecks({ profile: { location: "Bristol" }, grant: openGrant, missing: [], score: 60, scoringSource: "openai" });
 assert.equal(noTarget.funding.reason, "Add your funding target");
@@ -52,7 +52,7 @@ const toConfirm = deriveFitChecks({
   scoringSource: "openai",
 });
 assert.equal(toConfirm.company.status, "check");
-assert.equal(toConfirm.company.reason, "2 company rules to confirm");
+assert.equal(toConfirm.company.reason, "2 company rules to check");
 
 const matchFunded = deriveFitChecks({
   profile,
@@ -111,10 +111,34 @@ assert.equal(pickTopMatches([candidate("only", 60, 30)]).length, 1);
 
 const sameTime = pickTopMatches([candidate("a", 90, 75), candidate("b", 80, 75)]);
 assert.deepEqual(
-  sameTime.map((pick) => pick.kind),
-  ["fit", "also"],
-  "No grant is called quickest when it is no quicker than the best fit.",
+  sameTime.map((pick) => [pick.kind, pick.grant.grantId]),
+  [["quickest", "b"], ["fit", "a"]],
+  "A quickest option is always offered; the best fit keeps its own slot.",
 );
+
+assert.equal(clean.matchedPurpose, null, "No purpose is claimed when the profile lists none.");
+const withPurpose = deriveFitChecks({
+  profile: { ...profile, fundingPurposes: ["Export & International Growth", "Product Development"] },
+  grant: openGrant,
+  missing: [],
+  score: 88,
+  scoringSource: "openai",
+});
+assert.equal(withPurpose.matchedPurpose, "Product Development");
+assert.equal(withPurpose.repayable, false);
+assert.equal(loan.repayable, true);
+const namedLoan = deriveFitChecks({ profile, grant: { ...openGrant, name: "Start Up Loans" }, missing: [], score: 85, scoringSource: "openai" });
+assert.equal(namedLoan.repayable, true, "A scheme called a loan is repayable even if its type is not recorded.");
+assert.equal(namedLoan.terms.status, "check");
+assert.equal(namedLoan.keyItems.find((item) => item.label === "Not repayable")?.status, "check");
+assert.equal(small.keyItems.find((item) => item.status === "fail")?.label, "£49k funding gap");
+assert.equal(clean.keyItems.find((item) => item.label === "Deadline open")?.status, "check", "No deadline means the deadline needs checking.");
+assert.equal(
+  deriveFitChecks({ profile, grant: { ...openGrant, deadline: "2099-01-01" }, missing: [], score: 88, scoringSource: "openai" })
+    .keyItems.find((item) => item.label === "Deadline open")?.status,
+  "met",
+);
+assert.equal(matchFunded.keyItems.find((item) => item.label === "No match funding")?.status, "check");
 
 assert.equal(isGenericProgrammeName("Innovate UK Competitions", "Innovate UK"), true);
 assert.equal(isGenericProgrammeName("Funding opportunities", "UKRI"), true);

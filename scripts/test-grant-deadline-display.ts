@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { grantDeadlineDisplay } from "../lib/grant-deadline-display";
 const now = Date.parse("2026-09-21T15:00:00Z");
 assert.equal(grantDeadlineDisplay(null, now).urgent, false);
-assert.equal(grantDeadlineDisplay("not a date", now).date, "Not confirmed");
+assert.equal(grantDeadlineDisplay("not a date", now).date, "");
 assert.equal(
   grantDeadlineDisplay("2026-09-20", now).urgency,
   "Listed deadline passed",

@@ -1,3 +1,4 @@
+import { safeExternalGrantUrl } from "@/lib/grant-source-links";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -337,9 +338,9 @@ export default async function ApplicationDetailPage({
                   <Button size="sm">Generate prep documents</Button>
                 </Link>
               )}
-              {(application.grant as { applicationUrl?: string | null })?.applicationUrl && (
+              {safeExternalGrantUrl((application.grant as { applicationUrl?: string | null })?.applicationUrl) && (
                 <a
-                  href={(application.grant as { applicationUrl?: string }).applicationUrl}
+                  href={safeExternalGrantUrl((application.grant as { applicationUrl?: string | null })?.applicationUrl) ?? undefined}
                   target="_blank"
                   rel="noopener noreferrer"
                 >

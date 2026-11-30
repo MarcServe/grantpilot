@@ -71,10 +71,12 @@ function NavLinks({
   className,
   onLinkClick,
   compact = false,
+  pendingOutcomes = 0,
 }: {
   className?: string;
   onLinkClick?: () => void;
   compact?: boolean;
+  pendingOutcomes?: number;
 }) {
   const pathname = usePathname();
   const currentPathname = pathname ?? "";
@@ -117,8 +119,16 @@ function NavLinks({
                     className,
                   )}
                 >
-                  <Icon className="h-4.5 w-4.5" />
-                  {item.label}
+                  <Icon className="h-4.5 w-4.5 shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                  {item.href === "/applications/outcomes" && pendingOutcomes > 0 && (
+                    <span
+                      className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-400 px-1.5 text-[11px] font-black text-[#071a3a]"
+                      aria-label={`${pendingOutcomes} ${pendingOutcomes === 1 ? "application needs" : "applications need"} an outcome`}
+                    >
+                      {pendingOutcomes}
+                    </span>
+                  )}
                 </Link>
               );
             })}
@@ -134,9 +144,12 @@ type DashboardNavPlacement = "sidebar" | "header";
 export function DashboardNav({
   profileStrength = 0,
   placement = "sidebar",
+  pendingOutcomes = 0,
 }: {
   profileStrength?: number;
   placement?: DashboardNavPlacement;
+  /** Submitted applications still waiting for the user to record a result. */
+  pendingOutcomes?: number;
 }) {
   const [open, setOpen] = useState(false);
   const score = Math.max(0, Math.min(100, Math.round(profileStrength)));
@@ -165,7 +178,7 @@ export function DashboardNav({
           </SheetHeader>
           {/* The sheet is full height, so the link list must scroll on short screens. */}
           <nav className="mt-6 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-6 [-webkit-overflow-scrolling:touch]">
-            <NavLinks compact onLinkClick={() => setOpen(false)} />
+            <NavLinks compact onLinkClick={() => setOpen(false)} pendingOutcomes={pendingOutcomes} />
           </nav>
         </SheetContent>
       </Sheet>
@@ -175,7 +188,7 @@ export function DashboardNav({
   return (
     <>
       <nav className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto [-webkit-overflow-scrolling:touch] pr-0.5">
-        <NavLinks />
+        <NavLinks pendingOutcomes={pendingOutcomes} />
       </nav>
 
       <Link

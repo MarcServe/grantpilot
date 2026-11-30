@@ -5,8 +5,9 @@ export function grantDeadlineDisplay(
   const time = deadline ? Date.parse(deadline) : NaN;
   if (!Number.isFinite(time))
     return {
-      date: "Not confirmed",
-      urgency: "Check funder deadline",
+      // An unknown deadline is left blank. "Not confirmed" labels read as a lack of trust.
+      date: "",
+      urgency: "",
       urgent: false,
     };
   const date = new Date(time).toLocaleDateString("en-GB", {

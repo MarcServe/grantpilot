@@ -15,6 +15,15 @@ export function grantWebPage(raw?: string | null): string | null {
     return url.href;
   } catch { return null; }
 }
+/**
+ * The only way a stored grant URL may be opened for a user. Returns the URL when it is a
+ * web page that is not a third-party grant finder, broker, blog or social post; otherwise null.
+ * Users must never be redirected to another grants site.
+ */
+export function safeExternalGrantUrl(raw?: string | null): string | null {
+  const page = grantWebPage(raw);
+  return page && !isGrantAggregatorUrl(page) ? page : null;
+}
 export function isRecognisedFunderUrl(raw?: string | null): boolean {
   const page = grantWebPage(raw); if (!page) return false;
   return /(^|\.)(gov\.uk|ukri\.org|europa\.eu|grants\.gov|nsf\.gov|nih\.gov)$/i.test(new URL(page).hostname);

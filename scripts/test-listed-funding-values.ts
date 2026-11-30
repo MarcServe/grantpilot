@@ -17,7 +17,7 @@ assert.equal(unknownCurrency.knownCount, 1);
 assert.equal(unknownCurrency.unknownCurrencyCount, 3);
 assert.deepEqual(unknownCurrency.currencyTotals, []);
 assert.deepEqual(comparableAwardAverages([{ amount: 25000, currency: "GBP", opportunityType: "grant" }]), []);
-assert.equal(formatGrantFundingValue(resolveGrantFundingValue({ amount: null })), "Award amount not confirmed");
+assert.equal(formatGrantFundingValue(resolveGrantFundingValue({ amount: null })), "");
 assert.equal(resolveGrantFundingValue({ amount: 0 }).amount, null);
 assert.equal(resolveGrantFundingValue({ amount: -100 }).amount, null);
 console.log("Legacy funding visibility and confirmed-award totals checks passed");

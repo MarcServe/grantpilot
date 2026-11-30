@@ -27,7 +27,15 @@ export type FitChecks = {
   local: boolean;
   /** The place that made it local, for display. */
   localArea: string | null;
+  /** Smaller yes / check / no facts shown under the three checks. */
+  keyItems: FitKeyItem[];
+  /** The first of the business's funding purposes that the grant's own text mentions. */
+  matchedPurpose: string | null;
+  /** True for loans and other repayable finance, so the card can say so. */
+  repayable: boolean;
 };
+
+export type FitKeyItem = { label: string; status: FitStatus };
 
 export type FitCheckProfile = {
   location?: string | null;
@@ -35,16 +43,19 @@ export type FitCheckProfile = {
   localAuthority?: string | null;
   fundingMin?: number | null;
   fundingMax?: number | null;
+  fundingPurposes?: string[] | null;
   coFundingCapacity?: string | null;
   coFundingAvailable?: string | null;
   reimbursementReadiness?: string | null;
 };
 
 export type FitCheckGrant = {
+  name?: string | null;
   amount?: number | null;
   applicantMaxAmount?: number | null;
   fundingValueType?: string | null;
   regions?: string[] | null;
+  deadline?: string | Date | null;
   eligibility?: string | null;
   description?: string | null;
   objectives?: string | null;
@@ -104,7 +115,7 @@ function companyCheck(input: FitCheckInput): FitCheck {
   }
   const unclear = input.missing.filter((item) => COMPANY_CHECK.test(item));
   if (unclear.length > 0) {
-    return { status: "check", reason: unclear.length === 1 ? "1 company rule to confirm" : `${unclear.length} company rules to confirm` };
+    return { status: "check", reason: unclear.length === 1 ? "1 company rule to check" : `${unclear.length} company rules to check` };
   }
   if (input.scoringSource !== "openai") {
     return { status: "check", reason: "Company rules not fully assessed yet" };
@@ -124,10 +135,10 @@ function fundingCheck(input: FitCheckInput): FitCheck {
   const awardKnown =
     value.amount != null && value.type !== "programme_total" && value.type !== "applicant_typical";
   const target = Number(input.profile.fundingMin);
-  if (!awardKnown) return { status: "check", reason: "Award amount to confirm" };
+  if (!awardKnown) return { status: "check", reason: "Ask the funder for the award size" };
   if (!Number.isFinite(target) || target <= 0) return { status: "check", reason: "Add your funding target" };
   if (input.missing.some((item) => PURPOSE_CHECK.test(item))) {
-    return { status: "check", reason: "Permitted spending to confirm" };
+    return { status: "check", reason: "Check what the money can be spent on" };
   }
   return { status: "met", reason: "Award covers your target" };
 }
@@ -139,8 +150,7 @@ function termsCheck(input: FitCheckInput): FitCheck {
     .toLowerCase();
   const needsMatch = /match(ed)? funding|co-?funding|own contribution|\b\d{1,2}% (of|towards) (the )?(project|eligible) costs?\b/.test(text);
   const paidInArrears = /paid in arrears|reimburs|claim back|retrospective(ly)? claim/.test(text);
-  const repayable = /\bloan\b|repay|interest rate|personal guarantee|\bequity\b/.test(text) ||
-    /loan|debt|equity/i.test(String(input.grant.opportunityType ?? ""));
+  const repayable = isRepayable(input.grant) || /\bequity\b/.test(text);
 
   const noCoFunding = /none|not available|cannot|no capacity|^no\b/i.test(
     `${input.profile.coFundingCapacity ?? ""} ${input.profile.coFundingAvailable ?? ""}`.trim(),
@@ -151,6 +161,70 @@ function termsCheck(input: FitCheckInput): FitCheck {
   if (paidInArrears) return { status: "check", reason: "Paid in arrears" };
   if (!text.trim()) return { status: "check", reason: "Terms not published in the listing" };
   return { status: "met", reason: "No match funding or repayment in the listing" };
+}
+
+function grantText(grant: FitCheckGrant): string {
+  return [grant.eligibility, grant.description, grant.objectives].filter(Boolean).join(" ").toLowerCase();
+}
+
+export function isRepayable(grant: FitCheckGrant): boolean {
+  return (
+    /loan|debt|equity/i.test(String(grant.opportunityType ?? "")) ||
+    /\bloans?\b|\bfinance facility\b|\binvestment fund\b/i.test(String(grant.name ?? "")) ||
+    /\bloans?\b|\brepay|interest rate|personal guarantee/.test(grantText(grant))
+  );
+}
+
+/** The first profile funding purpose whose own words appear in the grant's text. */
+export function matchedPurpose(profile: FitCheckProfile, grant: FitCheckGrant): string | null {
+  const text = grantText(grant)
+    .replace(/\br\s*&\s*d\b/g, "research development")
+    .replace(/\bai\b/g, "artificial intelligence");
+  if (!text) return null;
+  for (const purpose of profile.fundingPurposes ?? []) {
+    const terms = String(purpose)
+      .toLowerCase()
+      .replace(/\br\s*&\s*d\b/g, "research development")
+      .replace(/\bai\b/g, "artificial intelligence")
+      .split(/[\s/&,-]+/)
+      .filter((term) => term.length > 3 && !/^(team|with|your|from|into|other)$/.test(term));
+    if (terms.length > 0 && terms.some((term) => text.includes(term))) return String(purpose);
+  }
+  return null;
+}
+
+function keyItems(input: FitCheckInput, checks: { company: FitCheck; funding: FitCheck; terms: FitCheck }, localArea: string | null): FitKeyItem[] {
+  const missing = input.missing.join(" | ").toLowerCase();
+  const text = grantText(input.grant);
+  const assessed = input.scoringSource === "openai";
+  const areaFail = /region mismatch|region\/location does not match/.test(missing);
+  const typeFail = /applicant type mismatch|applicant type appears restricted|restricted to|not open to businesses/.test(missing);
+  const deadlineTime = input.grant.deadline ? new Date(input.grant.deadline).getTime() : NaN;
+
+  const items: FitKeyItem[] = [
+    { label: localArea ? `${localArea} area` : "Area served", status: areaFail ? "fail" : localArea || assessed ? "met" : "check" },
+    { label: "Organisation type", status: typeFail ? "fail" : assessed ? "met" : "check" },
+    {
+      label: "Trading history",
+      status: /company (registration )?age|year established|registration date|trading/.test(missing) ? "check" : assessed ? "met" : "check",
+    },
+    {
+      label: "Size and revenue",
+      status: /revenue|turnover|employee|team size|staff/.test(missing) ? "check" : assessed ? "met" : "check",
+    },
+    {
+      label: "Permitted spending",
+      status: /funding purpose/.test(missing) ? "check" : matchedPurpose(input.profile, input.grant) ? "met" : "check",
+    },
+    { label: checks.funding.status === "fail" ? checks.funding.reason : "Award covers target", status: checks.funding.status },
+    {
+      label: "No match funding",
+      status: /match(ed)? funding|co-?funding|own contribution/.test(text) ? (checks.terms.status === "fail" ? "fail" : "check") : text ? "met" : "check",
+    },
+    { label: "Not repayable", status: isRepayable(input.grant) ? "check" : text ? "met" : "check" },
+    { label: "Deadline open", status: Number.isFinite(deadlineTime) ? (deadlineTime >= Date.now() ? "met" : "fail") : "check" },
+  ];
+  return items;
 }
 
 export function deriveFitChecks(input: FitCheckInput): FitChecks {
@@ -165,6 +239,9 @@ export function deriveFitChecks(input: FitCheckInput): FitChecks {
     metCount: [company, funding, terms].filter((check) => check.status === "met").length,
     local: localArea != null,
     localArea,
+    keyItems: keyItems(input, { company, funding, terms }, localArea),
+    matchedPurpose: matchedPurpose(input.profile, input.grant),
+    repayable: isRepayable(input.grant),
   };
 }
 
@@ -217,14 +294,10 @@ export function pickTopMatches<T extends TopPickCandidate>(
   };
 
   const bestFit = byFit[0];
-  // "Quickest" is only meaningful when it is actually quicker than the best fit.
+  // Always offer a quickest option: the least application work among the other matches,
+  // with the better fit winning a tie.
   const quickest = [...pool]
-    .filter(
-      (item) =>
-        item.minutes != null &&
-        item.grantId !== bestFit?.grantId &&
-        (bestFit?.minutes == null || item.minutes < bestFit.minutes),
-    )
+    .filter((item) => item.minutes != null && item.grantId !== bestFit?.grantId)
     .sort((a, b) => (a.minutes ?? 0) - (b.minutes ?? 0) || b.score - a.score)[0];
   const local = byFit.find(
     (item) => item.fitChecks.local && item.grantId !== bestFit?.grantId && item.grantId !== quickest?.grantId,

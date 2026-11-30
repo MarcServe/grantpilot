@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { resolveGrantSourceLinks, grantWebPage } from "../lib/grant-source-links";
+import { resolveGrantSourceLinks, grantWebPage, safeExternalGrantUrl } from "../lib/grant-source-links";
 import { classifyGrantApplicationUrl, isGrantAggregatorUrl } from "../lib/grant-application-url-quality";
 import { loadReviewedGrantDocuments } from "../lib/reviewed-grant-context";
 const listing="https://www.startupnetworks.co.uk/links/link/31014-frontier-ai-sme-champions-phase-1/";
@@ -22,3 +22,26 @@ async function main(){
  assert.equal((await loadReviewedGrantDocuments(db as never,["c10e491028ac6ce7ca05b7331cd2ca943"])).documents.size,0,"old directory review must not substitute for official source review");
  console.log("Official source correction, source preference, directory labelling, unsafe/image URLs, host spoofing and old-review invalidation passed");
 }main().catch(e=>{console.error(e);process.exitCode=1});
+
+// Users are never sent to a third-party grants site, a broker, a blog or a social post.
+{
+  assert.equal(safeExternalGrantUrl("https://www.gov.uk/guidance/general-export-facility"), "https://www.gov.uk/guidance/general-export-facility");
+  assert.equal(safeExternalGrantUrl("https://www.enterprisenation.com/poweringlocalbusinesses/cash-grant/"), "https://www.enterprisenation.com/poweringlocalbusinesses/cash-grant/");
+  for (const blocked of [
+    "https://govowed.uk/business-grants",
+    "https://www.grantup.co.uk/current-grant-opportunities",
+    "https://www.fundingagent.co.uk/form?flow=grants",
+    "https://granttree.co.uk/startup-business-grants-uk/",
+    "https://capitalise.com/gb/insights/business-growth/government-grants",
+    "https://www.linkedin.com/pulse/january-2026-new-funding-opportunities",
+    "https://lnkd.in/eRzfdwgz",
+    "https://www.grantsonline.org.uk/news/20619.html",
+    "https://www.grantscopilot.com/grants/abc",
+    "not a url",
+    "",
+    null,
+  ]) {
+    assert.equal(safeExternalGrantUrl(blocked), null, `${blocked} must not be opened for a user`);
+  }
+  console.log("direct funder link guard tests passed");
+}

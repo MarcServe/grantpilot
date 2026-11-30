@@ -1,7 +1,7 @@
 import { getProfileMatchWindow } from "@/lib/profile-matches";
 import { profileCompletionFields } from "@/lib/profile-completion";
 import { criteriaEnabled } from "@/lib/criteria-flags";
-import { MatchOverview } from "@/components/grants/match-overview";
+import { MATCH_ORDERS, MatchOverview, type MatchOrder } from "@/components/grants/match-overview";
 import { isGenericProgrammeName, pickTopMatches } from "@/lib/fit-checks";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -29,6 +29,7 @@ type MatchSearchParams = Promise<{
   tier?: string;
   section?: string;
   top?: string;
+  order?: string;
 }>;
 
 function normalizePage(raw: string | undefined): number {
@@ -141,7 +142,7 @@ export default async function EligibleGrantsPage({
       </Link>
 
       <div className="mb-5">
-        <h1 className="text-2xl font-bold tracking-tight">My Matches</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Grant matches</h1>
         <p className="mt-1 text-muted-foreground">
           Find the right funding. See what fits. Know what to check.
         </p>
@@ -177,6 +178,7 @@ export default async function EligibleGrantsPage({
           pageSize={pageSize}
           profileId={profileId}
           profile={profile as Record<string, unknown>}
+          order={(MATCH_ORDERS as readonly string[]).includes(params.order ?? "") ? (params.order as MatchOrder) : "recommended"}
           listOpen={Boolean(activeTier) || initialPage > 1 || params.top === "5" || Boolean(params.pageSize)}
           footer={
             !criteriaEnabled() ? (
@@ -253,8 +255,8 @@ function fundingTargetLabel(profile: Record<string, unknown>): string | null {
   return null;
 }
 
-async function InitialOpportunityBatch({ previewPromise, bootstrapStatusPromise, checkedCountPromise, activeTier, initialPage, pageSize, profileId, profile, listOpen, footer }: {
-  footer?: React.ReactNode;
+async function InitialOpportunityBatch({ previewPromise, bootstrapStatusPromise, checkedCountPromise, activeTier, initialPage, pageSize, profileId, profile, listOpen, footer, order }: {
+  footer?: React.ReactNode; order: MatchOrder;
   previewPromise: ReturnType<typeof getProfileMatchWindow>; activeTier: EligibleMatchSection | null;
   bootstrapStatusPromise: ReturnType<typeof getProfileBootstrapStatus>;
   checkedCountPromise: PromiseLike<number>;
@@ -269,7 +271,8 @@ async function InitialOpportunityBatch({ previewPromise, bootstrapStatusPromise,
   const matched = [...preview.sections.suggested, ...preview.sections.within_reach];
   const picks = pickTopMatches(
     matched
-      .filter((grant) => grant.fitChecks && !grant.recordIssue && !isGenericProgrammeName(grant.grantName, grant.funder))
+      // A grant with no known closing date is never recommended: every real grant has one.
+      .filter((grant) => grant.fitChecks && !grant.recordIssue && grant.deadline && !isGenericProgrammeName(grant.grantName, grant.funder))
       .map((grant) => ({
         grantId: grant.grantId,
         score: grant.score,
@@ -278,6 +281,15 @@ async function InitialOpportunityBatch({ previewPromise, bootstrapStatusPromise,
         grant,
       })),
   ).map((pick) => ({ kind: pick.kind, grant: pick.grant.grant }));
+  // The same three grants, re-ordered on request. "Recommended" keeps quickest, local, best fit.
+  if (order === "fit") picks.sort((a, b) => b.grant.score - a.grant.score);
+  if (order === "quickest")
+    picks.sort((a, b) => (a.grant.effort?.estimatedMinutes ?? Infinity) - (b.grant.effort?.estimatedMinutes ?? Infinity));
+  if (order === "award")
+    picks.sort((a, b) => (b.grant.fundingValue?.amount ?? b.grant.amount ?? 0) - (a.grant.fundingValue?.amount ?? a.grant.amount ?? 0));
+  const orderHrefs = Object.fromEntries(
+    MATCH_ORDERS.map((option) => [option, option === "recommended" ? "/grants/eligible" : `/grants/eligible?order=${option}`]),
+  ) as Record<MatchOrder, string>;
   const totalListed =
     preview.counts.suggested + preview.counts.within_reach + preview.counts.other + preview.counts.needs_review + preview.counts.reviewed;
   const purposes = Array.isArray(profile.fundingPurposes) ? (profile.fundingPurposes as string[]) : [];
@@ -290,6 +302,8 @@ async function InitialOpportunityBatch({ previewPromise, bootstrapStatusPromise,
         matchedCountIsMinimum={preview.scannedCount === 80}
         allChecksMetCount={matched.filter((grant) => grant.fitChecks?.metCount === 3).length}
         queuedCount={bootstrapStatus?.showStatus ? bootstrapStatus.pending + bootstrapStatus.running : 0}
+        order={order}
+        orderHrefs={orderHrefs}
         needs={{
           fundingTarget: fundingTargetLabel(profile),
           purposes,

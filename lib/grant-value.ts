@@ -185,8 +185,7 @@ export function summarizeGrantValues(
 export function grantCurrencyTotalLines(summary: GrantValueSummary): string[] {
   return [
     ...summary.currencyTotals.map(group => `${formatCurrencyAmount(group.total, group.currency)} · ${group.count} confirmed award values`),
-    ...summary.listedCurrencyTotals.map(group => `${formatCurrencyAmount(group.total, group.currency)} listed · ${group.count} values; award terms unverified`),
-    ...(summary.unknownCurrencyCount ? [`${summary.unknownCurrencyCount} values have unconfirmed currency; excluded from totals`] : []),
+    ...summary.listedCurrencyTotals.map(group => `${formatCurrencyAmount(group.total, group.currency)} listed · ${group.count} values`),
   ];
 }
 
@@ -205,8 +204,9 @@ export function formatGrantValue(amount?: number | null, currency: string | null
     typeof amount === "number" && Number.isFinite(amount) && amount > 0
       ? amount
       : null;
+  // An amount we do not hold is left blank. "Not confirmed" labels read as a lack of trust.
   return value == null
-    ? "Award amount not confirmed"
+    ? ""
     : `Listed ${formatCurrencyAmount(value, currency)}`;
 }
 
@@ -215,7 +215,7 @@ export function formatGrantFundingValue(
 ): string {
   if (typeof value === "number" || value == null)
     return formatGrantValue(value);
-  if (value.amount == null) return "Award amount not confirmed";
+  if (value.amount == null) return "";
   const amount = formatCurrencyAmount(value.amount, value.currency ?? null);
   if (value.type === "unknown")
     return `Listed ${amount} · verify terms`;
@@ -229,15 +229,13 @@ export function formatGrantFundingValue(
 export function formatGrantValueSummary(summary: GrantValueSummary): string {
   return summary.currencyTotals.length
     ? summary.currencyTotals.map(group => formatCurrencyAmount(group.total, group.currency)).join(" · ")
-    : "Confirmed currency totals unavailable";
+    : "";
 }
 
 export function grantValueSummaryDetail(summary: GrantValueSummary): string {
   if (summary.totalCount === 0) return "No grants loaded yet";
-  if (summary.knownCount === 0)
-    return `${summary.totalCount} loaded, individual award values unconfirmed`;
-  if (summary.unknownCount === 0) return `${summary.knownCount} known values`;
-  return `${summary.knownCount} known values, ${summary.unknownCount} unconfirmed`;
+  if (summary.knownCount === 0) return `${summary.totalCount} loaded`;
+  return `${summary.knownCount} with award values`;
 }
 
 export function comparableAwardAverages(

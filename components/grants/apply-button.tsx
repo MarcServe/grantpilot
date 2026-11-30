@@ -1,5 +1,6 @@
 "use client";
 
+import { safeExternalGrantUrl } from "@/lib/grant-source-links";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -32,7 +33,9 @@ interface ApplyButtonProps {
   eligibilityScore?: number;
 }
 
-export function ApplyButton({ grantId, profileId, applicationUrl, eligibilityScore }: ApplyButtonProps) {
+export function ApplyButton({ grantId, profileId, applicationUrl: rawApplicationUrl, eligibilityScore }: ApplyButtonProps) {
+  // Never open a third-party grants site from here: only the funder's own page.
+  const applicationUrl = safeExternalGrantUrl(rawApplicationUrl);
   const [open, setOpen] = useState(false);
   const [missing, setMissing] = useState<RequiredAttachment[]>([]);
   const [required, setRequired] = useState<RequiredAttachment[]>([]);

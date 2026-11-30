@@ -1,5 +1,6 @@
 "use client";
 
+import { safeExternalGrantUrl } from "@/lib/grant-source-links";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -169,7 +170,8 @@ export function EditApplicationUrl({ grantId, applicationUrl }: EditApplicationU
       <div className="flex flex-wrap items-center gap-2 min-w-0">
         <div className="min-w-0 min-h-0 flex-1 overflow-hidden">
           <a
-            href={applicationUrl}
+            href={safeExternalGrantUrl(applicationUrl) ?? undefined}
+            aria-disabled={safeExternalGrantUrl(applicationUrl) ? undefined : true}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-start gap-1 text-sm text-primary underline hover:no-underline break-all"
