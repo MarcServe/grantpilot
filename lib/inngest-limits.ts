@@ -1,0 +1,12 @@
+/**
+ * The most parallel runs one function may declare on our Inngest plan.
+ *
+ * Inngest rejects the whole app sync when any single function asks for more. A rejected sync
+ * leaves the previously registered functions running, so new jobs never start and removed
+ * jobs keep going. Every concurrency setting goes through this cap.
+ */
+export const INNGEST_PLAN_CONCURRENCY_LIMIT = 5;
+
+export function withinInngestPlan(limit: number): number {
+  return Number.isFinite(limit) && limit >= 1 ? Math.min(INNGEST_PLAN_CONCURRENCY_LIMIT, Math.floor(limit)) : 1;
+}

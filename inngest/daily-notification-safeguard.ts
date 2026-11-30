@@ -13,6 +13,7 @@ import { notifyOrgMembers, orgHasNotificationChannelSince, orgHasNotificationSin
 import { organisationAllowsCapability } from "@/lib/plan-check";
 import { createStartApplicationToken } from "@/lib/start-application-token";
 import { getEligibilityNotifyMinCompletion } from "@/lib/eligibility-notify-config";
+import { withinInngestPlan } from "@/lib/inngest-limits";
 import { isMissingGrantUrlQualityColumnsError } from "@/lib/grant-url-quality-columns";
 
 const NOTIFY_COOLDOWN_HOURS = 20;
@@ -21,7 +22,8 @@ const MIN_NOTIFICATION_SCORE_FLOOR = 75;
 const GRANT_COUNT_BATCH_SIZE = 1000;
 const MAX_GRANTS_TO_COUNT = 10000;
 const DIGEST_ENQUEUE_CHUNK_SIZE = positiveIntFromEnv("ELIGIBILITY_DIGEST_ENQUEUE_CHUNK_SIZE", 100);
-const DIGEST_WORKER_CONCURRENCY = positiveIntFromEnv("ELIGIBILITY_DIGEST_WORKER_CONCURRENCY", 25);
+// 25 was above the plan limit, which made Inngest reject every sync of this app.
+const DIGEST_WORKER_CONCURRENCY = withinInngestPlan(positiveIntFromEnv("ELIGIBILITY_DIGEST_WORKER_CONCURRENCY", 5));
 const DIGEST_STRONG_LIMIT = positiveIntFromEnv("ELIGIBILITY_DIGEST_STRONG_LIMIT", 20);
 const DIGEST_PREVIOUS_LIMIT = positiveIntFromEnv("ELIGIBILITY_DIGEST_PREVIOUS_LIMIT", 12);
 // Grants scoring under 50 are not sent in notifications: users reported them as irrelevant.

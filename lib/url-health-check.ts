@@ -179,6 +179,45 @@ function detectContextualExpiry(bodyText: string, context?: HealthCheckContext):
   return null;
 }
 
+const REFUSED_STATUSES = new Set([401, 403, 429]);
+
+/** The opportunity number in a Grants.gov address, e.g. /search-results-detail/363929. */
+export function grantsGovOpportunityId(url: string): number | null {
+  try {
+    const parsed = new URL(url);
+    if (!/(^|\.)grants\.gov$/i.test(parsed.hostname)) return null;
+    const id = parsed.pathname.match(/\/search-results-detail\/(\d+)/)?.[1] ?? parsed.searchParams.get("oppId");
+    return id && /^\d+$/.test(id) ? Number(id) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Read a Grants.gov record's state: "posted" and "forecasted" are open, anything else is closed. */
+export function grantsGovRecordStatus(record: unknown): HealthCheckResult {
+  const data = (record ?? {}) as { id?: unknown; opportunityTitle?: unknown; ost?: unknown; oppStatus?: unknown; synopsis?: unknown; forecast?: unknown };
+  if (!data.opportunityTitle) return { status: "dead", httpStatus: 200, reason: "Grants.gov holds no record for this opportunity" };
+  const state = String(data.ost ?? data.oppStatus ?? "").toLowerCase();
+  if (/closed|archived/.test(state)) return { status: "expired", httpStatus: 200, reason: `Grants.gov lists this opportunity as ${state}` };
+  return { status: "live", httpStatus: 200, reason: "Grants.gov record found" };
+}
+
+async function checkGrantsGovOpportunity(opportunityId: number): Promise<HealthCheckResult> {
+  try {
+    const response = await fetch("https://api.grants.gov/v1/api/fetchOpportunity", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ opportunityId }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (!response.ok) return { status: "unknown", httpStatus: response.status, reason: `Grants.gov record service returned ${response.status}` };
+    const body = (await response.json()) as { data?: unknown };
+    return grantsGovRecordStatus(body.data);
+  } catch {
+    return { status: "unknown", httpStatus: 0, reason: "Grants.gov record service could not be reached" };
+  }
+}
+
 /**
  * Quick HTTP check — no browser, no AI. Catches obvious dead links.
  */
@@ -192,6 +231,11 @@ export async function checkUrlHealth(url: string, context?: HealthCheckContext):
   } catch {
     return { status: "dead", httpStatus: 0, reason: "Invalid URL format" };
   }
+
+  // Grants.gov pages are drawn by JavaScript and refuse automated readers, so the page itself
+  // always looks dead. Its official record says whether the opportunity is still posted.
+  const opportunityId = grantsGovOpportunityId(url);
+  if (opportunityId != null) return checkGrantsGovOpportunity(opportunityId);
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -217,8 +261,13 @@ export async function checkUrlHealth(url: string, context?: HealthCheckContext):
       };
     }
 
-    if (headRes.status === 404 || headRes.status === 410 || headRes.status === 403) {
+    if (headRes.status === 404 || headRes.status === 410) {
       return { status: "dead", httpStatus: headRes.status, reason: `HTTP ${headRes.status}` };
+    }
+    // The site refused an automated reader. That says nothing about whether the page exists,
+    // so the link is left unverified, not marked dead.
+    if (REFUSED_STATUSES.has(headRes.status)) {
+      return { status: "unknown", httpStatus: headRes.status, reason: `Site refused the automated check (HTTP ${headRes.status})` };
     }
     if (headRes.status >= 500) {
       return { status: "dead", httpStatus: headRes.status, reason: `Server error ${headRes.status}` };
@@ -330,13 +379,21 @@ export async function sweepGrantUrls(maxAge: number = 7, batchSize: number = 50)
   const cutoff = new Date();
   cutoff.setDate(cutoff.getDate() - maxAge);
 
-  const { data: grants } = await supabase
-    .from("Grant")
-    .select("id, applicationUrl, name, funder, deadline, eligibility, description, objectives, url_status")
-    .or(`url_checked_at.is.null,url_checked_at.lt.${cutoff.toISOString()},url_status.eq.unknown`)
-    .order("url_checked_at", { ascending: true, nullsFirst: true })
-    .order("createdAt", { ascending: false })
-    .limit(batchSize);
+  const due = () =>
+    supabase
+      .from("Grant")
+      .select("id, applicationUrl, name, funder, deadline, eligibility, description, objectives, url_status")
+      .or(`url_checked_at.is.null,url_checked_at.lt.${cutoff.toISOString()}`)
+      .order("url_checked_at", { ascending: true, nullsFirst: true })
+      .order("createdAt", { ascending: false });
+  // Grants a user can be shown today (a closing date still ahead) are checked first, so every
+  // one of them is re-checked within the week. Whatever is left of the batch goes to the rest.
+  const { data: shown } = await due().gt("deadline", new Date().toISOString()).limit(batchSize);
+  const remaining = batchSize - (shown?.length ?? 0);
+  const { data: rest } = remaining > 0
+    ? await due().or(`deadline.is.null,deadline.lte.${new Date().toISOString()}`).limit(remaining)
+    : { data: [] };
+  const grants = [...(shown ?? []), ...(rest ?? [])];
 
   const stats = { checked: 0, live: 0, dead: 0, expired: 0, recovered: 0 };
   if (!grants?.length) return stats;

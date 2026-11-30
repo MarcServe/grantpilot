@@ -10,7 +10,8 @@ import { runWithCronLog } from "@/lib/cron-run-log";
  */
 export const grantUrlHealthSweep = inngest.createFunction(
   { id: "grant-url-health-sweep", name: "Daily Grant URL Health Sweep" },
-  { cron: "0 2 * * *" },
+  // Twice a day: about 1,100 grants are open at once, and each must be re-checked within a week.
+  { cron: "0 2,14 * * *" },
   async () => runWithCronLog({ jobName: "Daily Grant URL Health Sweep", route: "inngest/grant-url-health-sweep", trigger: "inngest" }, async () => {
     const stats = await sweepGrantUrls(7, 100);
     console.log("[url-health-sweep]", stats);
