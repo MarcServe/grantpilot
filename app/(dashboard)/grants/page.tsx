@@ -4,7 +4,7 @@ import { getActiveOrg } from "@/lib/auth";
 import { GrantsListClient } from "@/components/grants/grants-list-client";
 import { computeUrgency } from "@/lib/urgency";
 import { getGrantVerificationWarning } from "@/lib/grant-freshness";
-import { isGrantActionableNow } from "@/lib/grant-actionability";
+import { isGrantActionableNow, isGrantRecommendableNow } from "@/lib/grant-actionability";
 import { getAppliedGrantIds } from "@/lib/applied-grants";
 import { grantMatchesFunderLocations, inferFunderLocationsFromProfile } from "@/lib/constants";
 import { getServerCache } from "@/lib/server-cache";
@@ -191,8 +191,10 @@ export default async function GrantsPage({
 
         if (shelf === "expired") {
           grantsQuery = grantsQuery.or(`deadline.lt.${nowIso},url_status.in.(dead,expired)`);
-        } else if (hideExpired) {
-          grantsQuery = grantsQuery.or(`deadline.is.null,deadline.gte.${nowIso}`);
+        } else {
+          // The current shelf only ever lists grants with a known closing date still ahead.
+          // "Hide expired" is therefore always on here; the toggle is kept for old links.
+          grantsQuery = grantsQuery.gte("deadline", startOfToday.toISOString());
         }
         if (hideBroken) {
           grantsQuery = grantsQuery.not("url_status", "in", "(dead,expired)");
@@ -223,7 +225,9 @@ export default async function GrantsPage({
   );
   const candidateGrants = (Array.isArray(grantsData) ? grantsData : []) as unknown as GrantListRow[];
   const grants = candidateGrants
-    .filter((grant) => shelf === "expired" ? !isGrantActionableNow(grant) : isGrantActionableNow(grant))
+    // Active shelf: only grants with a known future deadline. Grants whose deadline we have not
+    // found yet appear on neither shelf until it is verified.
+    .filter((grant) => shelf === "expired" ? !isGrantActionableNow(grant) : isGrantRecommendableNow(grant))
     .filter((grant) => !appliedGrantIds.has(grant.id))
     .filter((grant) => {
       if (regionFilter === "recommended") {

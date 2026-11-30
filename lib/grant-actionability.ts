@@ -56,7 +56,7 @@ function parseDateValue(value?: string | Date | null): Date | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
-function hasFutureDeadline(
+export function hasFutureDeadline(
   deadline?: string | Date | null,
   now = new Date(),
 ): boolean {
@@ -171,4 +171,19 @@ export function isResearchResource(grant: GrantActionabilityInput): boolean {
       grant.name ?? "",
     )
   );
+}
+
+/**
+ * The bar for anything shown, matched or emailed to a user: the grant is actionable AND has a
+ * known closing date that has not passed. A grant with no recorded deadline may already have
+ * closed, so it is held back until its deadline is found on the funder's own page.
+ *
+ * Background processing (source review, intelligence extraction) keeps using
+ * isGrantActionableNow so those jobs can still find the missing deadline.
+ */
+export function isGrantRecommendableNow(
+  grant: GrantActionabilityInput,
+  now = new Date(),
+): boolean {
+  return isGrantActionableNow(grant, now) && hasFutureDeadline(grant.deadline, now);
 }

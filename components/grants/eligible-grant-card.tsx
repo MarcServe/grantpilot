@@ -166,7 +166,8 @@ export function EligibleGrantCard({
   const isAggregatorDirectoryLink = sourceLinks.discoveryOnly;
   const linkLabel = verifiedApplicationStart ? applicationLinkLabel(grant.applicationUrlQuality, grant.applicationUrlQualityReason)
     : sourceLinks.isOfficial ? "Review official grant page" : "Review grant information";
-  const externalActionHref = sourceLinks.applicationUrl ?? sourceLinks.sourceUrl;
+  // Users are only ever sent to the funder's own site.
+  const externalActionHref = sourceLinks.directUrl;
 
   const actions: string[] = [];
   if (grant.improvementPlan?.actions?.length)

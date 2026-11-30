@@ -6,7 +6,7 @@ import {
   touchEligibilityAiCaches,
 } from "@/lib/eligibility-ai-cache";
 import { finalEligibilityScore, finaliseEligibilityAssessment } from "@/lib/eligibility-final-score";
-import { isGrantActionableNow, verifyGrantActionable } from "@/lib/grant-actionability";
+import { isGrantRecommendableNow, verifyGrantActionable } from "@/lib/grant-actionability";
 import { buildFundingOutcomeSignals, deriveOutcomeLearningAdvisory } from "@/lib/outcome-learning";
 import { isFreeTrialActive, resolveEffectivePlanForOrg, type PlanAccessSource } from "@/lib/plan-features";
 import { PLAN_RANK } from "@/lib/plans";
@@ -672,7 +672,7 @@ export async function enqueueFreshGrantBackfillForEligibleProfiles(options?: {
     if (profilesError) throw profilesError;
 
     const recentGrants = (grantsData ?? []) as GrantRow[];
-    const actionableGrants = recentGrants.filter((grant) => isGrantActionableNow(grant));
+    const actionableGrants = recentGrants.filter((grant) => isGrantRecommendableNow(grant));
     if (actionableGrants.length === 0) {
       return {
         profilesScanned: (profilesData ?? []).length,
@@ -967,7 +967,7 @@ export async function enqueueRecentGrantsForProfileBackfill(options: {
 
       const intelligence = grantIntelligenceFromDb(row);
       if (!isReadyGrantIntelligence(intelligence)) continue;
-      if (!isGrantActionableNow(grant)) continue;
+      if (!isGrantRecommendableNow(grant)) continue;
       intelligenceActionable++;
 
       if (!grantMatchesFunderLocations(grant.funderLocations ?? undefined, userFunderLocations, { grantRegions: grant.regions })) continue;
@@ -996,7 +996,7 @@ export async function enqueueRecentGrantsForProfileBackfill(options: {
     if (grantsError) throw grantsError;
 
     const grants = ((grantsData ?? []) as GrantRow[]).filter((grant) => !intelligenceGrantIdSet.has(grant.id));
-    const actionable = grants.filter((grant) => isGrantActionableNow(grant));
+    const actionable = grants.filter((grant) => isGrantRecommendableNow(grant));
     const locationMatched = actionable.filter((grant) =>
       grantMatchesFunderLocations(grant.funderLocations ?? undefined, userFunderLocations, { grantRegions: grant.regions })
     );
@@ -1206,7 +1206,7 @@ export async function enqueueExistingHeuristicAssessments(options?: {
         if (!assessment.organisation_id || !assessment.profile_id || !assessment.grant_id) return null;
         const profile = profilesById.get(assessment.profile_id);
         const grant = grantsById.get(assessment.grant_id);
-        if (!profile || !grant || !isGrantActionableNow(grant)) return null;
+        if (!profile || !grant || !isGrantRecommendableNow(grant)) return null;
         return {
           ...assessment,
           _freshGrant: isFreshDeepScoreGrant(grant),

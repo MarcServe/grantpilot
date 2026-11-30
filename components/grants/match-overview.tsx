@@ -160,7 +160,7 @@ function PickCard({ pick }: { pick: MatchOverviewPick }) {
   const checks = grant.fitChecks;
   const deadline = grantDeadlineDisplay(grant.deadline);
   const links = resolveGrantSourceLinks(grant);
-  const formHref = links.applicationUrl ?? (links.isOfficial ? links.sourceUrl : null);
+  const formHref = links.directUrl;
   const detailHref = `/grants/${grant.grantId}`;
   const summary = verdict(grant);
   const metItems = checks?.keyItems.filter((item) => item.status === "met").length ?? 0;

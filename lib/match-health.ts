@@ -2,7 +2,7 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 import { grantMatchesFunderLocations, inferFunderLocationsFromProfile } from "@/lib/constants";
 import { getAppliedGrantIds } from "@/lib/applied-grants";
 import { getSuppressedGrantIds } from "@/lib/grant-user-state";
-import { isGrantActionableNow } from "@/lib/grant-actionability";
+import { isGrantRecommendableNow } from "@/lib/grant-actionability";
 import { deriveOutcomeLearningAdvisory } from "@/lib/outcome-learning";
 import { finalEligibilityScore, finaliseEligibilityAssessment } from "@/lib/eligibility-final-score";
 import { fetchCachedGrantRowsByIds } from "@/lib/grant-record-cache";
@@ -394,7 +394,7 @@ export async function getMatchHealthReport(params: {
   for (const row of assessments) {
     const grant = grantMap.get(row.grant_id);
     if (!grant) continue;
-    if (!isGrantActionableNow(grant)) {
+    if (!isGrantRecommendableNow(grant)) {
       addCount(blockerCounts, "expired_or_unusable");
       continue;
     }

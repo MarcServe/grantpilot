@@ -131,7 +131,7 @@ export default async function GrantDetailPage({
   };
   const sourceLinks = resolveGrantSourceLinks(grant);
   // Only the funder's own page is ever opened. A third-party discovery listing is not linked.
-  const detailUrl = sourceLinks.sourceUrl ?? "";
+  const detailUrl = sourceLinks.directUrl ?? "";
   const applicationUrlQuality = grantUrlMeta.applicationUrlQuality ?? null;
   const canOpenApplication = !!sourceLinks.applicationUrl;
   const isAggregatorDirectoryLink = sourceLinks.discoveryOnly;

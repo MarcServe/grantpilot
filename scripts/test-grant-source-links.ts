@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { resolveGrantSourceLinks, grantWebPage, safeExternalGrantUrl } from "../lib/grant-source-links";
+import { resolveGrantSourceLinks, grantWebPage, safeExternalGrantUrl, isDirectFunderUrl } from "../lib/grant-source-links";
 import { classifyGrantApplicationUrl, isGrantAggregatorUrl } from "../lib/grant-application-url-quality";
 import { loadReviewedGrantDocuments } from "../lib/reviewed-grant-context";
 const listing="https://www.startupnetworks.co.uk/links/link/31014-frontier-ai-sme-champions-phase-1/";
@@ -44,4 +44,31 @@ async function main(){
     assert.equal(safeExternalGrantUrl(blocked), null, `${blocked} must not be opened for a user`);
   }
   console.log("direct funder link guard tests passed");
+}
+
+// Only the funder's own website is ever opened for a user.
+{
+  assert.equal(isDirectFunderUrl("https://labs.uk.barclays/digital-growth-grant", "Barclays Eagle Labs"), true);
+  assert.equal(isDirectFunderUrl("https://www.british-business-bank.co.uk/finance-options/start-up-loans", "British Business Bank"), true);
+  assert.equal(isDirectFunderUrl("https://www.enterprisenation.com/poweringlocalbusinesses/cash-grant/", "Enterprise Nation"), true);
+  assert.equal(isDirectFunderUrl("https://www.bristol.gov.uk/business/grants", "Bristol City Council"), true);
+  assert.equal(isDirectFunderUrl("https://apply-for-innovation-funding.service.gov.uk/competition/2584/overview", "Innovate UK"), true);
+  assert.equal(isDirectFunderUrl("https://www.growthco.uk/what-we-do/innovate-uk-business-growth", "Innovate UK"), false, "A third party describing the funder's scheme is not the funder.");
+  assert.equal(isDirectFunderUrl("https://www.healthinnovationoxford.org/news/funding-opportunities", "Innovate UK"), false);
+  assert.equal(isDirectFunderUrl("https://govowed.uk/business-grants", "Invest Northern Ireland"), false);
+  assert.equal(isDirectFunderUrl("https://www.linkedin.com/pulse/innovate-uk-funding", "Innovate UK"), false);
+  assert.equal(isDirectFunderUrl("https://example.com/grants", "Unspecified"), false);
+  assert.equal(isDirectFunderUrl("https://example.com/grants", ""), false);
+
+  const viaThirdParty = resolveGrantSourceLinks({
+    applicationUrl: "https://www.growthco.uk/what-we-do/innovate-uk-business-growth",
+    funder: "Innovate UK",
+  });
+  assert.equal(viaThirdParty.directUrl, null, "A non-funder page is never offered as an outbound link.");
+  const viaFunder = resolveGrantSourceLinks({
+    applicationUrl: "https://labs.uk.barclays/digital-growth-grant",
+    funder: "Barclays Eagle Labs",
+  });
+  assert.equal(viaFunder.directUrl, "https://labs.uk.barclays/digital-growth-grant");
+  console.log("funder's-own-site link tests passed");
 }

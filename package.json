@@ -20,6 +20,8 @@
     "test:notification-timezone": "tsx scripts/test-notification-timezone.ts",
     "test:notification-opt-out": "tsx scripts/test-notification-opt-out.ts",
     "test:fit-checks": "tsx scripts/test-fit-checks.ts",
+    "test:deadline-backfill": "tsx scripts/test-backfill-grant-deadlines.ts",
+    "report:grant-deadlines": "tsx scripts/backfill-grant-deadlines.ts",
     "test:grant-user-state": "tsx scripts/test-grant-user-state.ts",
     "test:whatsapp-digest-template": "tsx scripts/test-whatsapp-digest-template.ts",
     "test:eligible-match-rules": "tsx scripts/test-eligible-match-rules.ts",

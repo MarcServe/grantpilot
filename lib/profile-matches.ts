@@ -15,7 +15,7 @@ import {
   grantMatchesFunderLocations,
   inferFunderLocationsFromProfile,
 } from "@/lib/constants";
-import { isGrantActionableNow } from "@/lib/grant-actionability";
+import { isGrantRecommendableNow } from "@/lib/grant-actionability";
 import {
   finaliseEligibilityAssessment,
   finalEligibilityScore,
@@ -126,7 +126,7 @@ export async function loadProfileMatches(
     const grants = results.flatMap((result) => result.data ?? []);
     for (const grant of grants ?? []) {
       if (
-        !isGrantActionableNow(grant) ||
+        !isGrantRecommendableNow(grant) ||
         applied.has(grant.id) ||
         !grantMatchesFunderLocations(grant.funderLocations, locations, { grantRegions: grant.regions })
       )
