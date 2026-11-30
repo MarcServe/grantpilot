@@ -11,6 +11,9 @@ const LOCATIONS = ["United Kingdom", "Ireland", "European Union", "United States
  * The website is kept in the browser and picked up by the profile form after sign-up.
  */
 export function StartWithWebsite({ isSignedIn }: { isSignedIn: boolean }) {
+  // Light styling to sit on the white landing page.
+  const field =
+    "h-12 w-full rounded-lg border border-[#c9d8ef] bg-white text-base text-[#071a3a] placeholder:text-slate-400 focus:border-[#2167e8] focus:outline-none focus:ring-2 focus:ring-[#2167e8]/25";
   const router = useRouter();
   const [website, setWebsite] = useState("");
   const [location, setLocation] = useState("United Kingdom");
@@ -39,14 +42,14 @@ export function StartWithWebsite({ isSignedIn }: { isSignedIn: boolean }) {
   }
 
   return (
-    <form onSubmit={submit} noValidate className="rounded-2xl border border-sky-400/40 bg-[#0b1f3f]/80 p-5 shadow-[0_0_60px_rgba(56,132,255,0.18)] backdrop-blur sm:p-7">
-      <h2 className="text-2xl font-bold tracking-tight text-white sm:text-[28px]">Start with your website</h2>
+    <form onSubmit={submit} noValidate className="w-full rounded-2xl border border-[#d8e2f2] bg-white p-5 shadow-[0_18px_50px_rgba(7,26,58,0.10)] sm:p-6 lg:w-[26rem]">
+      <h3 className="text-xl font-black tracking-tight text-[#071a3a]">Start with your website</h3>
 
-      <label htmlFor="start-website" className="mt-5 block text-sm font-semibold text-white">
+      <label htmlFor="start-website" className="mt-4 block text-sm font-bold text-[#071a3a]">
         Website
       </label>
       <div className="relative mt-1.5">
-        <Link2 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-sky-300" aria-hidden="true" />
+        <Link2 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#2167e8]" aria-hidden="true" />
         <input
           id="start-website"
           name="website"
@@ -61,16 +64,16 @@ export function StartWithWebsite({ isSignedIn }: { isSignedIn: boolean }) {
           }}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? "start-website-error" : undefined}
-          className="h-12 w-full rounded-lg border border-sky-400/50 bg-[#071833] pl-10 pr-3 text-base text-white placeholder:text-slate-400 focus:border-sky-300 focus:outline-none focus:ring-2 focus:ring-sky-400/40"
+          className={`${field} pl-10 pr-3`}
         />
       </div>
       {error && (
-        <p id="start-website-error" role="alert" className="mt-1.5 text-sm font-medium text-amber-300">
+        <p id="start-website-error" role="alert" className="mt-1.5 text-sm font-semibold text-red-700">
           {error}
         </p>
       )}
 
-      <label htmlFor="start-location" className="mt-4 block text-sm font-semibold text-white">
+      <label htmlFor="start-location" className="mt-4 block text-sm font-bold text-[#071a3a]">
         Location
       </label>
       <div className="relative mt-1.5">
@@ -79,7 +82,7 @@ export function StartWithWebsite({ isSignedIn }: { isSignedIn: boolean }) {
           name="location"
           value={location}
           onChange={(event) => setLocation(event.target.value)}
-          className="h-12 w-full appearance-none rounded-lg border border-sky-400/50 bg-[#071833] px-3.5 pr-10 text-base text-white focus:border-sky-300 focus:outline-none focus:ring-2 focus:ring-sky-400/40"
+          className={`${field} appearance-none px-3.5 pr-10`}
         >
           {LOCATIONS.map((option) => (
             <option key={option} value={option}>
@@ -87,12 +90,12 @@ export function StartWithWebsite({ isSignedIn }: { isSignedIn: boolean }) {
             </option>
           ))}
         </select>
-        <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white" aria-hidden="true" />
+        <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#51627d]" aria-hidden="true" />
       </div>
 
       <button
         type="submit"
-        className="mt-5 inline-flex h-13 w-full items-center justify-center gap-2 rounded-lg bg-[#1b6bff] px-5 py-3.5 text-base font-bold text-white shadow-[0_10px_30px_rgba(27,107,255,0.45)] transition hover:bg-[#3b82ff] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300"
+        className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#2167e8] px-5 text-sm font-black text-white transition hover:bg-[#1a56c9] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2167e8]"
       >
         <Sparkles className="h-5 w-5" aria-hidden="true" />
         Generate DNA
