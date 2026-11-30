@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, Check, CheckCircle2, CircleHelp, Clock, Link2, Loader2, PoundSterling, Sparkles, Timer, XCircle } from "lucide-react";
+import { ArrowRight, Check, CheckCircle2, CircleHelp, Clock, Link2, Loader2, Banknote, Sparkles, Timer, XCircle } from "lucide-react";
 import { getOnboardingMatches, saveOnboardingBusinessName, saveOnboardingWebsite, type OnboardingMatch } from "@/app/(dashboard)/onboarding/actions";
 
 const START_KEY = "grantscopilot.start";
@@ -12,11 +12,22 @@ type Stage = "website" | "reading" | "review" | "matching" | "done";
 
 type Suggestion = { field: string; label: string; value: string; reason?: string };
 
-const STEPS: Array<{ title: string; stages: Stage[] }> = [
+type Step = { title: string; stages: Stage[] };
+const STEPS: Step[] = [
   { title: "Your website", stages: ["website", "reading"] },
   { title: "Your Business DNA", stages: ["review"] },
   { title: "Your matches", stages: ["matching", "done"] },
 ];
+/** A visitor sees their matches before they are asked for an account. */
+const GUEST_STEPS: Step[] = [
+  { title: "Your business", stages: ["website", "reading", "review", "matching"] },
+  { title: "Your matches", stages: ["done"] },
+  { title: "Free account", stages: [] },
+];
+
+type Draft = { website?: string; location?: string; dna?: { businessName?: string; description?: string; sector?: string } };
+const DNA_LABEL: Record<string, string> = { businessName: "Business name", description: "Business description", sector: "Sector" };
+const SIGN_UP = "/sign-up?redirect=%2Fonboarding";
 
 const PICK_LABEL: Record<OnboardingMatch["kind"], string> = {
   quickest: "Quickest application",
@@ -45,7 +56,8 @@ const CHECK_STYLE = {
   fail: "border-red-400 bg-red-100 text-red-950",
 } as const;
 
-function StepHeader({ stage }: { stage: Stage }) {
+function StepHeader({ stage, steps }: { stage: Stage; steps: Step[] }) {
+  const STEPS = steps;
   const current = STEPS.findIndex((step) => step.stages.includes(stage));
   return (
     <ol className="flex items-center gap-2 sm:gap-3" aria-label="Progress">
@@ -70,7 +82,7 @@ function StepHeader({ stage }: { stage: Stage }) {
   );
 }
 
-export function StartWizard({ existingWebsite }: { existingWebsite: string | null }) {
+export function StartWizard({ existingWebsite, guest = false }: { existingWebsite: string | null; guest?: boolean }) {
   const [stage, setStage] = useState<Stage>("website");
   const [website, setWebsite] = useState(existingWebsite ?? "");
   const [location, setLocation] = useState("United Kingdom");
@@ -84,7 +96,57 @@ export function StartWizard({ existingWebsite }: { existingWebsite: string | nul
   const [saving, setSaving] = useState(false);
   const [matches, setMatches] = useState<OnboardingMatch[]>([]);
   const [manual, setManual] = useState(false);
+  const [guestReasons, setGuestReasons] = useState<Record<string, string>>({});
   const started = useRef(false);
+
+  /** Visitor flow: read the site and match in one call. Nothing is saved on our side. */
+  const guestSearch = useCallback(
+    async (site: string, place: string, business?: Draft["dna"]) => {
+      setError(null);
+      setStage(business ? "matching" : "reading");
+      setReadingLine(0);
+      try {
+        const response = await fetch("/api/public/start", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ website: site, location: place, business }),
+        });
+        const data = (await response.json().catch(() => ({}))) as {
+          error?: string;
+          needsDetails?: boolean;
+          business?: Draft["dna"];
+          matches?: Array<{ grantId: string; name: string; funder: string; funding: string | null; time: string | null; deadline: string | null; reason: string }>;
+        };
+        if (!response.ok) {
+          setError(data.error ?? "We could not finish the search just now. Please try again.");
+          setStage(business ? "review" : "website");
+          return;
+        }
+        if (data.needsDetails) {
+          setManual(true);
+          setSuggestions(MANUAL_FIELDS);
+          setSelected(new Set(MANUAL_FIELDS.map((item) => item.field)));
+          setValues((current) => Object.fromEntries(MANUAL_FIELDS.map((item) => [item.field, current[item.field] ?? ""])));
+          setStage("review");
+          return;
+        }
+        try {
+          // Kept in this browser only, and applied to the account after sign-up.
+          window.localStorage.setItem(START_KEY, JSON.stringify({ website: site, location: place, dna: data.business } satisfies Draft));
+        } catch {
+          // Browser storage is optional.
+        }
+        const found = data.matches ?? [];
+        setGuestReasons(Object.fromEntries(found.map((match) => [match.grantId, match.reason])));
+        setMatches(found.map((match) => ({ ...match, kind: "also" as const, score: 0, checks: [] })));
+        setStage("done");
+      } catch {
+        setError("We could not finish the search just now. Please try again.");
+        setStage(business ? "review" : "website");
+      }
+    },
+    [],
+  );
 
   /** Ask for the essentials by hand, keeping anything already typed. */
   const askByHand = useCallback(() => {
@@ -97,6 +159,11 @@ export function StartWizard({ existingWebsite }: { existingWebsite: string | nul
   }, []);
 
   const readWebsite = useCallback(async (site: string, place: string) => {
+    if (guest) {
+      setManual(false);
+      await guestSearch(site, place);
+      return;
+    }
     setError(null);
     setManual(false);
     setStage("reading");
@@ -135,10 +202,15 @@ export function StartWizard({ existingWebsite }: { existingWebsite: string | nul
     } catch {
       askByHand();
     }
-  }, [askByHand]);
+  }, [askByHand, guest, guestSearch]);
 
   async function startWithoutWebsite() {
     setError(null);
+    if (guest) {
+      setWebsite("");
+      askByHand();
+      return;
+    }
     const saved = await saveOnboardingWebsite({ website: "", location, noWebsite: true });
     if ("error" in saved && saved.error) {
       setError(saved.error);
@@ -152,20 +224,41 @@ export function StartWizard({ existingWebsite }: { existingWebsite: string | nul
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    let stored: { website?: string; location?: string } | null = null;
+    let stored: Draft | null = null;
     try {
       stored = JSON.parse(window.localStorage.getItem(START_KEY) ?? "null");
     } catch {
       stored = null;
     }
+    const draft = stored?.dna;
+    if (!guest && draft?.description?.trim()) {
+      // Sign-up has just finished: attach what the visitor generated to their new account.
+      const place = stored?.location && LOCATIONS.includes(stored.location) ? stored.location : "United Kingdom";
+      const site = stored?.website ?? "";
+      const fields = (["businessName", "description", "sector"] as const)
+        .filter((field) => draft[field]?.trim())
+        .map((field) => ({ field, label: DNA_LABEL[field], value: String(draft[field]).trim() }));
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- one-off handoff from the visitor wizard
+      setWebsite(site);
+      setLocation(place);
+      setSuggestions(fields);
+      setSelected(new Set(fields.map((item) => item.field)));
+      setValues(Object.fromEntries(fields.map((item) => [item.field, item.value])));
+      setStage("review");
+      void saveOnboardingWebsite({ website: site, location: place, noWebsite: !site }).then((saved) => {
+        if ("error" in saved && saved.error) setError(saved.error);
+        else setProfileId(saved.profileId ?? null);
+      });
+      return;
+    }
     if (stored?.website) {
       const place = stored.location && LOCATIONS.includes(stored.location) ? stored.location : "United Kingdom";
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- one-off handoff from the homepage form
+       
       setWebsite(stored.website);
       setLocation(place);
       void readWebsite(stored.website, place);
     }
-  }, [readWebsite]);
+  }, [guest, readWebsite]);
 
   // Move through the three "reading" lines while the site is being read.
   useEffect(() => {
@@ -201,9 +294,13 @@ export function StartWizard({ existingWebsite }: { existingWebsite: string | nul
       setError("Tell us a little more about what your business does, so we can match you properly.");
       return;
     }
+    if (guest) {
+      await guestSearch(website, location, { businessName: values.businessName, description: values.description, sector: values.sector });
+      return;
+    }
     setSaving(true);
     setError(null);
-    if (manual && values.businessName?.trim()) {
+    if (selected.has("businessName") && values.businessName?.trim()) {
       const named = await saveOnboardingBusinessName(values.businessName).catch(() => ({ error: "We could not save your business name. Please try again." }));
       if ("error" in named && named.error) {
         setError(named.error);
@@ -235,13 +332,18 @@ export function StartWizard({ existingWebsite }: { existingWebsite: string | nul
         return;
       }
     }
+    try {
+      window.localStorage.removeItem(START_KEY);
+    } catch {
+      // Browser storage is optional.
+    }
     setSaving(false);
     setStage("matching");
   }
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-5">
-      <StepHeader stage={stage} />
+      <StepHeader stage={stage} steps={guest ? GUEST_STEPS : STEPS} />
 
       {stage === "website" && (
         <form
@@ -253,7 +355,9 @@ export function StartWizard({ existingWebsite }: { existingWebsite: string | nul
           className="rounded-2xl border bg-card p-5 shadow-sm sm:p-7"
         >
           <h1 className="text-2xl font-bold tracking-tight text-[#071a3a] sm:text-3xl">Start with your website</h1>
-          <p className="mt-1 text-muted-foreground">We read it and fill in your Business DNA for you.</p>
+          <p className="mt-1 text-muted-foreground">
+            {guest ? "We read it and show you open funding that fits. No account needed to look." : "We read it and fill in your Business DNA for you."}
+          </p>
           <label htmlFor="wizard-website" className="mt-5 block text-sm font-bold text-[#071a3a]">
             Website
           </label>
@@ -299,7 +403,7 @@ export function StartWizard({ existingWebsite }: { existingWebsite: string | nul
             type="submit"
             className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#2167e8] px-5 text-sm font-bold text-white hover:bg-[#1a56c9] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2167e8]"
           >
-            <Sparkles className="h-5 w-5" aria-hidden="true" /> Generate DNA
+            <Sparkles className="h-5 w-5" aria-hidden="true" /> {guest ? "Show my matches" : "Generate DNA"}
           </button>
           <button
             type="button"
@@ -317,7 +421,7 @@ export function StartWizard({ existingWebsite }: { existingWebsite: string | nul
           <h1 className="mt-4 text-2xl font-bold tracking-tight text-[#071a3a]">Reading your website</h1>
           <p className="mt-1 break-all text-sm text-muted-foreground">{website}</p>
           <ul className="mx-auto mt-6 max-w-xs space-y-2 text-left">
-            {READING_LINES.map((line, index) => (
+            {(guest ? [...READING_LINES.slice(0, 2), "Finding funding that fits"] : READING_LINES).map((line, index) => (
               <li key={line} className={`flex items-center gap-2 text-sm font-semibold ${index <= readingLine ? "text-[#071a3a]" : "text-[#9aa8bf]"}`}>
                 {index < readingLine ? (
                   <CheckCircle2 className="h-4 w-4 text-emerald-500" aria-hidden="true" />
@@ -395,7 +499,7 @@ export function StartWizard({ existingWebsite }: { existingWebsite: string | nul
             className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#2167e8] px-5 text-sm font-bold text-white hover:bg-[#1a56c9] disabled:opacity-60"
           >
             {saving ? <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <ArrowRight className="h-5 w-5" aria-hidden="true" />}
-            {saving ? "Saving" : "Find my funding"}
+            {saving ? "Saving" : guest ? "Show my matches" : "Find my funding"}
           </button>
         </section>
       )}
@@ -408,7 +512,57 @@ export function StartWizard({ existingWebsite }: { existingWebsite: string | nul
         </section>
       )}
 
-      {stage === "done" && (
+      {stage === "done" && guest && (
+        <section className="rounded-2xl border bg-card p-5 shadow-sm sm:p-7">
+          {matches.length > 0 ? (
+            <>
+              <h1 className="text-2xl font-bold tracking-tight text-[#071a3a] sm:text-3xl">
+                {matches.length === 1 ? "1 open grant" : `${matches.length} open grants`} you could apply for
+              </h1>
+              <p className="mt-1 text-muted-foreground">Create a free account to open them and get your full fit check.</p>
+              <ul className="mt-5 space-y-3">
+                {matches.map((match) => (
+                  <li key={match.grantId}>
+                    <Link href={SIGN_UP} className="block rounded-xl border p-4 transition-shadow hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2167e8]">
+                      <h2 className="text-base font-bold leading-snug text-[#071a3a] [overflow-wrap:anywhere]">{match.name}</h2>
+                      <p className="text-sm text-muted-foreground">{match.funder}</p>
+                      <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold text-[#243a5a]">
+                        {match.funding && <span className="inline-flex items-center gap-1"><Banknote className="h-3.5 w-3.5" aria-hidden="true" />{match.funding}</span>}
+                        {match.time && <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" aria-hidden="true" />{match.time}</span>}
+                        {match.deadline && <span className="inline-flex items-center gap-1"><Timer className="h-3.5 w-3.5" aria-hidden="true" />{match.deadline}</span>}
+                      </p>
+                      {guestReasons[match.grantId] && (
+                        <p className="mt-2 flex items-start gap-1.5 text-sm text-[#243a5a]">
+                          <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" /> {guestReasons[match.grantId]}
+                        </p>
+                      )}
+                      <span className="mt-3 inline-flex items-center gap-1 text-sm font-bold text-[#2167e8]">
+                        Open this grant <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <>
+              <h1 className="text-2xl font-bold tracking-tight text-[#071a3a] sm:text-3xl">No strong match open today</h1>
+              <p className="mt-1 text-muted-foreground">
+                We would rather show you nothing than waste your time. New grants are checked every day. Create a free account and we&apos;ll email you when one fits.
+              </p>
+            </>
+          )}
+          <Link
+            href={SIGN_UP}
+            className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#2167e8] px-5 text-sm font-bold text-white hover:bg-[#1a56c9]"
+          >
+            Create my free account <ArrowRight className="h-5 w-5" aria-hidden="true" />
+          </Link>
+          <p className="mt-3 text-center text-xs text-muted-foreground">Your website and business details carry over. Nothing to type again.</p>
+        </section>
+      )}
+
+      {stage === "done" && !guest && (
         <section className="rounded-2xl border bg-card p-5 shadow-sm sm:p-7">
           {matches.length > 0 ? (
             <>
@@ -430,7 +584,7 @@ export function StartWizard({ existingWebsite }: { existingWebsite: string | nul
                         </span>
                       </div>
                       <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-[#243a5a]">
-                        {match.funding && <span className="inline-flex items-center gap-1"><PoundSterling className="h-3.5 w-3.5" aria-hidden="true" />{match.funding}</span>}
+                        {match.funding && <span className="inline-flex items-center gap-1"><Banknote className="h-3.5 w-3.5" aria-hidden="true" />{match.funding}</span>}
                         {match.time && <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" aria-hidden="true" />{match.time}</span>}
                         {match.deadline && <span className="inline-flex items-center gap-1"><Timer className="h-3.5 w-3.5" aria-hidden="true" />{match.deadline}</span>}
                       </p>

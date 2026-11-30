@@ -22,7 +22,7 @@ const protectedPaths = [
 
 export async function middleware(request: NextRequest) {
   // Public marketing content does not need a network authentication check.
-  if (["/", "/privacy", "/terms", "/refund", "/start-up-loans", "/how-it-works"].includes(request.nextUrl.pathname)) {
+  if (["/", "/privacy", "/terms", "/refund", "/start-up-loans", "/how-it-works", "/find-funding"].includes(request.nextUrl.pathname)) {
     return NextResponse.next({ request });
   }
   let supabaseResponse = NextResponse.next({ request });

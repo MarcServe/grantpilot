@@ -38,8 +38,8 @@ export function StartWithWebsite({ isSignedIn }: { isSignedIn: boolean }) {
     } catch {
       // Browser storage is optional: the user can type the website again in their profile.
     }
-    // Signed-in users go straight into the wizard; new users sign up first and land in it.
-    router.push(isSignedIn ? "/onboarding" : "/sign-up?redirect=%2Fonboarding");
+    // Signed-in users go straight into the wizard; visitors see their matches first and sign up after.
+    router.push(isSignedIn ? "/onboarding" : "/find-funding");
   }
 
   return (

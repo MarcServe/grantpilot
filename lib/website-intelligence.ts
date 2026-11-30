@@ -41,7 +41,8 @@ export function aboutPageLinks(html: string, pageUrl: string): string[] {
     .slice(0, MAX_LINKED_PAGES);
 }
 
-async function fetchPageText(url: string): Promise<string> {
+/** The readable text of a public website: its first page plus its About and Services pages. */
+export async function fetchPageText(url: string): Promise<string> {
   const page = await fetchPublicSourceHtml(url);
   const parts = [extractWebsiteSignals(page.html, page.url)];
   const linked = await Promise.allSettled(aboutPageLinks(page.html, page.url).map((link) => fetchPublicSourceHtml(link)));
