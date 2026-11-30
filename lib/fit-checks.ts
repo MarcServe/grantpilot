@@ -56,6 +56,8 @@ export type FitCheckGrant = {
   fundingValueType?: string | null;
   regions?: string[] | null;
   deadline?: string | Date | null;
+  /** True when the scheme has no closing date because it is open all year. */
+  openAllYear?: boolean;
   eligibility?: string | null;
   description?: string | null;
   objectives?: string | null;
@@ -222,7 +224,9 @@ function keyItems(input: FitCheckInput, checks: { company: FitCheck; funding: Fi
       status: /match(ed)? funding|co-?funding|own contribution/.test(text) ? (checks.terms.status === "fail" ? "fail" : "check") : text ? "met" : "check",
     },
     { label: "Not repayable", status: isRepayable(input.grant) ? "check" : text ? "met" : "check" },
-    { label: "Deadline open", status: Number.isFinite(deadlineTime) ? (deadlineTime >= Date.now() ? "met" : "fail") : "check" },
+    input.grant.openAllYear && !Number.isFinite(deadlineTime)
+      ? { label: "Open all year", status: "met" }
+      : { label: "Deadline open", status: Number.isFinite(deadlineTime) ? (deadlineTime >= Date.now() ? "met" : "fail") : "check" },
   ];
   return items;
 }

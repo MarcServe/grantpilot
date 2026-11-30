@@ -37,6 +37,7 @@ import {
 import { criteriaEnabled } from "@/lib/criteria-flags";
 import { deriveFitChecks, type FitCheckProfile } from "@/lib/fit-checks";
 import { getGrantDataQualityIssue } from "@/lib/grant-data-quality";
+import { isOpenAllYear, openAllYearScheme } from "@/lib/open-all-year-schemes";
 import { loadCriteria } from "@/lib/criteria-store";
 import { missingFactImpact } from "@/lib/criteria";
 import type { EligibleGrant } from "@/components/grants/eligible-grant-card";
@@ -250,10 +251,14 @@ export async function loadProfileMatches(
         opportunityType: grant.opportunityType ?? "unknown",
         // Listing pages, aggregator-only and untraceable records stay in the full list but are
         // never promoted to the top three.
-        recordIssue: getGrantDataQualityIssue(grant)?.code ?? null,
+        // A verified open-all-year scheme carries its own official link, so it is not held back
+        // for having been discovered through a third-party listing.
+        recordIssue: openAllYearScheme(grant) && !grant.deadline ? null : getGrantDataQualityIssue(grant)?.code ?? null,
+        openAllYear: isOpenAllYear(grant),
+        funderSiteHost: grant.funderSiteHost ?? null,
         fitChecks: deriveFitChecks({
           profile: profile as FitCheckProfile,
-          grant,
+          grant: { ...grant, openAllYear: isOpenAllYear(grant) },
           // Guard reasons are kept even when structured criteria replace the display list.
           missing: [...(guarded.missing ?? []), ...missing].filter(
             (value, index, all) => all.indexOf(value) === index,
@@ -284,6 +289,18 @@ export async function loadProfileMatches(
   MATCH_SECTIONS.forEach((s) =>
     sections[s].sort((a, b) => sortEligibleMatchesForSection(s, a, b)),
   );
+  // The same always-open scheme is often stored several times under slightly different names.
+  // Show it once, in the best section it reached.
+  const seenSchemes = new Set<string>();
+  for (const s of MATCH_SECTIONS) {
+    sections[s] = sections[s].filter((item) => {
+      const scheme = item.deadline ? null : openAllYearScheme({ name: item.grantName, funder: item.funder });
+      if (!scheme) return true;
+      if (seenSchemes.has(scheme.key)) return false;
+      seenSchemes.add(scheme.key);
+      return true;
+    });
+  }
   const counts = Object.fromEntries(
     MATCH_SECTIONS.map((s) => [s, sections[s].length]),
   ) as Record<EligibleMatchSection, number>;

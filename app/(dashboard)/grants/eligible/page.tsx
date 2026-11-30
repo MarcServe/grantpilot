@@ -271,8 +271,8 @@ async function InitialOpportunityBatch({ previewPromise, bootstrapStatusPromise,
   const matched = [...preview.sections.suggested, ...preview.sections.within_reach];
   const picks = pickTopMatches(
     matched
-      // A grant with no known closing date is never recommended: every real grant has one.
-      .filter((grant) => grant.fitChecks && !grant.recordIssue && grant.deadline && !isGenericProgrammeName(grant.grantName, grant.funder))
+      // A grant is only recommended with a known closing date, or evidence it is open all year.
+      .filter((grant) => grant.fitChecks && !grant.recordIssue && (grant.deadline || grant.openAllYear) && !isGenericProgrammeName(grant.grantName, grant.funder))
       .map((grant) => ({
         grantId: grant.grantId,
         score: grant.score,

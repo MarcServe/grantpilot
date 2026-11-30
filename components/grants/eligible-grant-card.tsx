@@ -46,6 +46,9 @@ type GrantUserState = "saved" | "viewed" | "deferred" | "applied" | "dismissed";
 export interface EligibleGrant {
   fitChecks?: FitChecks;
   recordIssue?: string | null;
+  /** No closing date because the scheme is open all year. */
+  openAllYear?: boolean;
+  funderSiteHost?: string | null;
   applicationPriority?: ApplicationPriority;
   criteriaAssessment?: CriteriaAssessment;
   opportunityType?: string | null;
@@ -150,7 +153,7 @@ export function EligibleGrantCard({
   onStateChanged?: (grant: EligibleGrant, status: GrantUserState) => void;
 }) {
   const detailHref = `/grants/${grant.grantId}?from=matches`;
-  const deadline = grantDeadlineDisplay(grant.deadline, pageLoadedAt);
+  const deadline = grantDeadlineDisplay(grant.deadline, pageLoadedAt, { openAllYear: grant.openAllYear });
   const addedAt = formatAddedAt(grant.addedAt);
   const [currentState, setCurrentState] = useState<GrantUserState | null>(
     grant.userState ?? null,
@@ -368,7 +371,7 @@ export function EligibleGrantCard({
             <p className="mt-1 font-semibold">{grant.effort.effortBand}</p>
           </div>
         )}
-        {grant.deadline && (
+        {(grant.deadline || grant.openAllYear) && (
           <div
             className={`rounded-xl p-3 ${deadline.urgent ? "bg-amber-50 text-amber-950" : "bg-slate-50"}`}
           >

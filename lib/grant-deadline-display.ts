@@ -1,8 +1,11 @@
 export function grantDeadlineDisplay(
   deadline: string | null | undefined,
   now = Date.now(),
+  options?: { openAllYear?: boolean },
 ) {
   const time = deadline ? Date.parse(deadline) : NaN;
+  if (!Number.isFinite(time) && options?.openAllYear)
+    return { date: "Open all year", urgency: "No closing date", urgent: false };
   if (!Number.isFinite(time))
     return {
       // An unknown deadline is left blank. "Not confirmed" labels read as a lack of trust.

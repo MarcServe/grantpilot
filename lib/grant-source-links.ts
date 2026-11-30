@@ -1,4 +1,6 @@
 import { isGrantAggregatorUrl, isVerifiedApplicationQuality } from "@/lib/grant-application-url-quality";
+import { openAllYearScheme } from "@/lib/open-all-year-schemes";
+import { funderDomainMatches } from "@/lib/funder-domains";
 
 // Exact-record correction, verified against the funder's published competition.
 // Do not match by a loose title: later phases and similarly named calls differ.
@@ -51,16 +53,27 @@ export function isDirectFunderUrl(raw?: string | null, funder?: string | null): 
   const compactHost = host.replace(/[^a-z0-9]/g, "");
   const words = String(funder ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").split(" ").filter(Boolean);
   if (words.length === 0) return false;
+  if (funderDomainMatches(host, funder)) return true;
   const compactName = words.join("");
   if (compactName.length >= 6 && compactHost.includes(compactName)) return true;
   return words.some((word) => word.length >= 4 && !GENERIC_FUNDER_WORDS.has(word) && compactHost.includes(word));
 }
+function hostConfirmed(url: string, confirmedHost?: string | null): boolean {
+  const confirmed = String(confirmedHost ?? "").toLowerCase().replace(/^www\./, "");
+  if (!confirmed || isGrantAggregatorUrl(url)) return false;
+  const host = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+  return host === confirmed || host.endsWith(`.${confirmed}`);
+}
 export function resolveGrantSourceLinks(grant: {
   id?: string | null; grantId?: string | null; detailUrl?: string | null;
   applicationUrl?: string | null; directApplicationUrl?: string | null; applicationUrlQuality?: string | null;
-  funder?: string | null;
+  funder?: string | null; name?: string | null; grantName?: string | null; deadline?: string | Date | null;
+  /** Host confirmed as the funder's own site by reading the page (see scripts/verify-funder-links.ts). */
+  funderSiteHost?: string | null;
 }) {
-  const corrected = correctedGrantSourceUrl(grant.id ?? grant.grantId);
+  // A verified open-all-year scheme always links to its official page, whatever the record holds.
+  const scheme = grant.deadline ? null : openAllYearScheme({ name: grant.name ?? grant.grantName, funder: grant.funder });
+  const corrected = correctedGrantSourceUrl(grant.id ?? grant.grantId) ?? scheme?.officialUrl ?? null;
   const detail = grantWebPage(grant.detailUrl); const legacy = grantWebPage(grant.applicationUrl);
   const direct = grantWebPage(grant.directApplicationUrl);
   const candidates = [...new Set([detail, legacy, direct].filter((url): url is string => !!url))];
@@ -73,7 +86,8 @@ export function resolveGrantSourceLinks(grant: {
   // host, or a page on the funder's own website. Anything else stays internal.
   const directUrl = applicationUrl
     ?? (sourceUrl === corrected ? sourceUrl : null)
-    ?? candidates.find((url) => isDirectFunderUrl(url, grant.funder)) ?? null;
+    ?? candidates.find((url) => isDirectFunderUrl(url, grant.funder))
+    ?? candidates.find((url) => hostConfirmed(url, grant.funderSiteHost)) ?? null;
   return { sourceUrl, applicationUrl, discoveryUrl, directUrl,
     isOfficial: !!sourceUrl && (sourceUrl === corrected || isRecognisedFunderUrl(sourceUrl)),
     discoveryOnly: !sourceUrl && !!discoveryUrl,

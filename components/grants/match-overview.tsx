@@ -158,7 +158,7 @@ function PickCard({ pick }: { pick: MatchOverviewPick }) {
   const { kind, grant } = pick;
   const copy = PICK_COPY[kind];
   const checks = grant.fitChecks;
-  const deadline = grantDeadlineDisplay(grant.deadline);
+  const deadline = grantDeadlineDisplay(grant.deadline, undefined, { openAllYear: grant.openAllYear });
   const links = resolveGrantSourceLinks(grant);
   const formHref = links.directUrl;
   const detailHref = `/grants/${grant.grantId}`;
@@ -208,7 +208,7 @@ function PickCard({ pick }: { pick: MatchOverviewPick }) {
           <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
             <Fact icon={PoundSterling} label="Funding" value={fundingLabel(grant)} />
             <Fact icon={Clock} label="Application time" value={timeLabel(grant)} note="Estimated preparation" />
-            <Fact icon={Timer} label="Deadline" value={grant.deadline ? deadline.date : null} note={deadline.urgency} />
+            <Fact icon={Timer} label="Deadline" value={grant.deadline || grant.openAllYear ? deadline.date : null} note={deadline.urgency} />
           </div>
 
           {checks && (

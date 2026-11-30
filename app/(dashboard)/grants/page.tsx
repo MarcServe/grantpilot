@@ -1,3 +1,4 @@
+import { isOpenAllYear } from "@/lib/open-all-year-schemes";
 import Link from "next/link";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { getActiveOrg } from "@/lib/auth";
@@ -194,7 +195,14 @@ export default async function GrantsPage({
         } else {
           // The current shelf only ever lists grants with a known closing date still ahead.
           // "Hide expired" is therefore always on here; the toggle is kept for old links.
-          grantsQuery = grantsQuery.gte("deadline", startOfToday.toISOString());
+          // Grants with no closing date are fetched only when the record says they are open all
+          // year; isGrantRecommendableNow then applies the full rule.
+          grantsQuery = grantsQuery.or(
+            [
+              `deadline.gte.${startOfToday.toISOString()}`,
+              `and(deadline.is.null,or(name.ilike.*start up loan*,name.ilike.*startup loan*,name.ilike.*general export facility*,description.ilike.*rolling basis*,description.ilike.*open all year*,description.ilike.*apply at any time*,description.ilike.*year-round*,eligibility.ilike.*rolling basis*,eligibility.ilike.*open all year*))`,
+            ].join(","),
+          );
         }
         if (hideBroken) {
           grantsQuery = grantsQuery.not("url_status", "in", "(dead,expired)");
@@ -357,6 +365,7 @@ export default async function GrantsPage({
             funder: g.funder,
             amount: g.amount ?? null,
             deadline: g.deadline ?? null,
+            openAllYear: shelf === "active" && isOpenAllYear(g),
             sectors: g.sectors ?? [],
             regions: g.regions ?? [],
             applicantTypes: g.applicantTypes ?? [],

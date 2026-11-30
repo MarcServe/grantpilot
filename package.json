@@ -21,6 +21,8 @@
     "test:notification-opt-out": "tsx scripts/test-notification-opt-out.ts",
     "test:fit-checks": "tsx scripts/test-fit-checks.ts",
     "test:deadline-backfill": "tsx scripts/test-backfill-grant-deadlines.ts",
+    "test:funder-links": "tsx scripts/test-funder-links.ts",
+    "report:funder-links": "tsx scripts/find-funder-links.ts",
     "report:grant-deadlines": "tsx scripts/backfill-grant-deadlines.ts",
     "test:grant-user-state": "tsx scripts/test-grant-user-state.ts",
     "test:whatsapp-digest-template": "tsx scripts/test-whatsapp-digest-template.ts",
