@@ -36,11 +36,11 @@ export function CompletionTabs({
   return (
     <section
       id="profile-completion"
-      className="scroll-mt-24 rounded-xl border bg-white p-3 shadow-sm sm:p-4"
+      className="scroll-mt-24 rounded-2xl border bg-card p-3 shadow-sm sm:p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold">Business DNA progress</h2>
+          <h2 className="text-base font-bold text-[#071a3a]">Your seven steps</h2>
           <p className="text-xs text-muted-foreground" role="status">
             {fields.length - missing.length} of {fields.length} details saved
             {missing.length ? ` · ${missing.length} left` : " · Core profile complete"}
@@ -51,7 +51,6 @@ export function CompletionTabs({
           {expanded ? "Hide checklist" : "Show checklist"}
         </Button>
       </div>
-      <p className="mt-2 text-xs text-muted-foreground">Save a step to update your progress. Documents are optional for finding grants.</p>
       <nav
         aria-label="Profile sections"
         className="mt-3 flex gap-2 overflow-x-auto pb-2"

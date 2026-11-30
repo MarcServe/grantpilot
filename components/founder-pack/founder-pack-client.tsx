@@ -1708,65 +1708,7 @@ export function FounderPackClient({
   return (
     <div className="space-y-6">
       <ApplicationUpgradeDialog open={upgradeOpen} onOpenChange={setUpgradeOpen} />
-      <div className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
-        <Card className="overflow-hidden border-blue-100 bg-gradient-to-br from-white via-white to-blue-50">
-          <CardContent className="p-5 sm:p-6">
-            <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
-              <div className="max-w-2xl">
-                <Badge className="gap-1 bg-blue-100 text-blue-700 hover:bg-blue-100">
-                  <Presentation className="h-3.5 w-3.5" />
-                  Grant-specific AI application support
-                </Badge>
-                <h2 className="mt-3 text-2xl font-black tracking-tight text-[#071a3a]">
-                  Answer real funder questions and build the pack for one grant.
-                </h2>
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                  Start from the grant you want to apply for. GrantsCopilot
-                  pulls your Business DNA, match reasoning, and pasted funder
-                  criteria to draft answers, budget notes, impact statements,
-                  delivery plans, and evidence checklists.
-                </p>
-                <div className="mt-4 grid gap-2 text-xs font-medium text-[#071a3a] sm:grid-cols-2">
-                  {[
-                    "Draft form answers",
-                    "Find missing evidence",
-                    "Shape budgets and workplans",
-                    "Export funder-ready packs",
-                  ].map((item) => (
-                    <span
-                      key={item}
-                      className="flex items-center gap-2 rounded-md bg-white/80 px-2.5 py-2 shadow-sm"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                      {item}
-                    </span>
-                  ))}
-                </div>
-              </div>
-              <div className="grid min-w-[190px] gap-2 rounded-xl border bg-white/80 p-3 text-sm shadow-sm">
-                <div className="flex items-center gap-2 font-semibold text-[#071a3a]">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                  Available exports
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {exportFormats.map((format) => {
-                    const Icon = format.icon;
-                    return (
-                      <span
-                        key={format.label}
-                        className="flex items-center gap-1.5 rounded-md bg-slate-50 px-2 py-1 text-xs text-slate-700"
-                      >
-                        <Icon className="h-3.5 w-3.5 text-blue-600" />
-                        {format.label}
-                      </span>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
+      <div className="grid gap-4">
         <Card>
           <CardHeader>
             <CardTitle className="text-base">
