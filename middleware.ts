@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 const protectedPaths = [
   "/dashboard",
+  "/onboarding",
   "/loans",
   "/profile",
   "/grants",

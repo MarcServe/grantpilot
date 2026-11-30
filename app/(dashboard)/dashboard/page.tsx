@@ -3,62 +3,14 @@ import { Suspense } from "react";
 import { ArrowRight, Building2, ChevronDown } from "lucide-react";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { getActiveOrg } from "@/lib/auth";
-import { getProfileMatchWindow } from "@/lib/profile-matches";
+import { EMPTY_TOP_MATCHES, loadTopMatches } from "@/lib/top-matches";
 import { getProfileBootstrapStatus } from "@/lib/profile-bootstrap-status";
-import { isGenericProgrammeName, pickTopMatches } from "@/lib/fit-checks";
 import { grantDeadlineDisplay } from "@/lib/grant-deadline-display";
 import { applicationNeedsOutcomeReminder } from "@/lib/outcome-feedback";
 import { planAllowsForOrg } from "@/lib/plan-features";
 import { FundingDashboard, type ApplicationProgress } from "@/components/dashboard/funding-dashboard";
 import { ApplicationCardWithDelete } from "@/components/dashboard/application-card-with-delete";
 import { DashboardNotificationChannels } from "@/components/dashboard/notification-channels-card";
-import type { MatchOverviewPick } from "@/components/grants/match-overview";
-
-type MatchSummary = {
-  picks: MatchOverviewPick[];
-  matchedCount: number;
-  matchedCountIsMinimum: boolean;
-  allChecksMetCount: number;
-  scannedCount: number;
-};
-
-const EMPTY_MATCHES: MatchSummary = {
-  picks: [],
-  matchedCount: 0,
-  matchedCountIsMinimum: false,
-  allChecksMetCount: 0,
-  scannedCount: 0,
-};
-
-/** The same top options the Grant matches page leads with. */
-async function loadMatchSummary(orgId: string, profileId: string): Promise<MatchSummary> {
-  const preview = await getProfileMatchWindow(orgId, profileId, 0);
-  const matched = [...preview.sections.suggested, ...preview.sections.within_reach];
-  const picks = pickTopMatches(
-    matched
-      .filter(
-        (grant) =>
-          grant.fitChecks &&
-          !grant.recordIssue &&
-          (grant.deadline || grant.openAllYear) &&
-          !isGenericProgrammeName(grant.grantName, grant.funder),
-      )
-      .map((grant) => ({
-        grantId: grant.grantId,
-        score: grant.score,
-        minutes: grant.effort?.estimatedMinutes ?? null,
-        fitChecks: grant.fitChecks!,
-        grant,
-      })),
-  ).map((pick) => ({ kind: pick.kind, grant: pick.grant.grant }));
-  return {
-    picks,
-    matchedCount: matched.length,
-    matchedCountIsMinimum: preview.scannedCount === 80,
-    allChecksMetCount: matched.filter((grant) => grant.fitChecks?.metCount === 3).length,
-    scannedCount: preview.scannedCount,
-  };
-}
 
 /** Never let a slow match query hold the whole dashboard: fall back to an empty state. */
 function withTimeout<T>(work: Promise<T>, fallback: T, ms: number): Promise<T> {
@@ -123,7 +75,7 @@ export default async function DashboardPage() {
     outcomeRows,
     latestAssessmentResult,
   ] = await Promise.all([
-    withTimeout(loadMatchSummary(orgId, profileId), EMPTY_MATCHES, 20_000),
+    withTimeout(loadTopMatches(orgId, profileId), EMPTY_TOP_MATCHES, 20_000),
     getProfileBootstrapStatus({ supabase, organisationId: orgId, profileId, completionScore }).catch(() => null),
     supabase
       .from("EligibilityAssessment")
