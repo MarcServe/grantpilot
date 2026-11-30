@@ -213,20 +213,8 @@ export async function runDeadlineReminderJob(): Promise<{
       }
     }
 
-    for (const org of orgsToNotify as { id: string }[]) {
-      if (orgsSentReminder.has(org.id) || orgsWithRecentDeadlineReminder.has(org.id)) continue;
-      const alreadyUpdated = await orgHasNotificationSince(
-        org.id,
-        ["deadline_daily_update", "deadline_reminder"],
-        recentWindow
-      );
-      if (alreadyUpdated) continue;
-      await notifyOrgMembers(org.id, "deadline_daily_update", {}, {
-        sendEmail: true,
-        sendWhatsApp: false,
-      });
-      diagnostics.dailyUpdates++;
-    }
+    // No "nothing due today" email. Users reported the daily no-news message as noise, so a
+    // deadline email now goes out only when a matched grant is actually 7, 3 or 1 day from closing.
 
     diagnostics.sent = sent;
     if (sent === 0) {

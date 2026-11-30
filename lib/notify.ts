@@ -124,6 +124,43 @@ const PLAN_GATED_NOTIFICATION_TYPES = new Set<NotificationType>([
   "outcome_feedback_reminder",
 ]);
 
+/**
+ * Proactive emails a user can switch off. Emails about an application the user started,
+ * their account or their subscription are always sent.
+ */
+const OPT_OUT_EMAIL_NOTIFICATION_TYPES = new Set<NotificationType>([
+  "deadline_reminder",
+  "deadline_daily_update",
+  "daily_grant_update",
+  "grant_match",
+  "grant_match_high",
+  "grant_scan_digest",
+  "business_dna_match_health",
+  "eligibility_upgrade_prompt",
+  "profile_completion_reminder",
+  "outcome_feedback_reminder",
+]);
+
+export function notificationRespectsEmailOptOut(type: NotificationType): boolean {
+  return OPT_OUT_EMAIL_NOTIFICATION_TYPES.has(type);
+}
+
+async function organisationOptedOutOfEmail(
+  supabase: ReturnType<typeof getSupabaseAdmin>,
+  organisationId: string
+): Promise<boolean> {
+  const { data, error } = await supabase
+    .from("EligibilityNotificationPreference")
+    .select("notify_email")
+    .eq("organisation_id", organisationId)
+    .maybeSingle();
+  if (error) {
+    console.error("[notify] email preference lookup failed", organisationId, error.message);
+    return false;
+  }
+  return (data as { notify_email?: boolean | null } | null)?.notify_email === false;
+}
+
 function notificationRequiresPaidPlan(type: NotificationType): boolean {
   return PLAN_GATED_NOTIFICATION_TYPES.has(type);
 }
@@ -472,6 +509,15 @@ export async function notifyOrgMembers(
   }
 
   const effectiveOptions = { ...options };
+  if (
+    effectiveOptions.sendEmail !== false &&
+    notificationRespectsEmailOptOut(type) &&
+    (await organisationOptedOutOfEmail(supabase, organisationId))
+  ) {
+    // The organisation switched emails off. Before this check only the match digests honoured
+    // that setting; deadline and reminder emails kept arriving.
+    effectiveOptions.sendEmail = false;
+  }
   if (
     effectiveOptions.sendWhatsApp !== false &&
     notificationCanUseWhatsAppOpportunityAlerts(type) &&
