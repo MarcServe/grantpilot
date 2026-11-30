@@ -624,6 +624,7 @@ export async function runDailyNotificationSafeguardJob(options?: {
   orgsAtLocalTime: number;
   skippedRecent: number;
   skippedEmailPreference: number;
+  skippedNoMatches: number;
   dailyUpdates: number;
   upgradePrompts: number;
   checkedGrantsCount: number;
@@ -655,6 +656,7 @@ export async function runDailyNotificationSafeguardJob(options?: {
     orgsAtLocalTime: 0,
     skippedRecent: 0,
     skippedEmailPreference: 0,
+    skippedNoMatches: 0,
     dailyUpdates: 0,
     upgradePrompts: 0,
     checkedGrantsCount,
@@ -804,25 +806,10 @@ export async function runDailyNotificationSafeguardJob(options?: {
       continue;
     }
 
-    if (sendEmail) {
-      await notifyOrgMembers(
-        orgId,
-        "grant_scan_digest",
-        {
-          profileName: profileName(primaryProfile),
-          grants: [],
-          withinReachGrants: [],
-          otherGrants: [],
-          previousScanGrants: [],
-          checkedGrantsCount,
-          matchedGrantsCount,
-        },
-        { sendEmail: true, sendWhatsApp: false }
-      );
-      diagnostics.dailyUpdates++;
-    } else {
-      diagnostics.skippedEmailPreference++;
-    }
+    // Nothing to report: send nothing. An empty "scan complete" digest every day reads as spam
+    // and was the main reason users asked to be removed.
+    if (sendEmail) diagnostics.skippedNoMatches++;
+    else diagnostics.skippedEmailPreference++;
   }
 
   console.info("[daily-notification-safeguard] Complete", diagnostics);
