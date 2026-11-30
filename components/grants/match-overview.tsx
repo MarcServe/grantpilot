@@ -74,7 +74,7 @@ const PICK_COPY: Record<TopPickKind, { label: string; help: string }> = {
   },
 };
 
-const STATUS_STYLE: Record<FitStatus, { chip: string; soft: string; icon: string; word: string }> = {
+export const STATUS_STYLE: Record<FitStatus, { chip: string; soft: string; icon: string; word: string }> = {
   met: {
     chip: "border-emerald-300 bg-emerald-50 text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100",
     soft: "border-emerald-200 bg-emerald-50/70 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-100",
@@ -95,7 +95,7 @@ const STATUS_STYLE: Record<FitStatus, { chip: string; soft: string; icon: string
   },
 };
 
-function StatusIcon({ status, className = "" }: { status: FitStatus; className?: string }) {
+export function StatusIcon({ status, className = "" }: { status: FitStatus; className?: string }) {
   const Icon = status === "met" ? CheckCircle2 : status === "fail" ? XCircle : CircleHelp;
   return <Icon className={`h-4 w-4 shrink-0 ${STATUS_STYLE[status].icon} ${className}`} aria-hidden="true" />;
 }
