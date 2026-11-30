@@ -190,11 +190,6 @@ export function FundingDashboard({
           <h1 className="truncate text-2xl font-bold tracking-tight text-[#071a3a] sm:text-[28px]">Funding dashboard</h1>
           <p className="truncate text-sm text-muted-foreground">{displayName}</p>
         </div>
-        {queuedCount > 0 && (
-          <p className="text-xs text-muted-foreground" role="status">
-            Still assessing {queuedCount.toLocaleString("en-GB")} more grants in the background.
-          </p>
-        )}
       </header>
 
       {/* The main value, first: the best options to act on, and where applications stand. */}

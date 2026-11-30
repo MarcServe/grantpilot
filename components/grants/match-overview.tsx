@@ -375,11 +375,6 @@ export function MatchOverview({
           <h2 id="match-overview-title" className="text-xl font-bold tracking-tight">
             {picks.length > 0 ? `Top ${picks.length} application ${picks.length === 1 ? "option" : "options"}` : "No strong matches today"}
           </h2>
-          {queuedCount > 0 && (
-            <p className="text-xs text-muted-foreground" role="status">
-              Still assessing {queuedCount.toLocaleString("en-GB")} more {queuedCount === 1 ? "grant" : "grants"} in the background.
-            </p>
-          )}
         </div>
         {picks.length > 1 && (
           <nav aria-label="Order of the top options" className="flex flex-wrap items-center gap-1 text-sm">

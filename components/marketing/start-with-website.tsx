@@ -42,7 +42,7 @@ export function StartWithWebsite({ isSignedIn }: { isSignedIn: boolean }) {
   }
 
   return (
-    <form onSubmit={submit} noValidate className="w-full rounded-2xl border border-[#d8e2f2] bg-white p-5 shadow-[0_18px_50px_rgba(7,26,58,0.10)] sm:p-6 lg:w-[26rem]">
+    <form onSubmit={submit} noValidate className="w-full rounded-2xl border border-[#d8e2f2] bg-white p-5 shadow-[0_18px_50px_rgba(7,26,58,0.10)] sm:p-6">
       <h3 className="text-xl font-black tracking-tight text-[#071a3a]">Start with your website</h3>
 
       <label htmlFor="start-website" className="mt-4 block text-sm font-bold text-[#071a3a]">
