@@ -35,6 +35,8 @@ import {
   type GrantUserState,
 } from "@/lib/eligible-match-rules";
 import { criteriaEnabled } from "@/lib/criteria-flags";
+import { deriveFitChecks, type FitCheckProfile } from "@/lib/fit-checks";
+import { getGrantDataQualityIssue } from "@/lib/grant-data-quality";
 import { loadCriteria } from "@/lib/criteria-store";
 import { missingFactImpact } from "@/lib/criteria";
 import type { EligibleGrant } from "@/components/grants/eligible-grant-card";
@@ -246,6 +248,19 @@ export async function loadProfileMatches(
         primaryBlockerAction: signals.primaryBlocker ? grantBlockerAction(signals.primaryBlocker, grant.id, profile) : null,
         criteriaAssessment: checked,
         opportunityType: grant.opportunityType ?? "unknown",
+        // Listing pages, aggregator-only and untraceable records stay in the full list but are
+        // never promoted to the top three.
+        recordIssue: getGrantDataQualityIssue(grant)?.code ?? null,
+        fitChecks: deriveFitChecks({
+          profile: profile as FitCheckProfile,
+          grant,
+          // Guard reasons are kept even when structured criteria replace the display list.
+          missing: [...(guarded.missing ?? []), ...missing].filter(
+            (value, index, all) => all.indexOf(value) === index,
+          ),
+          score,
+          scoringSource: source,
+        }),
         currency:
           fundingValue.currency ??
           doc?.terms.find(

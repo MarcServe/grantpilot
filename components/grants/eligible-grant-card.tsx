@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import type { GrantEffortSignal } from "@/lib/grant-effort";
+import type { FitChecks } from "@/lib/fit-checks";
 import {
   formatGrantFundingValue,
   type GrantFundingValue,
@@ -43,6 +44,8 @@ import { isGrantAggregatorClassificationReason } from "@/lib/grant-application-u
 type GrantUserState = "saved" | "viewed" | "deferred" | "applied" | "dismissed";
 
 export interface EligibleGrant {
+  fitChecks?: FitChecks;
+  recordIssue?: string | null;
   applicationPriority?: ApplicationPriority;
   criteriaAssessment?: CriteriaAssessment;
   opportunityType?: string | null;
