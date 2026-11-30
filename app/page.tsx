@@ -224,7 +224,7 @@ export default async function LandingPage() {
 
       <main>
         <section className="mx-auto flex max-w-[1480px] flex-col gap-8 px-4 pb-10 pt-6 sm:px-6 lg:flex-row lg:items-start lg:gap-10 lg:px-10 lg:pb-12 lg:pt-10">
-          <div className="order-1 w-full max-w-[610px] shrink-0 lg:max-w-[min(100%,610px)] lg:basis-[min(610px,44%)]">
+          <div className="order-2 w-full max-w-[610px] shrink-0 lg:order-1 lg:max-w-[min(100%,610px)] lg:basis-[min(610px,44%)]">
             <div className="inline-flex max-w-full items-start gap-2 rounded-xl bg-[#e8f0ff] px-3 py-2 text-[13px] font-bold leading-snug text-[#105fdf] sm:px-4 sm:text-[14px]">
               <Sparkles className="mt-0.5 h-4 w-4 shrink-0" />
               <span className="flex min-w-0 flex-col">
@@ -239,6 +239,10 @@ export default async function LandingPage() {
             <p className="mt-4 max-w-[600px] text-[clamp(1.4rem,4.4vw,2.1rem)] font-extrabold leading-[1.25] text-[#09224a]">
               Match against <span className="text-[#2167e8]">over 4,000</span> funding options{" "}
               <span className="text-[#35c386]">in one click.</span>
+            </p>
+
+            <p className="mt-4 max-w-[560px] text-[17px] font-semibold leading-7 text-[#51627d]">
+              Create your Business DNA once, then <span className="font-extrabold text-[#071a3a]">let grants come to you.</span>
             </p>
 
             <div className="mt-7 max-w-[520px]">
@@ -266,7 +270,7 @@ export default async function LandingPage() {
             </div>
           </div>
 
-          <div className="order-2 mx-auto min-w-0 w-full max-w-[640px] flex-1 rounded-2xl border border-[#e2ebf6] bg-white p-6 shadow-[0_18px_45px_rgba(7,26,58,0.07)] sm:p-8 lg:order-2 lg:mx-0 lg:mt-30 lg:max-w-none lg:rounded-2xl lg:p-8">
+          <div className="order-1 mx-auto min-w-0 w-full max-w-[640px] flex-1 rounded-2xl border border-[#e2ebf6] bg-white p-3 shadow-[0_18px_45px_rgba(7,26,58,0.07)] sm:p-8 lg:order-2 lg:mx-0 lg:mt-30 lg:max-w-none lg:rounded-2xl lg:p-8">
             <div className="flex justify-center lg:justify-start">
               <HeroMotionVideo className="h-auto max-h-[220px] w-full max-w-[560px] object-contain lg:max-h-[min(260px,28vw)] lg:max-w-full" />
             </div>
@@ -351,6 +355,36 @@ export default async function LandingPage() {
                 <p className="mt-2 text-center text-xs font-semibold text-[#51627d]">For supported applications</p>
               </li>
             </ol>
+          </div>
+        </section>
+
+        <section className="mx-auto max-w-[1480px] px-4 py-8 sm:px-6 sm:py-10 lg:px-10" aria-labelledby="come-to-you-title">
+          <div className="grid items-center gap-6 rounded-[24px] border border-[#e2ebf6] bg-white p-6 shadow-[0_18px_50px_rgba(7,26,58,0.06)] sm:p-8 lg:grid-cols-[1fr_auto] lg:p-10">
+            <div>
+              <h2 id="come-to-you-title" className="text-[30px] font-black leading-tight text-[#071a3a] sm:text-[36px]">
+                Let your next grant opportunity <span className="text-[#2167e8]">come to you.</span>
+              </h2>
+              <p className="mt-4 max-w-3xl text-base font-medium leading-7 text-[#51627d]">
+                Create your Business DNA profile once. GrantsCopilot keeps scanning, scoring, reminding, and preparing
+                applications around what your company actually qualifies for.
+              </p>
+            </div>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <Link
+                href={isSignedIn ? "/dashboard" : "/sign-up?redirect=%2Fonboarding"}
+                className="inline-flex h-12 items-center justify-center rounded-lg bg-[#2167e8] px-7 text-sm font-black text-white hover:bg-[#1858cf]"
+              >
+                {isSignedIn ? "Return to dashboard" : "Get started"}
+              </Link>
+              {!isSignedIn && (
+                <Link
+                  href="/sign-in"
+                  className="inline-flex h-12 items-center justify-center rounded-lg border border-[#d8e2f2] bg-white px-7 text-sm font-black text-[#071a3a]"
+                >
+                  Log in
+                </Link>
+              )}
+            </div>
           </div>
         </section>
 

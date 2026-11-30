@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, CheckCircle2, CircleHelp, Clock, Link2, Loader2, PoundSterling, Sparkles, Timer, XCircle } from "lucide-react";
-import { getOnboardingMatches, saveOnboardingWebsite, type OnboardingMatch } from "@/app/(dashboard)/onboarding/actions";
+import { getOnboardingMatches, saveOnboardingBusinessName, saveOnboardingWebsite, type OnboardingMatch } from "@/app/(dashboard)/onboarding/actions";
 
 const START_KEY = "grantscopilot.start";
 const LOCATIONS = ["United Kingdom", "Ireland", "European Union", "United States", "Canada", "Australia", "Nigeria", "Other"];
@@ -23,6 +23,18 @@ const PICK_LABEL: Record<OnboardingMatch["kind"], string> = {
   local: "Best local match",
   fit: "Best fit",
   also: "Strong match",
+};
+
+/** Asked for by hand when the website says too little (or there is no website). */
+const MANUAL_FIELDS: Suggestion[] = [
+  { field: "businessName", label: "Business name", value: "" },
+  { field: "description", label: "What does your business do?", value: "" },
+  { field: "sector", label: "Sector", value: "" },
+];
+const MANUAL_HINT: Record<string, string> = {
+  businessName: "As it appears on your accounts",
+  description: "Two or three sentences: what you sell, who buys it, and what you want funding for.",
+  sector: "For example: food manufacturing, software, construction",
 };
 
 const READING_LINES = ["Opening your website", "Reading what your business does", "Drafting your Business DNA"];
@@ -71,10 +83,22 @@ export function StartWizard({ existingWebsite }: { existingWebsite: string | nul
   const [readingLine, setReadingLine] = useState(0);
   const [saving, setSaving] = useState(false);
   const [matches, setMatches] = useState<OnboardingMatch[]>([]);
+  const [manual, setManual] = useState(false);
   const started = useRef(false);
+
+  /** Ask for the essentials by hand, keeping anything already typed. */
+  const askByHand = useCallback(() => {
+    setManual(true);
+    setSuggestions(MANUAL_FIELDS);
+    setSelected(new Set(MANUAL_FIELDS.map((item) => item.field)));
+    setValues((current) => Object.fromEntries(MANUAL_FIELDS.map((item) => [item.field, current[item.field] ?? ""])));
+    setWebsiteVersion(undefined);
+    setStage("review");
+  }, []);
 
   const readWebsite = useCallback(async (site: string, place: string) => {
     setError(null);
+    setManual(false);
     setStage("reading");
     setReadingLine(0);
     const saved = await saveOnboardingWebsite({ website: site, location: place });
@@ -97,11 +121,10 @@ export function StartWizard({ existingWebsite }: { existingWebsite: string | nul
       });
       const data = (await response.json()) as { suggestions?: Suggestion[]; websiteVersion?: string; error?: string };
       const found = (data.suggestions ?? []).filter((item) => item.value?.trim());
-      if (!response.ok || found.length === 0) {
-        // Nothing usable came back: carry on to matching with what we have.
-        setSuggestions([]);
-        setStage("review");
-        setError(response.ok ? null : "We could not read enough from your website. You can add the details yourself later.");
+      // A site that says nothing about what the business does is as good as unread.
+      const saysWhatTheyDo = found.some((item) => (item.field === "description" || item.field === "missionStatement") && item.value.trim().length >= 40);
+      if (!response.ok || !saysWhatTheyDo) {
+        askByHand();
         return;
       }
       setSuggestions(found);
@@ -110,11 +133,20 @@ export function StartWizard({ existingWebsite }: { existingWebsite: string | nul
       setWebsiteVersion(data.websiteVersion);
       setStage("review");
     } catch {
-      setSuggestions([]);
-      setError("We could not read your website just now. You can add the details yourself later.");
-      setStage("review");
+      askByHand();
     }
-  }, []);
+  }, [askByHand]);
+
+  async function startWithoutWebsite() {
+    setError(null);
+    const saved = await saveOnboardingWebsite({ website: "", location, noWebsite: true });
+    if ("error" in saved && saved.error) {
+      setError(saved.error);
+      return;
+    }
+    setProfileId(saved.profileId ?? null);
+    askByHand();
+  }
 
   // A website typed on the homepage starts the wizard straight away.
   useEffect(() => {
@@ -165,10 +197,24 @@ export function StartWizard({ existingWebsite }: { existingWebsite: string | nul
   }, [stage]);
 
   async function saveDna() {
+    if (manual && (values.description ?? "").trim().length < 40) {
+      setError("Tell us a little more about what your business does, so we can match you properly.");
+      return;
+    }
     setSaving(true);
     setError(null);
+    if (manual && values.businessName?.trim()) {
+      const named = await saveOnboardingBusinessName(values.businessName).catch(() => ({ error: "We could not save your business name. Please try again." }));
+      if ("error" in named && named.error) {
+        setError(named.error);
+        setSaving(false);
+        return;
+      }
+    }
     const updates = Object.fromEntries(
-      suggestions.filter((item) => selected.has(item.field) && values[item.field]?.trim()).map((item) => [item.field, values[item.field].trim()]),
+      suggestions
+        .filter((item) => item.field !== "businessName" && selected.has(item.field) && values[item.field]?.trim())
+        .map((item) => [item.field, values[item.field].trim()]),
     );
     if (Object.keys(updates).length > 0) {
       try {
@@ -255,6 +301,13 @@ export function StartWizard({ existingWebsite }: { existingWebsite: string | nul
           >
             <Sparkles className="h-5 w-5" aria-hidden="true" /> Generate DNA
           </button>
+          <button
+            type="button"
+            onClick={startWithoutWebsite}
+            className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-lg px-5 text-sm font-bold text-[#2167e8] hover:bg-[#f4f8ff]"
+          >
+            No website? Describe your business instead
+          </button>
         </form>
       )}
 
@@ -284,12 +337,14 @@ export function StartWizard({ existingWebsite }: { existingWebsite: string | nul
       {stage === "review" && (
         <section className="rounded-2xl border bg-card p-5 shadow-sm sm:p-7">
           <h1 className="text-2xl font-bold tracking-tight text-[#071a3a] sm:text-3xl">
-            {suggestions.length > 0 ? "Here's what we found" : "Let's find your funding"}
+            {manual ? "Tell us about your business" : "Here's what we found"}
           </h1>
           <p className="mt-1 text-muted-foreground">
-            {suggestions.length > 0
-              ? `${suggestions.length} details filled in from your website. Change anything that's wrong, then carry on.`
-              : "You can add more about your business from your profile at any time."}
+            {manual
+              ? website.trim()
+                ? "Your website didn't tell us enough, so three quick answers will do instead."
+                : "Three quick answers are all we need to start matching."
+              : `${suggestions.length} details filled in from your website. Change anything that's wrong, then carry on.`}
           </p>
           {error && (
             <p role="alert" className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900">
@@ -304,6 +359,7 @@ export function StartWizard({ existingWebsite }: { existingWebsite: string | nul
                   <li key={item.field} className={`rounded-xl border p-3 ${on ? "border-[#c9d8ef] bg-[#f7fbff]" : "bg-card opacity-70"}`}>
                     <label className="flex items-center gap-2 text-sm font-bold text-[#071a3a]">
                       <input
+                        hidden={manual}
                         type="checkbox"
                         checked={on}
                         onChange={() =>
@@ -320,10 +376,11 @@ export function StartWizard({ existingWebsite }: { existingWebsite: string | nul
                     </label>
                     <textarea
                       aria-label={item.label}
+                      placeholder={manual ? MANUAL_HINT[item.field] : undefined}
                       value={values[item.field] ?? ""}
                       onChange={(event) => setValues((current) => ({ ...current, [item.field]: event.target.value }))}
                       disabled={!on}
-                      rows={Math.min(5, Math.max(1, Math.ceil((values[item.field] ?? "").length / 80)))}
+                      rows={manual && item.field === "description" ? 4 : Math.min(5, Math.max(1, Math.ceil((values[item.field] ?? "").length / 80)))}
                       className="mt-2 w-full resize-y rounded-lg border border-[#c9d8ef] bg-white px-3 py-2 text-sm text-[#071a3a] focus:border-[#2167e8] focus:outline-none focus:ring-2 focus:ring-[#2167e8]/25 disabled:bg-slate-50"
                     />
                   </li>

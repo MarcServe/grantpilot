@@ -141,12 +141,7 @@ export default async function EligibleGrantsPage({
         Dashboard
       </Link>
 
-      <div className="mb-5">
-        <h1 className="text-2xl font-bold tracking-tight">Grant matches</h1>
-        <p className="mt-1 text-muted-foreground">
-          Find the right funding. See what fits. Know what to check.
-        </p>
-      </div>
+      <h1 className="mb-4 text-2xl font-bold tracking-tight">Grant matches</h1>
 
       {completionScore < 50 && (
         <Card className="mb-6 border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40">
@@ -200,15 +195,14 @@ export default async function EligibleGrantsPage({
 function MatchOverviewSkeleton() {
   return (
     <div role="status" aria-label="Loading your matches" className="mb-6 space-y-3">
+      {[0, 1, 2].map((item) => (
+        <div key={item} className="h-56 animate-pulse rounded-2xl border bg-muted/50" />
+      ))}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {[0, 1, 2, 3].map((item) => (
           <div key={item} className="h-24 animate-pulse rounded-2xl border bg-muted/50" />
         ))}
       </div>
-      <div className="h-12 animate-pulse rounded-2xl border bg-muted/50" />
-      {[0, 1, 2].map((item) => (
-        <div key={item} className="h-56 animate-pulse rounded-2xl border bg-muted/50" />
-      ))}
     </div>
   );
 }

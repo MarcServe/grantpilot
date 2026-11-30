@@ -134,12 +134,13 @@ export function GrantCard({
         </div>
       </div>
 
-      <dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
+      {/* A fact we do not hold is left out: an empty box reads as a broken listing. */}
+      <dl className="mt-3 grid auto-cols-fr grid-flow-col gap-2 text-sm">
         {[
           { label: "Funding", value: funding || null },
-          { label: "Time", value: effort?.estimatedTimeLabel ? `~${effort.estimatedTimeLabel}` : null },
+          { label: "Time to apply", value: effort?.estimatedTimeLabel ? `~${effort.estimatedTimeLabel}` : null },
           { label: "Deadline", value: deadlineText, note: urgent ? urgencyLabel : null },
-        ].map((fact) => (
+        ].filter((fact) => fact.value).map((fact) => (
           <div key={fact.label} className={`min-w-0 rounded-lg px-2.5 py-2 ${fact.label === "Deadline" && urgent ? "bg-amber-50" : "bg-[#f4f8ff]"}`}>
             <dt className="text-[11px] font-medium text-muted-foreground">{fact.label}</dt>
             <dd className="truncate font-bold text-[#071a3a]" title={fact.value ?? undefined}>

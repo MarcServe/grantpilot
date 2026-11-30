@@ -41,9 +41,9 @@ function nameFromWebsite(website: string): string {
  * Step 1 of onboarding: make sure the user has a business profile and record the website and
  * location on it. Existing values are never overwritten.
  */
-export async function saveOnboardingWebsite(input: { website: string; location?: string }) {
-  const website = cleanWebsite(input.website);
-  if (!website) return { error: "Enter your business website, for example yourbusiness.co.uk" };
+export async function saveOnboardingWebsite(input: { website: string; location?: string; noWebsite?: boolean }) {
+  const website = input.noWebsite ? null : cleanWebsite(input.website);
+  if (!website && !input.noWebsite) return { error: "Enter your business website, for example yourbusiness.co.uk" };
 
   const { orgId } = await getActiveOrg();
   const profile = (await getProfile()) as Record<string, unknown> & { id: string };
@@ -52,14 +52,14 @@ export async function saveOnboardingWebsite(input: { website: string; location?:
   const funderLocation = FUNDER_LOCATION_BY_COUNTRY[location];
 
   const updates: Record<string, unknown> = {};
-  if (!String(profile.websiteUrl ?? "").trim()) updates.websiteUrl = website;
+  if (website && !String(profile.websiteUrl ?? "").trim()) updates.websiteUrl = website;
   if (location && !String(profile.country ?? "").trim()) updates.country = location;
   if (location && !String(profile.location ?? "").trim()) updates.location = location;
   if (funderLocation && !(Array.isArray(profile.funderLocations) && profile.funderLocations.length > 0)) {
     updates.funderLocations = [funderLocation];
   }
   const currentName = String(profile.businessName ?? "").trim();
-  if (!currentName || /^(my business|untitled|new business)$/i.test(currentName)) {
+  if (website && (!currentName || /^(my business|untitled|new business)$/i.test(currentName))) {
     updates.businessName = nameFromWebsite(website);
   }
 
@@ -68,7 +68,19 @@ export async function saveOnboardingWebsite(input: { website: string; location?:
     if (error) return { error: "We could not save your website. Please try again." };
     revalidatePath("/profile");
   }
-  return { profileId: profile.id, website: String(updates.websiteUrl ?? profile.websiteUrl ?? website) };
+  return { profileId: profile.id, website: String(updates.websiteUrl ?? profile.websiteUrl ?? website ?? "") };
+}
+
+/** The business name typed by hand when there is no website to read it from. */
+export async function saveOnboardingBusinessName(name: string) {
+  const businessName = name.trim().slice(0, 200);
+  if (!businessName) return { ok: true };
+  const { orgId, profile } = await getActiveOrg();
+  if (!profile?.id) return { error: "Profile not found" };
+  const { error } = await getSupabaseAdmin().from("BusinessProfile").update({ businessName }).eq("id", profile.id).eq("organisationId", orgId);
+  if (error) return { error: "We could not save your business name. Please try again." };
+  revalidatePath("/profile");
+  return { ok: true };
 }
 
 export type OnboardingMatch = {
