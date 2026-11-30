@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GrantSection } from "@/components/grants/grant-summary";
 import { criteriaProfileCompletionScore } from "@/lib/profile-completion";
 import { getProfile } from "./actions";
 import { getActiveOrg } from "@/lib/auth";
@@ -55,37 +56,55 @@ export default async function ProfilePage({
 
   const initialStep = stepFromQuery ?? 1;
 
-  return (
-    <div className="mx-auto w-full max-w-5xl space-y-6 px-0 sm:px-2">
-      <div className="rounded-2xl bg-white p-5 shadow-[0_18px_45px_rgba(7,26,58,0.07)] sm:p-6">
-        {sp.grantId && <Link className="mb-3 inline-block text-sm font-medium text-primary underline" href={`/grants/${encodeURIComponent(sp.grantId)}?from=matches`}>Back to this grant after saving</Link>}
-        <h1 className="text-2xl font-black text-[#071a3a]">Business Profile</h1>
-        <p className="mt-2 text-sm leading-6 text-muted-foreground sm:text-base">
-          Tell us about your business to find relevant grants. Save your details at each step.
-          Uploads and a pitch deck are optional; prepare application documents after choosing a grant.
-        </p>
-      </div>
+  const completion = Math.max(0, Math.min(100, Math.round(criteriaProfileCompletionScore(profile))));
+  const ring = 2 * Math.PI * 26;
 
-      <div className="mx-auto w-full max-w-3xl space-y-5 sm:space-y-6">
+  return (
+    <div className="mx-auto w-full max-w-4xl space-y-4 px-0 sm:space-y-5 sm:px-2">
+      <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
+        <div className="min-w-0">
+          {sp.grantId && (
+            <Link className="mb-1 inline-block text-sm font-semibold text-blue-700 hover:underline" href={`/grants/${encodeURIComponent(sp.grantId)}`}>
+              ← Back to the grant
+            </Link>
+          )}
+          <h1 className="text-2xl font-bold tracking-tight text-[#071a3a]">Business DNA</h1>
+          <p className="mt-1 text-muted-foreground">The facts we match you on. The more you add, the better your matches.</p>
+        </div>
+        <div className="flex items-center gap-4">
+          <svg viewBox="0 0 64 64" className="h-16 w-16 shrink-0" role="img" aria-label={`Business DNA ${completion}% complete`}>
+            <circle cx="32" cy="32" r="26" fill="none" stroke="#e6edf8" strokeWidth="7" />
+            <circle
+              cx="32"
+              cy="32"
+              r="26"
+              fill="none"
+              stroke={completion >= 80 ? "#10b981" : completion >= 50 ? "#2f6df0" : "#f59e0b"}
+              strokeWidth="7"
+              strokeLinecap="round"
+              strokeDasharray={`${(completion / 100) * ring} ${ring}`}
+              transform="rotate(-90 32 32)"
+            />
+            <text x="32" y="37" textAnchor="middle" className="fill-[#071a3a] text-[15px] font-bold">{completion}%</text>
+          </svg>
+          <Link href="/grants/eligible" className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">
+            See my matches
+          </Link>
+        </div>
+      </header>
+
+      <ProfileForm profile={profile} initialStep={initialStep} companyDnaAutofillEnabled={companyDnaAutofillEnabled} />
+
+      <GrantSection title="Business profiles" hint="Switch between businesses, or add another">
         <BusinessProfilesManager
           profiles={businessProfiles}
           activeProfileId={activeOrg.activeProfileId ?? profile.id}
           profileLimit={profileLimit}
           planName={planNotifyDisplayName(plan)}
         />
-        <NotificationPreferences
-          defaultValues={{
-            phoneNumber,
-            whatsappOptIn,
-          }}
-          whatsappAlertsEnabled={whatsappAlertsEnabled}
-        />
-        <ProfileForm
-          profile={profile}
-          initialStep={initialStep}
-          companyDnaAutofillEnabled={companyDnaAutofillEnabled}
-        />
-      </div>
+      </GrantSection>
+
+      <NotificationPreferences defaultValues={{ phoneNumber, whatsappOptIn }} whatsappAlertsEnabled={whatsappAlertsEnabled} />
     </div>
   );
 }
