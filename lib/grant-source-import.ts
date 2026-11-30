@@ -1,3 +1,4 @@
+import { grantSourceRejection } from "@/lib/grant-source-rules";
 import { createHash } from "crypto";
 import { z } from "zod";
 import { DEFAULT_UK_EU_GLOBAL_GRANT_SOURCE_SEEDS } from "@/lib/default-grant-source-seeds";
@@ -153,6 +154,11 @@ function normaliseSource(row: unknown): { source?: SourceInput; result?: GrantSo
         reason: error instanceof Error ? error.message : "Invalid source URL.",
       },
     };
+  }
+
+  const rejection = grantSourceRejection(endpoint);
+  if (rejection) {
+    return { result: { sourceName, endpoint, status: "rejected", reason: rejection } };
   }
 
   const source = {

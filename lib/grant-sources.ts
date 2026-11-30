@@ -4,6 +4,7 @@
  * Throttles per domain before each source to avoid hammering portals.
  */
 
+import { grantSourceRejection } from "@/lib/grant-source-rules";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { inngest } from "@/inngest/client";
 import type { GrantInput } from "@/lib/grants-ingest";
@@ -341,6 +342,16 @@ export async function runSourceAndUpsert(source: GrantSourceRow): Promise<{
   updated: number;
   skipped: number;
 }> {
+  // A page that can never be a funder's list is switched off instead of being crawled again.
+  const rejection = grantSourceRejection(source.endpoint);
+  if (rejection) {
+    await getSupabaseAdmin()
+      .from("grant_sources")
+      .update({ enabled: false, last_crawl_status: "blocked", last_crawl_error: rejection, last_crawled_at: new Date().toISOString() })
+      .eq("id", source.id);
+    return { synced: 0, created: 0, updated: 0, skipped: 0 };
+  }
+
   await waitForDomainThrottle(source.endpoint);
 
   const adapter = (source.adapter ?? source.type).toLowerCase();

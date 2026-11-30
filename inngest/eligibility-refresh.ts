@@ -1,3 +1,4 @@
+import { withinInngestPlan } from "@/lib/inngest-limits";
 import { DIGEST_WITHIN_REACH_MIN_SCORE } from "@/lib/eligible-match-rules";
 import { inngest } from "./client";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -59,8 +60,8 @@ const MIN_NOTIFICATION_SCORE_FLOOR = 75;
 const NOTIFY_COOLDOWN_HOURS = 20;
 const CACHE_DAYS = 1;
 const REFRESH_ENQUEUE_CHUNK_SIZE = positiveIntFromEnv("ELIGIBILITY_REFRESH_ENQUEUE_CHUNK_SIZE", 100);
-const REFRESH_WORKER_CONCURRENCY = positiveIntFromEnv("ELIGIBILITY_REFRESH_WORKER_CONCURRENCY", 2);
-const DEEP_SCORE_WORKER_CONCURRENCY = positiveIntFromEnv("ELIGIBILITY_DEEP_SCORE_WORKER_CONCURRENCY", 3);
+const REFRESH_WORKER_CONCURRENCY = withinInngestPlan(positiveIntFromEnv("ELIGIBILITY_REFRESH_WORKER_CONCURRENCY", 2));
+const DEEP_SCORE_WORKER_CONCURRENCY = withinInngestPlan(positiveIntFromEnv("ELIGIBILITY_DEEP_SCORE_WORKER_CONCURRENCY", 3));
 const DIGEST_STRONG_LIMIT = positiveIntFromEnv("ELIGIBILITY_DIGEST_STRONG_LIMIT", 20);
 // Grants scoring under 50 are not sent in notifications: users reported them as irrelevant.
 const DIGEST_OTHER_LIMIT = 0;
