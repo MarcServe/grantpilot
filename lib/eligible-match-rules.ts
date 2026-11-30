@@ -37,6 +37,13 @@ export function optionalEligibleMatchSection(raw: string | null | undefined): El
   return null;
 }
 
+/**
+ * Lowest score a "Within reach" grant needs before it is emailed or sent by WhatsApp.
+ * Grants with a weak sector, purpose or funding-amount fit are capped at 65 or below, so 70
+ * keeps them on My Matches but out of notifications.
+ */
+export const DIGEST_WITHIN_REACH_MIN_SCORE = 70;
+
 export function activeSectionForScore(score: number): ActiveMatchSection {
   if (score >= 85) return "suggested";
   if (score >= 50) return "within_reach";
@@ -81,7 +88,8 @@ export function sortEligibleMatchesForSection(
   a: SortableEligibleMatch,
   b: SortableEligibleMatch
 ): number {
-  if (section === "suggested") {
+  // Best fit first in every scored tier. Newest-first used to push weak new grants above better older ones.
+  if (section === "suggested" || section === "within_reach" || section === "other") {
     if (b.score !== a.score) return b.score - a.score;
   }
 

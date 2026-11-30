@@ -1,3 +1,4 @@
+import { DIGEST_WITHIN_REACH_MIN_SCORE } from "@/lib/eligible-match-rules";
 import { inngest } from "./client";
 import { runWithCronLog } from "@/lib/cron-run-log";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -23,9 +24,10 @@ const DIGEST_ENQUEUE_CHUNK_SIZE = positiveIntFromEnv("ELIGIBILITY_DIGEST_ENQUEUE
 const DIGEST_WORKER_CONCURRENCY = positiveIntFromEnv("ELIGIBILITY_DIGEST_WORKER_CONCURRENCY", 25);
 const DIGEST_STRONG_LIMIT = positiveIntFromEnv("ELIGIBILITY_DIGEST_STRONG_LIMIT", 20);
 const DIGEST_PREVIOUS_LIMIT = positiveIntFromEnv("ELIGIBILITY_DIGEST_PREVIOUS_LIMIT", 12);
-const DIGEST_OTHER_LIMIT = positiveIntFromEnv("ELIGIBILITY_DIGEST_OTHER_LIMIT", 4);
+// Grants scoring under 50 are not sent in notifications: users reported them as irrelevant.
+const DIGEST_OTHER_LIMIT = 0;
 const GRANT_DIGEST_SELECT_BASE =
-  "id, name, funder, url_status, deadline, createdAt, eligibility, description, objectives, funderLocations, applicantTypes, sectors, regions, applicationUrl, source, detailUrl";
+  "id, name, funder, amount, applicantMaxAmount, fundingValueType, url_status, deadline, createdAt, eligibility, description, objectives, funderLocations, applicantTypes, sectors, regions, applicationUrl, source, detailUrl";
 const GRANT_DIGEST_SELECT_WITH_URL_QUALITY =
   `${GRANT_DIGEST_SELECT_BASE}, directApplicationUrl, applicationUrlQuality, applicationUrlKind`;
 const DAILY_ELIGIBILITY_NOTIFICATION_TYPES: NotificationType[] = [
@@ -394,9 +396,10 @@ function digestGrantAddedTime(item: DigestGrantItem): number {
 }
 
 function sortDigestByFreshScore(a: DigestGrantItem, b: DigestGrantItem): number {
+  // Best fit first; newest only breaks ties.
+  if (b.score !== a.score) return b.score - a.score;
   const addedDelta = digestGrantAddedTime(b) - digestGrantAddedTime(a);
   if (addedDelta !== 0) return addedDelta;
-  if (b.score !== a.score) return b.score - a.score;
   const scoredDelta = digestScoredTime(b) - digestScoredTime(a);
   if (scoredDelta !== 0) return scoredDelta;
   return a.grantName.localeCompare(b.grantName);
@@ -482,7 +485,7 @@ async function countStrongEligibleForOrg(
     if (!grantId || appliedGrantIds.has(grantId) || hiddenGrantIds.has(grantId)) continue;
     const grant = grantById.get(grantId);
     if (!grant || !isGrantActionableNow(grant)) continue;
-    if (!grantMatchesFunderLocations(grant.funderLocations ?? undefined, userFunderLocations)) continue;
+    if (!grantMatchesFunderLocations(grant.funderLocations ?? undefined, userFunderLocations, { grantRegions: grant.regions })) continue;
     const item = buildDigestGrantItem({ row, grant, profile, orgId, profileId, maxScore, outcomeAdvisory });
     if (item && item.score >= minScore && item.score <= maxScore) count++;
   }
@@ -515,7 +518,7 @@ async function buildCurrentDigestForProfile(
     .order("score", { ascending: false })
     .limit(Math.max(DIGEST_STRONG_LIMIT + DIGEST_PREVIOUS_LIMIT, 80));
 
-  const withinReachQuery = withinReachMax >= 50
+  const withinReachQuery = withinReachMax >= DIGEST_WITHIN_REACH_MIN_SCORE
     ? supabase
       .from("EligibilityAssessment")
       .select("grant_id, score, decision, summary, missing_criteria, improvement_plan, scoring_source, updated_at, notified_at")
@@ -523,7 +526,7 @@ async function buildCurrentDigestForProfile(
       .eq("profile_id", profileId)
     .is("notified_at", null)
       .in("scoring_source", ["openai", "intelligence"])
-      .gte("score", 50)
+      .gte("score", DIGEST_WITHIN_REACH_MIN_SCORE)
       .lte("score", withinReachMax)
       .order("updated_at", { ascending: false })
       .order("score", { ascending: false })
@@ -576,7 +579,7 @@ async function buildCurrentDigestForProfile(
     if (!grantId || appliedGrantIds.has(grantId) || hiddenIds.has(grantId)) return null;
     const grant = grantById.get(grantId);
     if (!grant || !isGrantActionableNow(grant)) return null;
-    if (!grantMatchesFunderLocations(grant.funderLocations ?? undefined, userFunderLocations)) return null;
+    if (!grantMatchesFunderLocations(grant.funderLocations ?? undefined, userFunderLocations, { grantRegions: grant.regions })) return null;
     return buildDigestGrantItem({ row, grant, profile, orgId, profileId, maxScore, outcomeAdvisory });
   };
 
@@ -598,9 +601,9 @@ async function buildCurrentDigestForProfile(
       .filter((item) => item.score >= minStrongScore)
       .sort(sortDigestByFreshScore)
       .slice(0, DIGEST_STRONG_LIMIT),
-    withinReach: withinReachMax >= 50
+    withinReach: withinReachMax >= DIGEST_WITHIN_REACH_MIN_SCORE
       ? dedupeDigestItems(currentWithinReachItems)
-        .filter((item) => item.score >= 50 && item.score <= withinReachMax)
+        .filter((item) => item.score >= DIGEST_WITHIN_REACH_MIN_SCORE && item.score <= withinReachMax)
         .sort(sortDigestByFreshScore)
         .slice(0, 4)
       : [],

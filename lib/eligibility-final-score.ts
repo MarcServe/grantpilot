@@ -35,7 +35,16 @@ export type EligibilityGuardGrant = {
   applicantTypes?: string[];
   sectors?: string[];
   regions?: string[];
+  amount?: number | null;
+  applicantMaxAmount?: number | null;
+  fundingValueType?: string | null;
 };
+
+function numberOrNull(value: unknown): number | null {
+  if (value == null || value === "") return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
 
 export function profileForEligibilityGuards(profile: Record<string, unknown>) {
   return {
@@ -48,6 +57,8 @@ export function profileForEligibilityGuards(profile: Record<string, unknown>) {
       profile.fundingDetails ?? profile.funding_details ?? "",
     ),
     location: String(profile.location ?? ""),
+    fundingMin: numberOrNull(profile.fundingMin ?? profile.funding_min),
+    fundingMax: numberOrNull(profile.fundingMax ?? profile.funding_max),
     sector: String(profile.sector ?? ""),
     fundingPurposes: Array.isArray(profile.fundingPurposes)
       ? (profile.fundingPurposes as string[])
@@ -167,8 +178,14 @@ export function finaliseEligibilityAssessment(
     ? Math.max(0, Math.min(100, rawScore))
     : 0;
   const scoringSource = resolveScoringSource(assessment);
+  // Heuristic scores stay below 70. Keyword-based intelligence scores stay below "Strong" (85),
+  // including ones stored before that rule existed: only the full AI assessment can award 85+.
   const baseScore =
-    scoringSource === "heuristic" ? Math.min(safeScore, 69) : safeScore;
+    scoringSource === "heuristic"
+      ? Math.min(safeScore, 69)
+      : scoringSource === "intelligence"
+        ? Math.min(safeScore, 84)
+        : safeScore;
   const improvementPlan =
     assessment.improvement_plan ?? assessment.improvementPlan ?? undefined;
   const missing = assessment.missing ?? assessment.missing_criteria ?? [];

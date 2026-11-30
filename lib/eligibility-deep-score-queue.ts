@@ -738,7 +738,7 @@ export async function enqueueFreshGrantBackfillForEligibleProfiles(options?: {
         region?: string | null;
       });
       const locationMatched = actionableGrants.filter((grant) =>
-        grantMatchesFunderLocations(grant.funderLocations ?? undefined, userFunderLocations)
+        grantMatchesFunderLocations(grant.funderLocations ?? undefined, userFunderLocations, { grantRegions: grant.regions })
       );
       if (locationMatched.length === 0) continue;
 
@@ -970,7 +970,7 @@ export async function enqueueRecentGrantsForProfileBackfill(options: {
       if (!isGrantActionableNow(grant)) continue;
       intelligenceActionable++;
 
-      if (!grantMatchesFunderLocations(grant.funderLocations ?? undefined, userFunderLocations)) continue;
+      if (!grantMatchesFunderLocations(grant.funderLocations ?? undefined, userFunderLocations, { grantRegions: grant.regions })) continue;
       intelligenceLocationMatched++;
 
       const match = matchProfileToGrantIntelligence(profileRow, grant, intelligence);
@@ -998,7 +998,7 @@ export async function enqueueRecentGrantsForProfileBackfill(options: {
     const grants = ((grantsData ?? []) as GrantRow[]).filter((grant) => !intelligenceGrantIdSet.has(grant.id));
     const actionable = grants.filter((grant) => isGrantActionableNow(grant));
     const locationMatched = actionable.filter((grant) =>
-      grantMatchesFunderLocations(grant.funderLocations ?? undefined, userFunderLocations)
+      grantMatchesFunderLocations(grant.funderLocations ?? undefined, userFunderLocations, { grantRegions: grant.regions })
     );
 
     const heuristicResults = preFilterGrants(
@@ -1196,7 +1196,7 @@ export async function enqueueExistingHeuristicAssessments(options?: {
 
     const grantsResult = await supabase
       .from("Grant")
-      .select("id, name, funder, amount, deadline, applicationUrl, createdAt, eligibility, description, objectives, applicantTypes, sectors, regions, url_status, source, detailUrl")
+      .select("id, name, funder, amount, applicantMaxAmount, fundingValueType, deadline, applicationUrl, createdAt, eligibility, description, objectives, applicantTypes, sectors, regions, url_status, source, detailUrl")
       .in("id", grantIds);
     if (grantsResult.error) throw grantsResult.error;
 
@@ -1492,7 +1492,7 @@ export async function processEligibilityDeepScoreQueue(options?: {
     supabase.from("BusinessProfile").select("*").in("id", profileIds),
     supabase
       .from("Grant")
-      .select("id, name, funder, amount, deadline, applicationUrl, createdAt, eligibility, description, objectives, applicantTypes, sectors, regions, url_status, source, detailUrl")
+      .select("id, name, funder, amount, applicantMaxAmount, fundingValueType, deadline, applicationUrl, createdAt, eligibility, description, objectives, applicantTypes, sectors, regions, url_status, source, detailUrl")
       .in("id", grantIds),
   ]);
   if (selectedProfilesResult.error) throw selectedProfilesResult.error;

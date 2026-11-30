@@ -116,7 +116,8 @@ function regionMatches(profile: ProfileFacts, regions: string[]): "match" | "unk
   const profileLocation = profileRegion(profile).toLowerCase();
   const normalized = regions.map((region) => region.toLowerCase());
   if (normalized.some((region) => /global|international|worldwide|anywhere/.test(region))) return "match";
-  if (profileLocation === "uk" && normalized.some((region) => /uk|united kingdom|england|scotland|wales|northern ireland|europe|eu/.test(region))) return "match";
+  // EU and Horizon calls are not a location match for a UK business: most need an EU-based lead or consortium.
+  if (profileLocation === "uk" && normalized.some((region) => /\buk\b|united kingdom|great britain|england|scotland|wales|northern ireland/.test(region))) return "match";
   if (profileLocation === "eu" && normalized.some((region) => /europe|eu|international|global/.test(region))) return "match";
   return "mismatch";
 }
@@ -148,10 +149,20 @@ function applicantMatch(profile: ProfileFacts, applicantTypes: string[], hardGat
   const allTypes = [...applicantTypes, ...hardGates].join(" ").toLowerCase();
   if (!allTypes.trim()) return "unknown";
   const profileTerms = profileApplicantTerms(profile);
+  // Restricted applicant groups are checked before generic words. "Charitable organisation" and
+  // "research organisation" contain "organisation", which used to count as a match for any business.
+  const restrictedGroups: Array<{ grant: RegExp; profile: RegExp }> = [
+    { grant: /\bindividuals?\b|\bstudents?\b|\bhouseholds?\b/, profile: /^individual$|sole trader|self-employed/ },
+    { grant: /charit(y|ies|able)|non-?profit|not-for-profit|voluntary|third sector/, profile: /charity|nonprofit|non-profit|not-for-profit|cic/ },
+    { grant: /universit|academic|researchers?\b|research (organi[sz]ations?|institut\w+|bod(y|ies))|higher education/, profile: /university|academic|researcher/ },
+    { grant: /public (sector )?bod(y|ies)|public sector organi[sz]ations?|local authorities\b/, profile: /public sector|local authority/ },
+  ];
+  const presentGroups = restrictedGroups.filter((group) => group.grant.test(allTypes));
+  if (presentGroups.some((group) => profileTerms.some((term) => group.profile.test(term)))) return "match";
+  const withoutCompoundTerms = allTypes.replace(/social enterprises?|community interest compan(y|ies)/g, " ");
+  const opensToBusiness = /\bbusiness(es)?\b|\bcompan(y|ies)\b|\bsmes?\b|start-?ups?|\benterprises?\b|sole traders?|\bfirms?\b|private sector|\bany organi[sz]ations?\b|\ball organi[sz]ations?\b/.test(withoutCompoundTerms);
+  if (presentGroups.length > 0 && !opensToBusiness) return "mismatch";
   if (profileTerms.some((term) => allTypes.includes(term))) return "match";
-  if (/\bindividuals?\b|students?\b|households?\b/.test(allTypes) && !profileTerms.includes("individual")) return "mismatch";
-  if (/charit(y|ies)|nonprofit|not-for-profit/.test(allTypes) && !profileTerms.some((term) => /charity|nonprofit|not-for-profit|cic/.test(term))) return "mismatch";
-  if (/universit|academic|researcher/.test(allTypes) && !profileTerms.some((term) => /university|academic|researcher/.test(term))) return "mismatch";
   return "unknown";
 }
 
@@ -311,6 +322,9 @@ export function normalizeProfileFacts(profile: Record<string, unknown>): Profile
   };
 }
 
+/** Highest score keyword-based intelligence matching may award. 85+ ("Strong") needs the AI assessment. */
+export const INTELLIGENCE_MAX_SCORE = 84;
+
 export function matchProfileToGrantIntelligence(
   profile: Record<string, unknown>,
   grant: GrantForMatch,
@@ -389,14 +403,14 @@ export function matchProfileToGrantIntelligence(
   for (const signal of intelligence.scoringHints.redFlags.slice(0, 3)) pushUnique(risks, signal);
 
   if (hardMismatches.length > 0) score = Math.min(score, 39);
-  score = Math.max(0, Math.min(100, Math.round(score)));
+  // A wrong applicant type or location is an exclusion, not a small penalty.
+  if (applicant === "mismatch" || region === "mismatch") score = Math.min(score, 25);
+  // Keyword matching alone cannot make a grant "Strong" (85+). Only the full AI assessment can.
+  score = Math.max(0, Math.min(INTELLIGENCE_MAX_SCORE, Math.round(score)));
 
   const decision: EligibilityResult["decision"] =
     score >= 85 && hardMismatches.length === 0 ? "likely_eligible" : score >= 55 ? "review" : "unlikely";
-  const requiresOpenAiReview =
-    hardMismatches.length === 0 &&
-    score >= 70 &&
-    (score < 90 || missing.length > 0 || risks.length > 0 || intelligence.confidence < 85);
+  const requiresOpenAiReview = hardMismatches.length === 0 && score >= 70;
 
   const summary =
     decision === "likely_eligible"
