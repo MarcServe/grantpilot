@@ -99,7 +99,9 @@ export function pageNamesFunder(html: string, funder?: string | null): string | 
     ...pick(/<meta[^>]+property=["']og:site_name["'][^>]+content=["']([^"']+)["']/gi),
     ...pick(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:site_name["']/gi),
     ...pick(/<meta[^>]+name=["']application-name["'][^>]+content=["']([^"']+)["']/gi),
-    ...pick(/<title[^>]*>([\s\S]{0,200}?)<\/title>/gi),
+    // Only the site-name part of a title counts: "Scheme name | Site name". A title that merely
+    // contains the funder's name (a listing of that funder's scheme) is not ownership.
+    ...pick(/<title[^>]*>([\s\S]{0,200}?)<\/title>/gi).map((title) => title.split(/\s[|–—·-]\s/).pop() ?? ""),
     ...pick(/((?:©|&copy;|copyright)[^<]{0,120})/gi),
     ...pick(/"@type"\s*:\s*"(?:Organization|GovernmentOrganization|NGO|Corporation)"[^}]{0,200}?"name"\s*:\s*"([^"]+)"/gi),
   ];
