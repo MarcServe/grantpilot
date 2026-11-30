@@ -12,9 +12,13 @@ for (const junk of [
   "https://www.linkedin.com/posts/european-business-connect",
   "https://www2.fundsforngos.org/listing/25-innovation-opportunities",
   "https://grantup.co.uk/insights",
+  "https://www.google.com/goto?url=abc",
+  "https://www.google.com/aclk?sa=l",
 ]) assert.ok(grantSourceRejection(junk), `${junk} should be refused`);
 for (const good of [
   "https://www.ukri.org/opportunity/",
+  "https://www.google.org",
+  "https://cloud.google.com/startup/apply",
   "https://apply-for-innovation-funding.service.gov.uk/competition/search",
   "https://www.bristol.gov.uk/business/business-support-and-advice/funding",
   "https://ec.europa.eu/info/funding-tenders/opportunities/portal/screen/home",

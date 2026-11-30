@@ -6,7 +6,7 @@ import { isGrantAggregatorUrl } from "@/lib/grant-application-url-quality";
  * when a crawl is due, so a discovery tool cannot fill the registry with them.
  */
 const NOT_A_FUNDER_HOST = [
-  /(^|\.)google\.[a-z.]+$/,
+  /^scholar\.google\.[a-z.]+$/,
   /(^|\.)bing\.com$/,
   /(^|\.)duckduckgo\.com$/,
   /(^|\.)yahoo\.com$/,
@@ -37,7 +37,9 @@ export function grantSourceRejection(endpoint: string): string | null {
     return "Invalid source URL.";
   }
   const host = url.hostname.toLowerCase();
-  if (NOT_A_FUNDER_HOST.some((pattern) => pattern.test(host))) {
+  // Google search results, redirects and ad links. Google.org and Google Cloud are real funders.
+  const googleLink = /^(www\.)?google\.[a-z.]+$/.test(host) && /^\/(search|goto|aclk|url|imgres)\b/.test(url.pathname);
+  if (googleLink || NOT_A_FUNDER_HOST.some((pattern) => pattern.test(host))) {
     return "Search results, social media, video and forum pages are not grant sources.";
   }
   if (isGrantAggregatorUrl(endpoint)) return "Another grant directory is not a funder's own source.";
