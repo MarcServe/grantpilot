@@ -55,7 +55,7 @@ export type MatchOverviewProps = {
   };
 };
 
-const PICK_COPY: Record<TopPickKind, { label: string; help: string }> = {
+export const PICK_COPY: Record<TopPickKind, { label: string; help: string }> = {
   quickest: {
     label: "Quickest application",
     help: "Least application work: forms, documents and time.",
@@ -74,7 +74,7 @@ const PICK_COPY: Record<TopPickKind, { label: string; help: string }> = {
   },
 };
 
-const STATUS_STYLE: Record<FitStatus, { chip: string; soft: string; icon: string; word: string }> = {
+export const STATUS_STYLE: Record<FitStatus, { chip: string; soft: string; icon: string; word: string }> = {
   met: {
     chip: "border-emerald-300 bg-emerald-50 text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100",
     soft: "border-emerald-200 bg-emerald-50/70 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-100",
@@ -95,7 +95,7 @@ const STATUS_STYLE: Record<FitStatus, { chip: string; soft: string; icon: string
   },
 };
 
-function StatusIcon({ status, className = "" }: { status: FitStatus; className?: string }) {
+export function StatusIcon({ status, className = "" }: { status: FitStatus; className?: string }) {
   const Icon = status === "met" ? CheckCircle2 : status === "fail" ? XCircle : CircleHelp;
   return <Icon className={`h-4 w-4 shrink-0 ${STATUS_STYLE[status].icon} ${className}`} aria-hidden="true" />;
 }
@@ -129,7 +129,7 @@ function Fact({ icon: Icon, label, value, note }: { icon: typeof Clock; label: s
   );
 }
 
-function fundingLabel(grant: EligibleGrant): string | null {
+export function fundingLabel(grant: EligibleGrant): string | null {
   const value = grant.fundingValue
     ? { ...grant.fundingValue, currency: grant.fundingValue.currency ?? grant.currency ?? null }
     : (grant.amount ?? null);
@@ -139,12 +139,12 @@ function fundingLabel(grant: EligibleGrant): string | null {
     : text.replace(/ · verify terms$/, "").replace(/^Listed /, "").replace(/GBP\s?/, "£");
 }
 
-function timeLabel(grant: EligibleGrant): string | null {
+export function timeLabel(grant: EligibleGrant): string | null {
   return grant.effort?.estimatedTimeLabel ? `~${grant.effort.estimatedTimeLabel}` : null;
 }
 
 /** One line that sums up the three checks, shown above the buttons. */
-function verdict(grant: EligibleGrant): { status: FitStatus; text: string } {
+export function verdict(grant: EligibleGrant): { status: FitStatus; text: string } {
   const checks = grant.fitChecks;
   if (!checks) return { status: "check", text: "Fit needs checks" };
   if (checks.funding.status === "fail") return { status: "fail", text: "Funding gap" };
@@ -289,7 +289,7 @@ function PickCard({ pick }: { pick: MatchOverviewPick }) {
   );
 }
 
-function StatTile({ icon: Icon, label, value, children }: { icon: typeof Search; label: string; value: string; children?: React.ReactNode }) {
+export function StatTile({ icon: Icon, label, value, children }: { icon: typeof Search; label: string; value: string; children?: React.ReactNode }) {
   return (
     <div className="flex min-w-0 gap-3 rounded-2xl border bg-card p-3 sm:p-4">
       <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 sm:flex dark:bg-blue-950/50 dark:text-blue-300">
