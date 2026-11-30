@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import type { GrantEffortSignal } from "@/lib/grant-effort";
+import type { FitChecks } from "@/lib/fit-checks";
 import {
   formatGrantFundingValue,
   type GrantFundingValue,
@@ -43,6 +44,11 @@ import { isGrantAggregatorClassificationReason } from "@/lib/grant-application-u
 type GrantUserState = "saved" | "viewed" | "deferred" | "applied" | "dismissed";
 
 export interface EligibleGrant {
+  fitChecks?: FitChecks;
+  recordIssue?: string | null;
+  /** No closing date because the scheme is open all year. */
+  openAllYear?: boolean;
+  funderSiteHost?: string | null;
   applicationPriority?: ApplicationPriority;
   criteriaAssessment?: CriteriaAssessment;
   opportunityType?: string | null;
@@ -147,7 +153,7 @@ export function EligibleGrantCard({
   onStateChanged?: (grant: EligibleGrant, status: GrantUserState) => void;
 }) {
   const detailHref = `/grants/${grant.grantId}?from=matches`;
-  const deadline = grantDeadlineDisplay(grant.deadline, pageLoadedAt);
+  const deadline = grantDeadlineDisplay(grant.deadline, pageLoadedAt, { openAllYear: grant.openAllYear });
   const addedAt = formatAddedAt(grant.addedAt);
   const [currentState, setCurrentState] = useState<GrantUserState | null>(
     grant.userState ?? null,
@@ -163,7 +169,8 @@ export function EligibleGrantCard({
   const isAggregatorDirectoryLink = sourceLinks.discoveryOnly;
   const linkLabel = verifiedApplicationStart ? applicationLinkLabel(grant.applicationUrlQuality, grant.applicationUrlQualityReason)
     : sourceLinks.isOfficial ? "Review official grant page" : "Review grant information";
-  const externalActionHref = sourceLinks.applicationUrl ?? sourceLinks.sourceUrl;
+  // Users are only ever sent to the funder's own site.
+  const externalActionHref = sourceLinks.directUrl;
 
   const actions: string[] = [];
   if (grant.improvementPlan?.actions?.length)
@@ -345,27 +352,34 @@ export function EligibleGrantCard({
         {linkLabel}
       </Badge>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <div className="rounded-xl bg-slate-50 p-3">
-          <p className="text-xs font-medium text-slate-500">{grant.fundingValue?.type === "unknown" && grant.fundingValue.amount != null ? "Listed funding" : "Award"}</p>
-          <p className="mt-1 font-semibold">
-            {formatGrantFundingValue(grant.fundingValue ?? grant.amount)}
-          </p>
-          <p className="mt-1 text-xs text-slate-500">Currency: {grant.fundingValue?.currency ?? grant.currency ?? "Unconfirmed"}</p>
-        </div>
-        <div className="rounded-xl bg-blue-50 p-3">
-          <p className="text-xs font-medium text-blue-700">Effort</p>
-          <p className="mt-1 font-semibold">
-            {grant.effort?.effortBand ?? "Not assessed"}
-          </p>
-        </div>
-        <div
-          className={`col-span-2 rounded-xl p-3 sm:col-span-1 ${deadline.urgent ? "bg-amber-50 text-amber-950" : "bg-slate-50"}`}
-        >
-          <p className="text-xs font-medium">Listed deadline</p>
-          <p className="mt-1 font-semibold">{deadline.date}</p>
-          <p className="mt-1 text-xs">{deadline.urgency}</p>
-        </div>
+      {/* A value we do not hold is left out, not labelled "not confirmed". */}
+      <div className="flex flex-wrap gap-3 [&>*]:min-w-[9rem] [&>*]:flex-1">
+        {(grant.fundingValue?.amount ?? grant.amount) != null && (
+          <div className="rounded-xl bg-slate-50 p-3">
+            <p className="text-xs font-medium text-slate-500">{grant.fundingValue?.type === "unknown" && grant.fundingValue.amount != null ? "Listed funding" : "Award"}</p>
+            <p className="mt-1 font-semibold">
+              {formatGrantFundingValue(grant.fundingValue ?? grant.amount)}
+            </p>
+            {(grant.fundingValue?.currency ?? grant.currency) && (
+              <p className="mt-1 text-xs text-slate-500">Currency: {grant.fundingValue?.currency ?? grant.currency}</p>
+            )}
+          </div>
+        )}
+        {grant.effort?.effortBand && (
+          <div className="rounded-xl bg-blue-50 p-3">
+            <p className="text-xs font-medium text-blue-700">Effort</p>
+            <p className="mt-1 font-semibold">{grant.effort.effortBand}</p>
+          </div>
+        )}
+        {(grant.deadline || grant.openAllYear) && (
+          <div
+            className={`rounded-xl p-3 ${deadline.urgent ? "bg-amber-50 text-amber-950" : "bg-slate-50"}`}
+          >
+            <p className="text-xs font-medium">Listed deadline</p>
+            <p className="mt-1 font-semibold">{deadline.date}</p>
+            <p className="mt-1 text-xs">{deadline.urgency}</p>
+          </div>
+        )}
       </div>
       {grant.applicationPriority && <ApplicationPriorityPanel priority={grant.applicationPriority} />}
       {grant.assessmentRefreshPending && (
@@ -383,10 +397,11 @@ export function EligibleGrantCard({
           Match explanation & requirements
         </summary>
         <div className="mt-3 space-y-3">
-          <p className="text-sm">
-            Funding type:{" "}
-            {grant.opportunityType?.replaceAll("_", " ") ?? "Not confirmed"}
-          </p>
+          {grant.opportunityType && grant.opportunityType !== "unknown" && (
+            <p className="text-sm">
+              Funding type: {grant.opportunityType.replaceAll("_", " ")}
+            </p>
+          )}
           {grant.fundingTerms?.map((t) => (
             <p className="text-sm" key={t.label}>
               {t.label}: {t.value}

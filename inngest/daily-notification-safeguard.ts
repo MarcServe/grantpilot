@@ -3,7 +3,7 @@ import { inngest } from "./client";
 import { runWithCronLog } from "@/lib/cron-run-log";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { isEligibilityNotificationCatchUpTime } from "@/lib/timezone";
-import { isGrantActionableNow } from "@/lib/grant-actionability";
+import { isGrantRecommendableNow } from "@/lib/grant-actionability";
 import { getAppliedGrantIds } from "@/lib/applied-grants";
 import { getSuppressedGrantIds } from "@/lib/grant-user-state";
 import { grantMatchesFunderLocations, inferFunderLocationsFromProfile } from "@/lib/constants";
@@ -436,7 +436,7 @@ async function countUsableGrants(supabase: ReturnType<typeof getSupabaseAdmin>):
 
     if (error) throw error;
     const batch = data ?? [];
-    count += batch.filter((grant) => isGrantActionableNow(grant)).length;
+    count += batch.filter((grant) => isGrantRecommendableNow(grant)).length;
     if (batch.length < GRANT_COUNT_BATCH_SIZE) break;
   }
 
@@ -484,7 +484,7 @@ async function countStrongEligibleForOrg(
     const grantId = row.grant_id;
     if (!grantId || appliedGrantIds.has(grantId) || hiddenGrantIds.has(grantId)) continue;
     const grant = grantById.get(grantId);
-    if (!grant || !isGrantActionableNow(grant)) continue;
+    if (!grant || !isGrantRecommendableNow(grant)) continue;
     if (!grantMatchesFunderLocations(grant.funderLocations ?? undefined, userFunderLocations, { grantRegions: grant.regions })) continue;
     const item = buildDigestGrantItem({ row, grant, profile, orgId, profileId, maxScore, outcomeAdvisory });
     if (item && item.score >= minScore && item.score <= maxScore) count++;
@@ -578,7 +578,7 @@ async function buildCurrentDigestForProfile(
     const grantId = row.grant_id;
     if (!grantId || appliedGrantIds.has(grantId) || hiddenIds.has(grantId)) return null;
     const grant = grantById.get(grantId);
-    if (!grant || !isGrantActionableNow(grant)) return null;
+    if (!grant || !isGrantRecommendableNow(grant)) return null;
     if (!grantMatchesFunderLocations(grant.funderLocations ?? undefined, userFunderLocations, { grantRegions: grant.regions })) return null;
     return buildDigestGrantItem({ row, grant, profile, orgId, profileId, maxScore, outcomeAdvisory });
   };

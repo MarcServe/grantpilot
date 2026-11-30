@@ -12,7 +12,7 @@ import { getEligibilityNotifyMinCompletion } from "@/lib/eligibility-notify-conf
 import { preFilterGrants } from "@/lib/heuristic-scorer";
 import { rankGrantsByEmbedding, generateAndStoreProfileEmbedding } from "@/lib/embeddings";
 import { isEligibilityNotificationTime } from "@/lib/timezone";
-import { isGrantActionableNow, verifyGrantActionable } from "@/lib/grant-actionability";
+import { isGrantRecommendableNow, verifyGrantActionable } from "@/lib/grant-actionability";
 import { getAppliedGrantIds } from "@/lib/applied-grants";
 import { isOpenAIChecked } from "@/lib/grant-source-policy";
 import { runWithCronLog } from "@/lib/cron-run-log";
@@ -387,7 +387,8 @@ async function fetchCurrentGrants(
     if (batch.length < GRANT_FETCH_BATCH_SIZE) break;
   }
 
-  return rows.filter((grant) => isGrantActionableNow(grant));
+  // Only grants with a known future deadline are scored and emailed.
+  return rows.filter((grant) => isGrantRecommendableNow(grant));
 }
 
 export async function runEligibilityRefreshJob(options?: {

@@ -82,6 +82,26 @@ const GRANT_AGGREGATOR_HOST_PATTERNS = [
   /(^|\.)ascendpartners\.co\.uk$/i,
   /(^|\.)fundingoptions\.com$/i,
   /(^|\.)businessfinanceguide\.co\.uk$/i,
+  // Other grant finders, brokers and consultancies. Users must never be sent to a
+  // competitor's site: only the funder's own pages are opened.
+  /(^|\.)fundingagent\.co\.uk$/i,
+  /(^|\.)granttree\.co\.uk$/i,
+  /(^|\.)capitalise\.com$/i,
+  /(^|\.)grantify\.io$/i,
+  /(^|\.)grantnav\.threesixtygiving\.org$/i,
+  /(^|\.)solarpanelsforbusinesses\.co\.uk$/i,
+  /(^|\.)ideagrit\./i,
+  // Social posts and blog platforms are never a funder's application page.
+  /(^|\.)linkedin\.com$/i,
+  /(^|\.)lnkd\.in$/i,
+  /(^|\.)facebook\.com$/i,
+  /(^|\.)twitter\.com$/i,
+  /(^|\.)x\.com$/i,
+  /(^|\.)instagram\.com$/i,
+  /(^|\.)youtube\.com$/i,
+  /(^|\.)medium\.com$/i,
+  /(^|\.)substack\.com$/i,
+  /(^|\.)reddit\.com$/i,
 ];
 
 const GENERIC_PATH_SEGMENTS = new Set([

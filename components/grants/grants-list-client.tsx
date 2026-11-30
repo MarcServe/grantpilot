@@ -35,6 +35,7 @@ interface GrantData {
   funder: string;
   amount: number | null;
   deadline: string | null;
+  openAllYear?: boolean;
   sectors: string[];
   regions: string[];
   applicantTypes?: string[];
@@ -416,6 +417,7 @@ export function GrantsListClient({
               funder={grant.funder}
               amount={grant.amount}
               deadline={grant.deadline}
+              openAllYear={grant.openAllYear}
               sectors={grant.sectors}
               regions={grant.regions}
               applicantTypes={grant.applicantTypes}

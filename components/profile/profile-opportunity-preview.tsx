@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getSupabaseAdmin } from "@/lib/supabase";
-import { isGrantActionableNow } from "@/lib/grant-actionability";
+import { isGrantRecommendableNow } from "@/lib/grant-actionability";
 import { grantMatchesFunderLocations, inferFunderLocationsFromProfile } from "@/lib/constants";
 
 /** Small preview only: never start AI scoring or scan the portfolio in the header. */
@@ -20,7 +20,7 @@ export async function ProfileOpportunityPreview({ orgId, profile }: {
     if (ids.length) query = query.in("id", ids);
     const result = await query;
     const locations = inferFunderLocationsFromProfile(profile);
-    const grants = (result.data ?? []).filter(grant => isGrantActionableNow(grant) &&
+    const grants = (result.data ?? []).filter(grant => isGrantRecommendableNow(grant) &&
       grantMatchesFunderLocations(grant.funderLocations, locations)).slice(0, 3);
     if (!grants.length) return null;
     return <section className="mt-5 border-t border-blue-100 pt-4" aria-label="Potential grant opportunities">

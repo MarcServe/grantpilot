@@ -10,6 +10,7 @@ import { Bell } from "lucide-react";
 import { UserNav } from "@/components/layout/user-nav";
 import { DashboardNav } from "@/components/layout/dashboard-nav";
 import { getActiveOrg } from "@/lib/auth";
+import { fetchApplicationsNeedingOutcome } from "@/lib/outcome-feedback";
 import { PLAN_LIMITS } from "@/lib/plans";
 import { resolveEffectivePlanForOrg } from "@/lib/plan-features";
 
@@ -39,12 +40,32 @@ async function loadAccountNavData() {
   };
 }
 
+async function pendingOutcomeCount(orgId: string): Promise<number> {
+  try {
+    return (await fetchApplicationsNeedingOutcome(orgId)).length;
+  } catch {
+    return 0;
+  }
+}
+
 async function SidebarNavWithProfileStrength() {
-  const { org } = await getActiveOrg();
+  const { org, orgId } = await getActiveOrg();
   const profile = org.profiles?.[0];
   const profileStrength = profile ? criteriaProfileCompletionScore(profile) : 0;
 
-  return <DashboardNav profileStrength={profileStrength} placement="sidebar" />;
+  return (
+    <DashboardNav
+      profileStrength={profileStrength}
+      placement="sidebar"
+      pendingOutcomes={await pendingOutcomeCount(orgId)}
+    />
+  );
+}
+
+/** The phone menu, with the same outcome count as the sidebar. */
+async function HeaderNavWithOutcomeCount() {
+  const { orgId } = await getActiveOrg();
+  return <DashboardNav profileStrength={0} placement="header" pendingOutcomes={await pendingOutcomeCount(orgId)} />;
 }
 
 export default function DashboardLayout({
@@ -93,7 +114,9 @@ export default function DashboardLayout({
         <header className="sticky top-0 z-30 border-b border-[#dfe8f5] bg-white/90 backdrop-blur-xl">
           <div className="mx-auto flex h-20 max-w-[1280px] items-center justify-between gap-2 px-3 sm:px-7 lg:px-8">
             <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-              <DashboardNav profileStrength={0} placement="header" />
+              <Suspense fallback={<DashboardNav profileStrength={0} placement="header" />}>
+                <HeaderNavWithOutcomeCount />
+              </Suspense>
               <Link
                 href="/"
                 className="flex min-w-0 items-center gap-2 lg:hidden"

@@ -130,7 +130,8 @@ export default async function GrantDetailPage({
     applicationUrlQualityReason?: string | null;
   };
   const sourceLinks = resolveGrantSourceLinks(grant);
-  const detailUrl = sourceLinks.sourceUrl ?? sourceLinks.discoveryUrl ?? "";
+  // Only the funder's own page is ever opened. A third-party discovery listing is not linked.
+  const detailUrl = sourceLinks.directUrl ?? "";
   const applicationUrlQuality = grantUrlMeta.applicationUrlQuality ?? null;
   const canOpenApplication = !!sourceLinks.applicationUrl;
   const isAggregatorDirectoryLink = sourceLinks.discoveryOnly;
@@ -596,7 +597,7 @@ export default async function GrantDetailPage({
                   {formatGrantFundingValue(fitPreview.fundingValue)}
                 </p>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  {fitPreview.fundingValue.label} · Currency: {fitPreview.fundingValue.currency ?? "Unconfirmed"}
+                  {fitPreview.fundingValue.label}{fitPreview.fundingValue.currency ? ` · Currency: ${fitPreview.fundingValue.currency}` : ""}
                 </p>
               </div>
               <div>
@@ -696,8 +697,7 @@ export default async function GrantDetailPage({
             )}
           </div>
 
-          {sourceLinks.discoveryUrl && sourceLinks.discoveryUrl !== detailUrl && <details className="text-sm"><summary className="cursor-pointer">Discovery listing (third party)</summary><a className="break-all underline" href={sourceLinks.discoveryUrl} target="_blank" rel="noopener noreferrer">{sourceLinks.discoveryUrl}</a><p>The funder page above takes precedence over this listing.</p></details>}
-          {sourceLinks.discoveryOnly && <p className="text-sm text-amber-800">The official funder source has not been found. This is a third-party discovery listing.</p>}
+          {sourceLinks.discoveryOnly && <p className="text-sm text-amber-800">We are still locating the funder&apos;s own page for this grant, so there is no external link yet.</p>}
           {grant.description && (
             <div className="min-w-0">
               <h3 className="mb-2 font-semibold">Description</h3>

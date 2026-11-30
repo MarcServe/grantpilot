@@ -21,6 +21,8 @@ interface GrantCardProps {
   funder: string;
   amount: number | null;
   deadline: string | null;
+  /** No closing date because the scheme is open all year. */
+  openAllYear?: boolean;
   sectors: string[];
   regions: string[];
   applicantTypes?: string[];
@@ -128,6 +130,7 @@ export function GrantCard({
   funder,
   amount,
   deadline,
+  openAllYear,
   sectors,
   regions,
   applicantTypes,
@@ -291,6 +294,12 @@ export function GrantCard({
             <Badge variant="outline" className="gap-1">
               <Calendar className="h-3 w-3" />
               {new Date(deadline).toLocaleDateString("en-GB")}
+            </Badge>
+          )}
+          {!deadline && openAllYear && (
+            <Badge variant="outline" className="gap-1 border-emerald-300 bg-emerald-50 text-emerald-900">
+              <Calendar className="h-3 w-3" />
+              Open all year
             </Badge>
           )}
           {urgencyLevel && urgencyLevel !== "NONE" && urgencyLabel && (

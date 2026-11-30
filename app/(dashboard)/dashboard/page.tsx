@@ -24,10 +24,8 @@ import {
 } from "lucide-react";
 import { ApplicationCardWithDelete } from "@/components/dashboard/application-card-with-delete";
 import { DashboardNotificationChannels } from "@/components/dashboard/notification-channels-card";
-import { OutcomeFeedbackBanner } from "@/components/dashboard/outcome-feedback-banner";
 import { BusinessDnaMatchHealth } from "@/components/profile/business-dna-match-health";
 import {
-  fetchApplicationsNeedingOutcome,
   applicationNeedsOutcomeReminder,
 } from "@/lib/outcome-feedback";
 import { getMatchHealthReport } from "@/lib/match-health";
@@ -231,7 +229,6 @@ export default async function DashboardPage() {
     upcomingTasksResult,
     latestAssessmentResult,
     eligibilityCountResult,
-    pendingOutcomes,
     outcomeRowsForRecent,
   ] = await Promise.all([
     supabase
@@ -273,7 +270,6 @@ export default async function DashboardPage() {
       .from("EligibilityAssessment")
       .select("id", { count: "exact", head: true })
       .eq("organisation_id", orgId),
-    fetchApplicationsNeedingOutcome(orgId),
     supabase
       .from("ApplicationOutcome")
       .select("applicationId, outcome")
@@ -367,7 +363,6 @@ export default async function DashboardPage() {
 
   return (
     <div className="min-w-0 space-y-6 sm:space-y-7">
-      <OutcomeFeedbackBanner pending={pendingOutcomes} />
       <section className="overflow-hidden rounded-[26px] bg-white shadow-[0_24px_70px_rgba(7,26,58,0.08)]">
         <div className="grid min-w-0 gap-0 xl:grid-cols-[minmax(0,1fr)_360px]">
           <div className="@container/main min-w-0 p-4 sm:p-8">
@@ -868,7 +863,7 @@ async function DashboardFundingSnapshot({
         href="/grants/eligible"
         label="Opportunities with confirmed award values"
         value={String(totalValue.knownCount)}
-        detail={`${totalValue.unknownCount} award amounts not confirmed`}
+        detail=""
         tone="blue"
       />
       <FundingSnapshotCard
@@ -1255,7 +1250,6 @@ function MatchValueBadge({ summary }: { summary: GrantValueSummary }) {
         {summary.knownCount} opportunities
       </p>
       <p className="text-[11px] font-medium text-muted-foreground">
-        {summary.unknownCount} amounts not confirmed
         {grantCurrencyTotalLines(summary).map(line => <span className="mt-1 block" key={line}>{line}</span>)}
       </p>
     </div>

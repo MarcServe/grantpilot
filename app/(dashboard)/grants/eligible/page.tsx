@@ -1,10 +1,11 @@
 import { getProfileMatchWindow } from "@/lib/profile-matches";
 import { profileCompletionFields } from "@/lib/profile-completion";
 import { criteriaEnabled } from "@/lib/criteria-flags";
-import { FirstApplicationGuide } from "@/components/grants/first-application-guide";
+import { MATCH_ORDERS, MatchOverview, type MatchOrder } from "@/components/grants/match-overview";
+import { isGenericProgrammeName, pickTopMatches } from "@/lib/fit-checks";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ArrowLeft, ArrowRight, Brain, Building2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Building2, ChevronDown } from "lucide-react";
 import { getActiveOrg } from "@/lib/auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { Card, CardContent } from "@/components/ui/card";
@@ -28,6 +29,7 @@ type MatchSearchParams = Promise<{
   tier?: string;
   section?: string;
   top?: string;
+  order?: string;
 }>;
 
 function normalizePage(raw: string | undefined): number {
@@ -122,67 +124,28 @@ export default async function EligibleGrantsPage({
     completionScore,
   });
 
+  const checkedCountPromise = supabase
+    .from("EligibilityAssessment")
+    .select("grant_id", { count: "exact", head: true })
+    .eq("organisation_id", orgId)
+    .eq("profile_id", profileId)
+    .then(({ count }) => count ?? 0);
+
   return (
-    <div className="mx-auto max-w-4xl px-4 py-6 sm:p-6">
+    <div className="mx-auto max-w-6xl px-4 py-6 sm:p-6">
       <Link
         href="/dashboard"
-        className="mb-6 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+        className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="h-4 w-4" />
         Dashboard
       </Link>
 
-      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">
-            {params.top === "5" ? "Your top five matches" : "My Matches"}
-          </h1>
-          <Link
-            href="/profile?view=incomplete"
-            className="text-blue-700 underline"
-          >
-            {String(profile.businessName ?? "Business profile")} ·{" "}
-            {completionScore}% complete — complete missing facts
-          </Link>
-          {params.top === "5" && (
-            <Link
-              className="ml-3 underline"
-              href="/grants/eligible?tier=suggested"
-            >
-              View all strong matches
-            </Link>
-          )}
-          {/first.time/i.test(
-            String(profile.previousGrantExperience ?? ""),
-          ) && <FirstApplicationGuide />}
-          <p className="mt-1 max-w-2xl text-muted-foreground">
-            Review why opportunities fit, confirm missing information, and
-            prepare the strongest applications. Cards load in small batches for the active profile. Counts reflect
-            loaded results; select Load more to continue.
-          </p>
-        </div>
-        <Link
-          href="/grants?shelf=expired"
-          className="shrink-0 rounded-md border bg-background px-4 py-2 text-sm font-medium hover:bg-muted"
-        >
-          Expired archive
-        </Link>
-        <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground sm:basis-full">
-          <span>Per batch</span>
-          {(MATCH_PAGE_SIZE_OPTIONS as readonly number[]).map((size) => (
-            <Link
-              key={size}
-              href={buildMatchesHref(size, activeTier)}
-              className={
-                size === pageSize
-                  ? "font-semibold text-primary"
-                  : "hover:text-foreground"
-              }
-            >
-              {size}
-            </Link>
-          ))}
-        </div>
+      <div className="mb-5">
+        <h1 className="text-2xl font-bold tracking-tight">Grant matches</h1>
+        <p className="mt-1 text-muted-foreground">
+          Find the right funding. See what fits. Know what to check.
+        </p>
       </div>
 
       {completionScore < 50 && (
@@ -205,88 +168,47 @@ export default async function EligibleGrantsPage({
         </Card>
       )}
 
-      <Suspense fallback={<ProfileBootstrapStatusSkeleton />}>
-        <ProfileBootstrapStatusPanel bootstrapStatusPromise={bootstrapStatusPromise} />
+      <Suspense fallback={<MatchOverviewSkeleton />}>
+        <InitialOpportunityBatch
+          previewPromise={previewPromise}
+          bootstrapStatusPromise={bootstrapStatusPromise}
+          checkedCountPromise={checkedCountPromise}
+          activeTier={activeTier}
+          initialPage={initialPage}
+          pageSize={pageSize}
+          profileId={profileId}
+          profile={profile as Record<string, unknown>}
+          order={(MATCH_ORDERS as readonly string[]).includes(params.order ?? "") ? (params.order as MatchOrder) : "recommended"}
+          listOpen={Boolean(activeTier) || initialPage > 1 || params.top === "5" || Boolean(params.pageSize)}
+          footer={
+            !criteriaEnabled() ? (
+              <Suspense fallback={<BusinessDnaMatchHealthSkeleton />}>
+                <BusinessDnaMatchHealthPanel
+                  matchHealthPromise={matchHealthPromise}
+                  profile={profile as Record<string, unknown>}
+                />
+              </Suspense>
+            ) : null
+          }
+        />
       </Suspense>
 
-      <Suspense fallback={<p role="status" className="py-4 text-sm text-muted-foreground">Loading the first small batch of opportunities…</p>}>
-        <InitialOpportunityBatch previewPromise={previewPromise} activeTier={activeTier} initialPage={initialPage} pageSize={pageSize} profileId={profileId} />
-      </Suspense>
-
-      {!criteriaEnabled() && (
-        <Suspense fallback={<BusinessDnaMatchHealthSkeleton />}>
-          <BusinessDnaMatchHealthPanel
-            matchHealthPromise={matchHealthPromise}
-            profile={profile as Record<string, unknown>}
-          />
-        </Suspense>
-      )}
     </div>
   );
 }
 
-async function ProfileBootstrapStatusPanel({
-  bootstrapStatusPromise,
-  counts,
-}: {
-  counts?: { suggested: number; within_reach: number };
-  bootstrapStatusPromise: Promise<
-    Awaited<ReturnType<typeof getProfileBootstrapStatus>>
-  >;
-}) {
-  const status = await bootstrapStatusPromise;
-  if (!status.profileReady || !status.showStatus) return null;
-
-  const activeQueue = status.pending + status.running;
+function MatchOverviewSkeleton() {
   return (
-    <Card className="mb-6 border-blue-100 bg-blue-50/70 dark:border-blue-900 dark:bg-blue-950/30">
-      <CardContent className="py-4">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex gap-3">
-            <Brain className="mt-0.5 h-5 w-5 shrink-0 text-blue-600" />
-            <div>
-              <p className="text-sm font-semibold text-blue-950 dark:text-blue-100">
-                GrantsCopilot is scoring your Business DNA against current grant
-                intelligence.
-              </p>
-              <p className="mt-1 text-sm text-blue-800 dark:text-blue-200">
-                {activeQueue > 0
-                  ? "Your first AI-scored matches are being processed in priority waves. Daily notifications wait for completed trusted scores."
-                  : "Trusted scores are being prepared from the reusable grant intelligence corpus, then relevant grants move into Suggested or Within reach."}
-              </p>
-            </div>
-          </div>
-          <div className="grid min-w-0 grid-cols-2 gap-2 text-xs sm:min-w-[22rem] sm:grid-cols-4">
-            <StatusMetric
-              label="Queued"
-              value={status.pending + status.running}
-            />
-            <StatusMetric label="Completed" value={status.completed} />
-            {counts && <StatusMetric label="Strong 85%+" value={counts.suggested} />}
-            {counts && <StatusMetric label="Within reach" value={counts.within_reach} />}
-          </div>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-function StatusMetric({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="rounded-md border border-blue-100 bg-background/80 p-2 dark:border-blue-900">
-      <div className="text-muted-foreground">{label}</div>
-      <div className="text-base font-semibold text-blue-950 dark:text-blue-100">
-        {value}
+    <div role="status" aria-label="Loading your matches" className="mb-6 space-y-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {[0, 1, 2, 3].map((item) => (
+          <div key={item} className="h-24 animate-pulse rounded-2xl border bg-muted/50" />
+        ))}
       </div>
-    </div>
-  );
-}
-
-function ProfileBootstrapStatusSkeleton() {
-  return (
-    <div className="mb-6 rounded-xl border border-blue-100 bg-blue-50/50 p-4">
-      <div className="h-4 w-80 max-w-full animate-pulse rounded bg-blue-100" />
-      <div className="mt-2 h-4 w-full max-w-2xl animate-pulse rounded bg-blue-100" />
+      <div className="h-12 animate-pulse rounded-2xl border bg-muted/50" />
+      {[0, 1, 2].map((item) => (
+        <div key={item} className="h-56 animate-pulse rounded-2xl border bg-muted/50" />
+      ))}
     </div>
   );
 }
@@ -317,14 +239,105 @@ function BusinessDnaMatchHealthSkeleton() {
   );
 }
 
-async function InitialOpportunityBatch({ previewPromise, activeTier, initialPage, pageSize, profileId }: {
+function compactPounds(value: number): string {
+  if (value >= 1_000_000) return `£${Number((value / 1_000_000).toFixed(1))}m`;
+  if (value >= 1_000) return `£${Number((value / 1_000).toFixed(1))}k`;
+  return `£${Math.round(value)}`;
+}
+
+function fundingTargetLabel(profile: Record<string, unknown>): string | null {
+  const min = Number(profile.fundingMin);
+  const max = Number(profile.fundingMax);
+  const hasMin = Number.isFinite(min) && min > 0;
+  const hasMax = Number.isFinite(max) && max > 0;
+  if (hasMin && hasMax && max !== min) return `${compactPounds(min)} to ${compactPounds(max)} target`;
+  if (hasMin || hasMax) return `${compactPounds(hasMin ? min : max)} target`;
+  return null;
+}
+
+async function InitialOpportunityBatch({ previewPromise, bootstrapStatusPromise, checkedCountPromise, activeTier, initialPage, pageSize, profileId, profile, listOpen, footer, order }: {
+  footer?: React.ReactNode; order: MatchOrder;
   previewPromise: ReturnType<typeof getProfileMatchWindow>; activeTier: EligibleMatchSection | null;
+  bootstrapStatusPromise: ReturnType<typeof getProfileBootstrapStatus>;
+  checkedCountPromise: PromiseLike<number>;
   initialPage: number; pageSize: number; profileId: string;
+  profile: Record<string, unknown>; listOpen: boolean;
 }) {
-  const preview = await previewPromise;
+  const [preview, bootstrapStatus, checkedCount] = await Promise.all([
+    previewPromise,
+    bootstrapStatusPromise.catch(() => null),
+    Promise.resolve(checkedCountPromise).catch(() => 0),
+  ]);
+  const matched = [...preview.sections.suggested, ...preview.sections.within_reach];
+  const picks = pickTopMatches(
+    matched
+      // A grant is only recommended with a known closing date, or evidence it is open all year.
+      .filter((grant) => grant.fitChecks && !grant.recordIssue && (grant.deadline || grant.openAllYear) && !isGenericProgrammeName(grant.grantName, grant.funder))
+      .map((grant) => ({
+        grantId: grant.grantId,
+        score: grant.score,
+        minutes: grant.effort?.estimatedMinutes ?? null,
+        fitChecks: grant.fitChecks!,
+        grant,
+      })),
+  ).map((pick) => ({ kind: pick.kind, grant: pick.grant.grant }));
+  // The same three grants, re-ordered on request. "Recommended" keeps quickest, local, best fit.
+  if (order === "fit") picks.sort((a, b) => b.grant.score - a.grant.score);
+  if (order === "quickest")
+    picks.sort((a, b) => (a.grant.effort?.estimatedMinutes ?? Infinity) - (b.grant.effort?.estimatedMinutes ?? Infinity));
+  if (order === "award")
+    picks.sort((a, b) => (b.grant.fundingValue?.amount ?? b.grant.amount ?? 0) - (a.grant.fundingValue?.amount ?? a.grant.amount ?? 0));
+  const orderHrefs = Object.fromEntries(
+    MATCH_ORDERS.map((option) => [option, option === "recommended" ? "/grants/eligible" : `/grants/eligible?order=${option}`]),
+  ) as Record<MatchOrder, string>;
+  const totalListed =
+    preview.counts.suggested + preview.counts.within_reach + preview.counts.other + preview.counts.needs_review + preview.counts.reviewed;
+  const purposes = Array.isArray(profile.fundingPurposes) ? (profile.fundingPurposes as string[]) : [];
+
   return <>
+      <MatchOverview
+        picks={picks}
+        checkedCount={Math.max(checkedCount, preview.scannedCount)}
+        matchedCount={matched.length}
+        matchedCountIsMinimum={preview.scannedCount === 80}
+        allChecksMetCount={matched.filter((grant) => grant.fitChecks?.metCount === 3).length}
+        queuedCount={bootstrapStatus?.showStatus ? bootstrapStatus.pending + bootstrapStatus.running : 0}
+        order={order}
+        orderHrefs={orderHrefs}
+        needs={{
+          fundingTarget: fundingTargetLabel(profile),
+          purposes,
+          location: String(profile.location ?? "").trim() || null,
+        }}
+      />
+
+      <details className="group mb-6 rounded-2xl border bg-card" open={listOpen}>
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm font-semibold hover:bg-muted/60 [&::-webkit-details-marker]:hidden">
+          <span>
+            Show all matches
+            {totalListed > 0 && (
+              <span className="ml-2 font-normal text-muted-foreground">
+                {totalListed}{preview.scannedCount === 80 ? "+" : ""} scored grants, with filters and search
+              </span>
+            )}
+          </span>
+          <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
+        </summary>
+        <div className="border-t px-3 py-4 sm:px-4">
+          <div className="mb-4 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+            <span>Show per batch</span>
+            {(MATCH_PAGE_SIZE_OPTIONS as readonly number[]).map((size) => (
+              <Link
+                key={size}
+                href={buildMatchesHref(size, activeTier)}
+                className={size === pageSize ? "font-semibold text-primary" : "hover:text-foreground"}
+              >
+                {size}
+              </Link>
+            ))}
+          </div>
       {criteriaEnabled() && preview.missingFacts.length > 0 && (
-        <section className="mb-5 rounded-xl border bg-blue-50 p-4">
+        <section className="mb-5 rounded-xl border bg-blue-50 p-4 dark:bg-blue-950/30">
           <h2 className="font-semibold">
             Answer once, clarify more opportunities in this batch
           </h2>
@@ -336,7 +349,7 @@ async function InitialOpportunityBatch({ previewPromise, activeTier, initialPage
               return (
                 <li key={f.field}>
                   <Link
-                    className="text-blue-700 underline"
+                    className="text-blue-700 underline dark:text-blue-300"
                     href={`/profile?step=${field?.step ?? 7}&field=${f.field}`}
                   >
                     Confirm {field?.label ?? f.field} — could clarify {f.count}{" "}
@@ -355,5 +368,9 @@ async function InitialOpportunityBatch({ previewPromise, activeTier, initialPage
       const hasMore = moreInWindow || preview.scannedCount === 80;
       return [tier, { grants: take, page: 1, hasMore, availableCandidateCount: grants.length,
         availableCandidateCountIsEstimate: hasMore, nextCursor: hasMore ? moreInWindow ? `0:${take.length}` : "80:0" : null }];
-    })) as Record<EligibleMatchSection, MatchesResponse>} /></>;
+    })) as Record<EligibleMatchSection, MatchesResponse>} />
+          {footer && <div className="mt-6">{footer}</div>}
+        </div>
+      </details>
+  </>;
 }

@@ -8,6 +8,7 @@ import {
 } from "@/lib/grant-freshness";
 import { checkUrlHealth, type HealthCheckResult } from "@/lib/url-health-check";
 import { getGrantDataQualityIssue } from "@/lib/grant-data-quality";
+import { isOpenAllYear, openAllYearScheme } from "@/lib/open-all-year-schemes";
 
 export type GrantActionabilityInput = {
   id?: string | null;
@@ -25,6 +26,7 @@ export type GrantActionabilityInput = {
   eligibility?: string | null;
   description?: string | null;
   objectives?: string | null;
+  deadlineType?: string | null;
 };
 
 export type GrantActionabilityStatus = GrantFreshnessStatus & {
@@ -56,7 +58,7 @@ function parseDateValue(value?: string | Date | null): Date | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
-function hasFutureDeadline(
+export function hasFutureDeadline(
   deadline?: string | Date | null,
   now = new Date(),
 ): boolean {
@@ -171,4 +173,26 @@ export function isResearchResource(grant: GrantActionabilityInput): boolean {
       grant.name ?? "",
     )
   );
+}
+
+/**
+ * The bar for anything shown, matched or emailed to a user: the grant is actionable AND either
+ * has a known closing date that has not passed, or has evidence that it is open all year.
+ * Any other grant with no recorded deadline may already have closed, so it is held back until
+ * its deadline is found on the funder's own page.
+ *
+ * Background processing (source review, intelligence extraction) keeps using
+ * isGrantActionableNow so those jobs can still find the missing deadline.
+ */
+export function isGrantRecommendableNow(
+  grant: GrantActionabilityInput,
+  now = new Date(),
+): boolean {
+  // A scheme on the verified open-all-year list carries its own official link, so a record that
+  // was only discovered through a third-party listing is still acceptable.
+  if (openAllYearScheme(grant) && !grant.deadline) {
+    return getGrantActionabilityStatus(grant, now).usable;
+  }
+  if (!isGrantActionableNow(grant, now)) return false;
+  return hasFutureDeadline(grant.deadline, now) || isOpenAllYear(grant);
 }

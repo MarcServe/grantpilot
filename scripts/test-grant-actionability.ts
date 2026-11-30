@@ -189,3 +189,16 @@ main().catch((error) => {
   console.error(error);
   process.exit(1);
 });
+
+// A grant is only shown, matched or emailed when its closing date is known and still ahead.
+{
+  const { isGrantRecommendableNow } = require("../lib/grant-actionability") as typeof import("../lib/grant-actionability");
+  const fixedNow = new Date("2026-11-30T12:00:00Z");
+  const base = { name: "Regional Product Development Grant", applicationUrl: "https://example.org/grant", url_status: "live" };
+  assert.equal(isGrantRecommendableNow({ ...base, deadline: "2026-12-15" }, fixedNow), true, "future deadline is recommendable");
+  assert.equal(isGrantRecommendableNow({ ...base, deadline: "2026-11-30" }, fixedNow), true, "closing today is still recommendable");
+  assert.equal(isGrantRecommendableNow({ ...base, deadline: null }, fixedNow), false, "no deadline is never recommendable");
+  assert.equal(isGrantRecommendableNow({ ...base, deadline: "2026-11-01" }, fixedNow), false, "past deadline is never recommendable");
+  assert.equal(isGrantRecommendableNow({ ...base, deadline: "2026-12-15", url_status: "dead" }, fixedNow), false, "a dead link is never recommendable");
+  console.log("known-deadline rule tests passed");
+}
