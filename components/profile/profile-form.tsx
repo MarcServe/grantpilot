@@ -161,6 +161,17 @@ export function ProfileForm({
 }) {
   const router = useRouter();
   const [profile, setProfile] = useState(serverProfile);
+  // A website typed on the landing page ("Generate DNA") is carried into the first step.
+  const [startWebsite, setStartWebsite] = useState("");
+  useEffect(() => {
+    if (profile.websiteUrl?.trim()) return;
+    try {
+      const stored = JSON.parse(window.localStorage.getItem("grantscopilot.start") ?? "null") as { website?: string } | null;
+      if (stored?.website) setStartWebsite(String(stored.website));
+    } catch {
+      // Browser storage is optional.
+    }
+  }, [profile.websiteUrl]);
   useEffect(() => { setProfile(serverProfile); }, [serverProfile]);
   const [formRevision, setFormRevision] = useState(0);
   const [step, setStep] = useState(initialStep);
@@ -404,6 +415,7 @@ export function ProfileForm({
         <CardContent key={`${formRevision}:${JSON.stringify(profile)}`} className="min-w-0 px-4 sm:px-6">
           {step === 1 && (
             <Step1Basics
+              key={startWebsite}
               profileId={profile.id}
               defaultValues={{
                 businessName: profile.businessName,
@@ -437,7 +449,7 @@ export function ProfileForm({
                 preferredContactMethod: profile.preferredContactMethod ?? "",
                 funderLocations: (profile.funderLocations ??
                   []) as Step1Data["funderLocations"],
-                websiteUrl: profile.websiteUrl ?? "",
+                websiteUrl: profile.websiteUrl?.trim() ? profile.websiteUrl : startWebsite,
               }}
               onSubmit={handleStep1}
               isPending={isPending || savingStep === 1}
