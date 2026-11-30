@@ -8,7 +8,7 @@
  *   npx tsx scripts/find-funding-amounts.ts --limit 40
  *   npx tsx scripts/find-funding-amounts.ts --limit 700 --out ~/Downloads/funding-amounts
  *   npx tsx scripts/find-funding-amounts.ts --limit 700 --host grants.gov
- *   npx tsx scripts/find-funding-amounts.ts --limit 700 --apply
+ *   npx tsx scripts/find-funding-amounts.ts --from ~/Downloads/funding-amounts/funding-amounts-dry-run.json --apply
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -102,7 +102,19 @@ async function main() {
   console.log(`${rows.length} open grants; ${missing.length} hold no funding amount; checking ${batch.length}.`);
 
   const results: Result[] = [];
-  const queue = [...batch];
+  // --from applies a report that has already been reviewed, without reading the pages again.
+  const fromFile = (textFlag("from") ?? "").replace(/^~/, os.homedir());
+  const reviewed = fromFile
+    ? new Map((JSON.parse(fs.readFileSync(fromFile, "utf8")) as Array<{ id: string; url: string | null; note: string; finding: FundingFinding | null }>).map((item) => [item.id, item]))
+    : null;
+  if (reviewed) {
+    for (const grant of missing) {
+      const item = reviewed.get(grant.id);
+      if (item) results.push({ grant, url: item.url, finding: item.finding, note: item.note });
+    }
+    console.log(`Using the reviewed report: ${results.filter((item) => item.finding).length} verified amounts for grants that still hold none.`);
+  }
+  const queue = reviewed ? [] : [...batch];
   await Promise.all(
     Array.from({ length: 6 }, async () => {
       for (let grant = queue.shift(); grant; grant = queue.shift()) {
@@ -149,7 +161,7 @@ async function main() {
     console.log(`  ${item.grant.name.slice(0, 46)} | ${item.finding!.currency} ${item.finding!.amount.toLocaleString("en-GB")} ${item.finding!.type} | "${item.finding!.evidence.slice(0, 110)}"`);
   }
 
-  if (outDir) {
+  if (outDir && !reviewed) {
     fs.mkdirSync(outDir, { recursive: true });
     const lines = ["grant,funder,result,currency,amount,type,quote,page,id"];
     for (const item of results) {
@@ -165,7 +177,7 @@ async function main() {
     return;
   }
 
-  const backupDir = outDir || process.cwd();
+  const backupDir = outDir || (fromFile ? path.dirname(fromFile) : process.cwd());
   const backupFile = path.join(backupDir, `funding-amounts-backup-${Date.now()}.json`);
   fs.writeFileSync(backupFile, JSON.stringify(found.map((item) => ({ ...item.grant, finding: item.finding })), null, 2));
   console.log(`Backup of ${found.length} rows written to ${backupFile}`);
