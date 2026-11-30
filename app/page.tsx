@@ -1,5 +1,6 @@
 import { ProductExplainerVideo } from "@/components/marketing/product-explainer-video";
 import { SourcingInfrastructure } from "@/components/marketing/sourcing-infrastructure";
+import { StartWithWebsite } from "@/components/marketing/start-with-website";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -15,6 +16,7 @@ import {
   FileText,
   Gauge,
   LayoutDashboard,
+  Link2 as LinkIcon,
   Play,
   Search,
   Send,
@@ -230,40 +232,26 @@ export default async function LandingPage() {
               </span>
             </div>
 
-            <h1 className="mt-7 text-[clamp(2.55rem,11vw,4.4rem)] font-black leading-[1.06] tracking-normal text-[#071a3a] sm:mt-8 lg:text-[72px]">
-              Discover funding.
-              <br />
-              <span className="text-[#2167e8]">Beyond the obvious.</span>
-              <br />
-              <span className="text-[#35c386]">Prepare your next step.</span>
+            <h1 className="mt-7 text-[clamp(2.75rem,11vw,4.6rem)] font-black leading-[1.04] tracking-normal text-[#071a3a] sm:mt-8 lg:text-[76px]">
+              Short on time?
             </h1>
 
-            <p className="mt-5 max-w-[560px] text-[18px] font-medium leading-[1.55] text-[#09224a] sm:mt-6 sm:text-[20px]">
-              GrantsCopilot combines a broad funding-source registry with AI-assisted
-              discovery. Create your Business DNA once to find relevant opportunities,
-              understand published requirements and prepare stronger applications.
+            <p className="mt-4 max-w-[600px] text-[clamp(1.4rem,4.4vw,2.1rem)] font-extrabold leading-[1.25] text-[#09224a]">
+              Match against <span className="text-[#2167e8]">over 4,000</span> funding options{" "}
+              <span className="text-[#35c386]">in one click.</span>
             </p>
 
-            <div className="mt-8 flex flex-col gap-3 sm:mt-9 sm:flex-row sm:gap-4">
-              <Link
-                href={isSignedIn ? "/dashboard" : "/sign-up"}
-                className="inline-flex h-[52px] min-h-[52px] items-center justify-center gap-3 rounded-lg bg-[#2167e8] px-5 text-[16px] font-extrabold text-white shadow-[0_14px_26px_rgba(33,103,232,0.24)] transition hover:bg-[#1858cf] sm:h-14 sm:px-7 sm:text-[17px]"
-              >
-                {isSignedIn ? "Return to dashboard" : "Get Started Free"}
-                {isSignedIn ? (
-                  <LayoutDashboard className="h-5 w-5" />
-                ) : (
-                  <ArrowRight className="h-5 w-5" />
-                )}
-              </Link>
-              <a
-                href="/how-it-works"
-                className="inline-flex h-[52px] min-h-[52px] items-center justify-center gap-3 rounded-lg border border-[#d8e2f2] bg-white px-5 text-[16px] font-extrabold text-[#071a3a] shadow-[0_10px_22px_rgba(9,34,74,0.08)] sm:h-14 sm:px-7 sm:text-[17px]"
-              >
-                <span className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#071a3a]">
-                  <Play className="ml-0.5 h-3.5 w-3.5 fill-[#071a3a]" />
+            <p className="mt-4 max-w-[560px] text-[17px] font-semibold leading-7 text-[#51627d]">
+              Create your Business DNA once, then <span className="font-extrabold text-[#071a3a]">let grants come to you.</span>
+            </p>
+
+            <div className="mt-7 max-w-[520px]">
+              <StartWithWebsite isSignedIn={isSignedIn} />
+              <a href="/how-it-works" className="mt-4 inline-flex items-center gap-2 text-[15px] font-extrabold text-[#071a3a] hover:text-[#2167e8]">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-current">
+                  <Play className="ml-0.5 h-3.5 w-3.5 fill-current" />
                 </span>
-                See How It Works
+                See how it works
               </a>
             </div>
 
@@ -282,35 +270,109 @@ export default async function LandingPage() {
             </div>
           </div>
 
-          <div className="order-1 mx-auto min-w-0 w-full max-w-[640px] flex-1 rounded-2xl border border-[#e2ebf6] bg-white p-6 shadow-[0_18px_45px_rgba(7,26,58,0.07)] sm:p-8 lg:order-2 lg:mx-0 lg:mt-30 lg:max-w-none lg:rounded-2xl lg:p-8">
+          <div className="order-1 mx-auto min-w-0 w-full max-w-[640px] flex-1 rounded-2xl border border-[#e2ebf6] bg-white p-3 shadow-[0_18px_45px_rgba(7,26,58,0.07)] sm:p-8 lg:order-2 lg:mx-0 lg:mt-30 lg:max-w-none lg:rounded-2xl lg:p-8">
             <div className="flex justify-center lg:justify-start">
               <HeroMotionVideo className="h-auto max-h-[220px] w-full max-w-[560px] object-contain lg:max-h-[min(260px,28vw)] lg:max-w-full" />
             </div>
           </div>
         </section>
 
-        <section
-          id="get-started"
-          className="mx-auto max-w-[1480px] px-4 py-8 sm:px-6 sm:py-10 lg:px-10"
-        >
-          <div className="grid items-center gap-6 rounded-[24px] bg-[linear-gradient(115deg,#e7f1ff,#ffffff)] p-6 shadow-[0_18px_50px_rgba(7,26,58,0.08)] sm:p-8 lg:grid-cols-[1fr_auto] lg:p-10">
+        <section id="get-started" className="mx-auto max-w-[1480px] px-4 py-8 sm:px-6 sm:py-10 lg:px-10" aria-labelledby="thirty-mins-title">
+          <div className="rounded-[24px] bg-[linear-gradient(115deg,#e7f1ff,#ffffff)] p-5 shadow-[0_18px_50px_rgba(7,26,58,0.08)] sm:p-8 lg:p-10">
+            <h2 id="thirty-mins-title" className="mx-auto max-w-3xl text-center text-[clamp(1.75rem,5vw,2.75rem)] font-black leading-tight text-[#071a3a]">
+              From funding to application in just <span className="text-[#35c386]">30 mins</span> of your time
+            </h2>
+
+            <ol className="mt-12 grid gap-10 lg:grid-cols-3 lg:gap-6">
+              <li className="relative rounded-2xl border border-[#d8e2f2] bg-white p-5 pt-9 shadow-[0_12px_30px_rgba(7,26,58,0.06)] sm:p-6 sm:pt-9">
+                <StepNumber number="01" />
+                <h3 className="text-[17px] font-black uppercase tracking-wide text-[#071a3a]">Match in one click</h3>
+                <p className="mt-1 text-[15px] font-semibold text-[#2167e8]">Over 4,000 funding options.</p>
+                <div className="mt-5 rounded-xl border border-[#d8e2f2] bg-[#f7fbff] p-4">
+                  <p className="text-sm font-bold text-[#071a3a]">Website</p>
+                  <p className="mt-1.5 flex items-center gap-2 rounded-lg border border-[#c9d8ef] bg-white px-3 py-2 text-sm text-[#51627d]">
+                    <LinkIcon className="h-4 w-4 text-[#2167e8]" aria-hidden="true" /> https://yourbusiness.co.uk
+                  </p>
+                  <p className="mt-3 flex items-center justify-center gap-2 rounded-lg bg-[#2167e8] px-3 py-2.5 text-sm font-black text-white">
+                    <Sparkles className="h-4 w-4" aria-hidden="true" /> Generate DNA
+                  </p>
+                </div>
+                <p className="mt-4 flex items-center justify-center gap-2 text-[15px] font-black text-[#071a3a]">
+                  <Sparkles className="h-5 w-5 text-[#35c386]" aria-hidden="true" /> Business profile ready
+                </p>
+                <p className="mx-auto mt-3 flex w-fit items-center gap-2 rounded-lg border border-[#35c386] bg-[#effaf4] px-5 py-2 text-sm font-bold text-[#0f6b45]">
+                  One-click onboarding
+                </p>
+              </li>
+
+              <li className="relative rounded-2xl border border-[#d8e2f2] bg-white p-5 pt-9 shadow-[0_12px_30px_rgba(7,26,58,0.06)] sm:p-6 sm:pt-9">
+                <StepNumber number="02" />
+                <h3 className="text-[17px] font-black uppercase tracking-wide text-[#071a3a]">Choose your quickest</h3>
+                <p className="mt-1 text-[15px] font-semibold text-[#2167e8]">Your 3 quickest matches.</p>
+                <div className="mt-5 flex flex-wrap gap-2 text-sm font-bold">
+                  <span className="rounded-lg border border-[#2167e8] bg-[#2167e8] px-3 py-1.5 text-white">Quickest</span>
+                  <span className="rounded-lg border border-[#d8e2f2] bg-white px-3 py-1.5 text-[#071a3a]">Best fit</span>
+                  <span className="rounded-lg border border-[#d8e2f2] bg-white px-3 py-1.5 text-[#071a3a]">Local</span>
+                </div>
+                <p className="mt-3 text-xs font-semibold text-[#51627d]">Sample matches</p>
+                <ul className="mt-1.5 space-y-2">
+                  {[
+                    { name: "Growth grant", time: "~15 min", forms: "2 forms" },
+                    { name: "Digital grant", time: "~20 min", forms: "3 forms" },
+                    { name: "Local grant", time: "~25 min", forms: "4 forms" },
+                  ].map((match) => (
+                    <li key={match.name} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-[#d8e2f2] bg-[#f7fbff] px-3 py-2.5 text-sm">
+                      <span className="inline-flex items-center gap-2 font-black text-[#071a3a]">
+                        <FileCheck2 className="h-4 w-4 text-[#2167e8]" aria-hidden="true" /> {match.name}
+                      </span>
+                      <span className="font-semibold text-[#51627d]">{match.time}</span>
+                      <span className="font-semibold text-[#51627d]">{match.forms}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-4 text-center text-sm font-bold text-[#2167e8]">Show more matches</p>
+              </li>
+
+              <li className="relative rounded-2xl border border-[#d8e2f2] bg-white p-5 pt-9 shadow-[0_12px_30px_rgba(7,26,58,0.06)] sm:p-6 sm:pt-9">
+                <StepNumber number="03" />
+                <h3 className="text-[17px] font-black uppercase tracking-wide text-[#071a3a]">Complete your application</h3>
+                <p className="mt-1 text-[15px] font-semibold text-[#2167e8]">AI fills your forms. Review and submit.</p>
+                <p className="mt-5 flex items-center justify-center gap-2 rounded-lg bg-[#2167e8] px-3 py-2.5 text-sm font-black text-white">
+                  <FileCheck2 className="h-4 w-4" aria-hidden="true" /> Complete application
+                </p>
+                <div className="mt-3 space-y-2 rounded-xl border border-[#d8e2f2] bg-[#f7fbff] p-3">
+                  {["Business name", "Business description", "Project details"].map((field) => (
+                    <p key={field} className="flex items-center gap-2 text-sm">
+                      <Sparkles className="h-4 w-4 shrink-0 text-[#2167e8]" aria-hidden="true" />
+                      <span className="flex-1 rounded-md border border-[#c9d8ef] bg-white px-2.5 py-1.5 font-medium text-[#51627d]">{field}</span>
+                      <FileCheck2 className="h-4 w-4 shrink-0 text-[#35c386]" aria-hidden="true" />
+                    </p>
+                  ))}
+                </div>
+                <p className="mx-auto mt-4 flex w-fit items-center gap-2 rounded-lg border border-[#35c386] bg-[#effaf4] px-5 py-2 text-sm font-black text-[#0f6b45]">
+                  Aim: under 30 min
+                </p>
+                <p className="mt-2 text-center text-xs font-semibold text-[#51627d]">For supported applications</p>
+              </li>
+            </ol>
+          </div>
+        </section>
+
+        <section className="mx-auto max-w-[1480px] px-4 py-8 sm:px-6 sm:py-10 lg:px-10" aria-labelledby="come-to-you-title">
+          <div className="grid items-center gap-6 rounded-[24px] border border-[#e2ebf6] bg-white p-6 shadow-[0_18px_50px_rgba(7,26,58,0.06)] sm:p-8 lg:grid-cols-[1fr_auto] lg:p-10">
             <div>
-              <p className="text-sm font-black uppercase tracking-[0.14em] text-[#2167e8]">
-                Get started
-              </p>
-              <h2 className="mt-3 text-[30px] font-black leading-tight text-[#071a3a] sm:text-[36px]">
-                Let your next grant opportunity come to you.
+              <h2 id="come-to-you-title" className="text-[30px] font-black leading-tight text-[#071a3a] sm:text-[36px]">
+                Let your next grant opportunity <span className="text-[#2167e8]">come to you.</span>
               </h2>
               <p className="mt-4 max-w-3xl text-base font-medium leading-7 text-[#51627d]">
-                Create your Business DNA profile once. GrantsCopilot keeps
-                scanning, scoring, reminding, and preparing applications around
-                what your company actually qualifies for.
+                Create your Business DNA profile once. GrantsCopilot keeps scanning, scoring, reminding, and preparing
+                applications around what your company actually qualifies for.
               </p>
             </div>
             <div className="flex flex-col gap-3 sm:flex-row">
               <Link
-                href={isSignedIn ? "/dashboard" : "/sign-up"}
-                className="inline-flex h-12 items-center justify-center rounded-lg bg-[#2167e8] px-7 text-sm font-black text-white"
+                href={isSignedIn ? "/dashboard" : "/sign-up?redirect=%2Fonboarding"}
+                className="inline-flex h-12 items-center justify-center rounded-lg bg-[#2167e8] px-7 text-sm font-black text-white hover:bg-[#1858cf]"
               >
                 {isSignedIn ? "Return to dashboard" : "Get started"}
               </Link>
@@ -590,6 +652,14 @@ export default async function LandingPage() {
         </div>
       </footer>
     </div>
+  );
+}
+
+function StepNumber({ number }: { number: string }) {
+  return (
+    <span className="absolute -top-6 left-1/2 flex h-12 w-12 -translate-x-1/2 items-center justify-center rounded-full border-4 border-white bg-[#2167e8] text-base font-black text-white shadow-[0_10px_22px_rgba(33,103,232,0.35)]">
+      {number}
+    </span>
   );
 }
 

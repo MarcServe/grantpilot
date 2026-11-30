@@ -38,13 +38,10 @@ export default async function DataVaultPage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6 px-0 sm:px-2">
-      <div className="flex flex-col gap-4 rounded-2xl bg-white p-5 shadow-[0_18px_45px_rgba(7,26,58,0.07)] sm:p-6 lg:flex-row lg:items-start lg:justify-between">
+      <div className="flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#667895]">Reusable funding evidence</p>
-          <h1 className="mt-2 text-2xl font-black text-[#071a3a]">Data Vault</h1>
-          <p className="mt-2 max-w-3xl text-sm leading-6 text-[#51627d] sm:text-base">
-            Keep supporting documents, team roles, and leadership evidence in one place. GrantsCopilot uses this data during eligibility reasoning and document preparation.
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight text-[#071a3a]">Data Vault</h1>
+          <p className="mt-1 text-muted-foreground">Your documents and evidence, kept in one place and reused in every application.</p>
         </div>
         <Button asChild variant="outline" className="w-full gap-2 sm:w-auto">
           <Link href="/profile?step=6">

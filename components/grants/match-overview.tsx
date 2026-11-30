@@ -55,7 +55,7 @@ export type MatchOverviewProps = {
   };
 };
 
-const PICK_COPY: Record<TopPickKind, { label: string; help: string }> = {
+export const PICK_COPY: Record<TopPickKind, { label: string; help: string }> = {
   quickest: {
     label: "Quickest application",
     help: "Least application work: forms, documents and time.",
@@ -74,7 +74,7 @@ const PICK_COPY: Record<TopPickKind, { label: string; help: string }> = {
   },
 };
 
-const STATUS_STYLE: Record<FitStatus, { chip: string; soft: string; icon: string; word: string }> = {
+export const STATUS_STYLE: Record<FitStatus, { chip: string; soft: string; icon: string; word: string }> = {
   met: {
     chip: "border-emerald-300 bg-emerald-50 text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100",
     soft: "border-emerald-200 bg-emerald-50/70 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-100",
@@ -95,7 +95,7 @@ const STATUS_STYLE: Record<FitStatus, { chip: string; soft: string; icon: string
   },
 };
 
-function StatusIcon({ status, className = "" }: { status: FitStatus; className?: string }) {
+export function StatusIcon({ status, className = "" }: { status: FitStatus; className?: string }) {
   const Icon = status === "met" ? CheckCircle2 : status === "fail" ? XCircle : CircleHelp;
   return <Icon className={`h-4 w-4 shrink-0 ${STATUS_STYLE[status].icon} ${className}`} aria-hidden="true" />;
 }
@@ -129,7 +129,7 @@ function Fact({ icon: Icon, label, value, note }: { icon: typeof Clock; label: s
   );
 }
 
-function fundingLabel(grant: EligibleGrant): string | null {
+export function fundingLabel(grant: EligibleGrant): string | null {
   const value = grant.fundingValue
     ? { ...grant.fundingValue, currency: grant.fundingValue.currency ?? grant.currency ?? null }
     : (grant.amount ?? null);
@@ -139,12 +139,12 @@ function fundingLabel(grant: EligibleGrant): string | null {
     : text.replace(/ · verify terms$/, "").replace(/^Listed /, "").replace(/GBP\s?/, "£");
 }
 
-function timeLabel(grant: EligibleGrant): string | null {
+export function timeLabel(grant: EligibleGrant): string | null {
   return grant.effort?.estimatedTimeLabel ? `~${grant.effort.estimatedTimeLabel}` : null;
 }
 
 /** One line that sums up the three checks, shown above the buttons. */
-function verdict(grant: EligibleGrant): { status: FitStatus; text: string } {
+export function verdict(grant: EligibleGrant): { status: FitStatus; text: string } {
   const checks = grant.fitChecks;
   if (!checks) return { status: "check", text: "Fit needs checks" };
   if (checks.funding.status === "fail") return { status: "fail", text: "Funding gap" };
@@ -289,7 +289,7 @@ function PickCard({ pick }: { pick: MatchOverviewPick }) {
   );
 }
 
-function StatTile({ icon: Icon, label, value, children }: { icon: typeof Search; label: string; value: string; children?: React.ReactNode }) {
+export function StatTile({ icon: Icon, label, value, children }: { icon: typeof Search; label: string; value: string; children?: React.ReactNode }) {
   return (
     <div className="flex min-w-0 gap-3 rounded-2xl border bg-card p-3 sm:p-4">
       <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 sm:flex dark:bg-blue-950/50 dark:text-blue-300">
@@ -328,58 +328,11 @@ export function MatchOverview({
 
   return (
     <section aria-labelledby="match-overview-title" className="mb-6">
-      <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-[1fr_1.7fr_1fr_1fr]">
-        <StatTile icon={Search} label="Grants searched" value={checkedCount.toLocaleString("en-GB")}>
-          Scored against your business
-        </StatTile>
-        <StatTile icon={Layers} label="Grants matched" value={`${matchedCount}${matchedCountIsMinimum ? "+" : ""}`}>
-          <span className="inline-flex rounded-md border border-blue-300 bg-blue-50 px-1.5 py-0.5 font-semibold text-blue-800 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-200">
-            {allChecksMetCount} {allChecksMetCount === 1 ? "meets" : "meet"} all fit checks
-          </span>
-          <span className="mt-1.5 hidden flex-wrap items-center gap-1 sm:flex">
-            <span className="mr-0.5">Full match needs all three:</span>
-            {["Company qualifies", "Funding needs met", "Terms acceptable"].map((text) => (
-              <span key={text} className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 ${STATUS_STYLE.met.soft}`}>
-                <StatusIcon status="met" className="h-3 w-3" /> {text}
-              </span>
-            ))}
-          </span>
-        </StatTile>
-        <StatTile icon={Target} label="Best purpose fit" value={bestFit ? `${Math.round(bestFit.score)}%` : "None yet"}>
-          <span className="line-clamp-2">{bestFit ? bestFit.grantName : "No grant fits well enough today"}</span>
-        </StatTile>
-        <StatTile icon={Timer} label="Quickest application" value={quickest?.effort?.estimatedTimeLabel ? `~${quickest.effort.estimatedTimeLabel}` : "None yet"}>
-          <span className="line-clamp-2">{quickest ? quickest.grantName : "Shown when you have a match"}</span>
-        </StatTile>
-      </div>
-
-      <div className="mt-2 flex flex-wrap items-center gap-2 rounded-2xl border bg-card px-4 py-2.5 text-sm sm:mt-3">
-        <span className="font-semibold">Your need</span>
-        {needChips.length > 0 ? (
-          needChips.map((chip) => (
-            <span key={chip.text} className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-blue-900 dark:bg-blue-950/50 dark:text-blue-100">
-              <chip.icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">{chip.text}</span>
-            </span>
-          ))
-        ) : (
-          <span className="text-muted-foreground">Not set yet</span>
-        )}
-        <Link href="/profile" className="ml-auto text-sm font-medium text-blue-700 underline-offset-2 hover:underline dark:text-blue-300">
-          Edit
-        </Link>
-      </div>
-
-      <div className="mt-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <div>
           <h2 id="match-overview-title" className="text-xl font-bold tracking-tight">
             {picks.length > 0 ? `Top ${picks.length} application ${picks.length === 1 ? "option" : "options"}` : "No strong matches today"}
           </h2>
-          {queuedCount > 0 && (
-            <p className="text-xs text-muted-foreground" role="status">
-              Still assessing {queuedCount.toLocaleString("en-GB")} more {queuedCount === 1 ? "grant" : "grants"} in the background.
-            </p>
-          )}
         </div>
         {picks.length > 1 && (
           <nav aria-label="Order of the top options" className="flex flex-wrap items-center gap-1 text-sm">
@@ -434,6 +387,49 @@ export function MatchOverview({
           </div>
         </div>
       )}
+
+      <h2 className="mt-8 text-base font-bold tracking-tight">How we got here</h2>
+      <div className="mt-2 grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-[1fr_1.7fr_1fr_1fr]">
+        <StatTile icon={Search} label="Grants searched" value={checkedCount.toLocaleString("en-GB")}>
+          Scored against your business
+        </StatTile>
+        <StatTile icon={Layers} label="Grants matched" value={`${matchedCount}${matchedCountIsMinimum ? "+" : ""}`}>
+          <span className="inline-flex rounded-md border border-blue-300 bg-blue-50 px-1.5 py-0.5 font-semibold text-blue-800 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-200">
+            {allChecksMetCount} {allChecksMetCount === 1 ? "meets" : "meet"} all fit checks
+          </span>
+          <span className="mt-1.5 hidden flex-wrap items-center gap-1 sm:flex">
+            <span className="mr-0.5">Full match needs all three:</span>
+            {["Company qualifies", "Funding needs met", "Terms acceptable"].map((text) => (
+              <span key={text} className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 ${STATUS_STYLE.met.soft}`}>
+                <StatusIcon status="met" className="h-3 w-3" /> {text}
+              </span>
+            ))}
+          </span>
+        </StatTile>
+        <StatTile icon={Target} label="Best purpose fit" value={bestFit ? `${Math.round(bestFit.score)}%` : "None yet"}>
+          <span className="line-clamp-2">{bestFit ? bestFit.grantName : "No grant fits well enough today"}</span>
+        </StatTile>
+        <StatTile icon={Timer} label="Quickest application" value={quickest?.effort?.estimatedTimeLabel ? `~${quickest.effort.estimatedTimeLabel}` : "None yet"}>
+          <span className="line-clamp-2">{quickest ? quickest.grantName : "Shown when you have a match"}</span>
+        </StatTile>
+      </div>
+
+      <div className="mt-2 flex flex-wrap items-center gap-2 rounded-2xl border bg-card px-4 py-2.5 text-sm sm:mt-3">
+        <span className="font-semibold">Your need</span>
+        {needChips.length > 0 ? (
+          needChips.map((chip) => (
+            <span key={chip.text} className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-blue-900 dark:bg-blue-950/50 dark:text-blue-100">
+              <chip.icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">{chip.text}</span>
+            </span>
+          ))
+        ) : (
+          <span className="text-muted-foreground">Not set yet</span>
+        )}
+        <Link href="/profile" className="ml-auto text-sm font-medium text-blue-700 underline-offset-2 hover:underline dark:text-blue-300">
+          Edit
+        </Link>
+      </div>
     </section>
   );
 }

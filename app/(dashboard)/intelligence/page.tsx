@@ -1,274 +1,259 @@
 import Link from "next/link";
+import { ArrowRight, ChevronDown } from "lucide-react";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { getActiveOrg } from "@/lib/auth";
-import { fetchApplicationsNeedingOutcome } from "@/lib/outcome-feedback";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { getProfileMatchWindow } from "@/lib/profile-matches";
 import { EligibilityNotificationPreferences } from "@/components/profile/eligibility-notification-preferences";
-import {
-  Brain,
-  FileSearch,
-  ClipboardCheck,
-  Scale,
-  Network,
-  ArrowRight,
-  BarChart3,
-} from "lucide-react";
+
+const DAY = 86_400_000;
+
+function Panel({ title, action, children }: { title: string; action?: { href: string; label: string }; children: React.ReactNode }) {
+  return (
+    <section className="min-w-0 rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-lg font-bold tracking-tight text-[#071a3a]">{title}</h2>
+        {action && (
+          <Link href={action.href} className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-blue-700 hover:underline">
+            {action.label} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        )}
+      </div>
+      <div className="mt-4">{children}</div>
+    </section>
+  );
+}
+
+/** Horizontal bars that share one scale, each labelled with its value. */
+function BarList({ rows, max }: { rows: Array<{ label: string; value: number; colour: string; note?: string }>; max?: number }) {
+  const scale = Math.max(max ?? 0, ...rows.map((row) => row.value), 1);
+  return (
+    <ul className="space-y-3">
+      {rows.map((row) => (
+        <li key={row.label}>
+          <div className="flex items-baseline justify-between gap-3 text-sm">
+            <span className="font-medium text-[#243a5a]">{row.label}</span>
+            <span className="font-bold tabular-nums text-[#071a3a]">
+              {row.value.toLocaleString("en-GB")}
+              {row.note && <span className="ml-1.5 font-normal text-muted-foreground">{row.note}</span>}
+            </span>
+          </div>
+          <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-[#e6edf8]" aria-hidden="true">
+            <div className={`h-full rounded-full ${row.colour}`} style={{ width: `${row.value > 0 ? Math.max((row.value / scale) * 100, 2) : 0}%` }} />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Ring({ segments, centre, label }: { segments: Array<{ value: number; colour: string }>; centre: string; label: string }) {
+  const total = segments.reduce((sum, segment) => sum + segment.value, 0);
+  const radius = 54;
+  const circumference = 2 * Math.PI * radius;
+  let offset = 0;
+  return (
+    <svg viewBox="0 0 140 140" className="h-36 w-36 shrink-0" role="img" aria-label={`${label}: ${centre}`}>
+      <circle cx="70" cy="70" r={radius} fill="none" stroke="#e6edf8" strokeWidth="14" />
+      {total > 0 &&
+        segments.map((segment, index) => {
+          const length = (segment.value / total) * circumference;
+          const node = (
+            <circle key={index} cx="70" cy="70" r={radius} fill="none" stroke={segment.colour} strokeWidth="14" strokeDasharray={`${length} ${circumference - length}`} strokeDashoffset={-offset} transform="rotate(-90 70 70)" />
+          );
+          offset += length;
+          return length > 0 ? node : null;
+        })}
+      <text x="70" y="68" textAnchor="middle" className="fill-[#071a3a] text-[26px] font-bold">{centre}</text>
+      <text x="70" y="87" textAnchor="middle" className="fill-[#51627d] text-[11px] font-medium">{label}</text>
+    </svg>
+  );
+}
+
+function Legend({ items }: { items: Array<{ label: string; value: number | string; dot: string }> }) {
+  return (
+    <ul className="min-w-0 flex-1 space-y-2">
+      {items.map((item) => (
+        <li key={item.label} className="flex items-center justify-between gap-3 text-sm">
+          <span className="inline-flex min-w-0 items-center gap-2 font-medium text-[#243a5a]">
+            <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${item.dot}`} aria-hidden="true" />
+            <span className="truncate">{item.label}</span>
+          </span>
+          <span className="font-bold tabular-nums text-[#071a3a]">{item.value}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Matched grants whose deadline falls between `from` and `days` days from now. */
+function closingWithin(grants: Array<{ deadline: string | null }>, days: number, from: number): number {
+  const now = Date.now();
+  return grants.filter((grant) => {
+    const time = grant.deadline ? Date.parse(grant.deadline) : NaN;
+    return Number.isFinite(time) && time - now > from * DAY && time - now <= days * DAY;
+  }).length;
+}
+
+async function scoreBands(supabase: ReturnType<typeof getSupabaseAdmin>, orgId: string, profileId: string) {
+  const band = async (min: number, max: number) => {
+    const { count } = await supabase
+      .from("EligibilityAssessment")
+      .select("grant_id", { count: "exact", head: true })
+      .eq("organisation_id", orgId)
+      .eq("profile_id", profileId)
+      .gte("score", min)
+      .lte("score", max);
+    return count ?? 0;
+  };
+  const [strong, close, possible, weak] = await Promise.all([band(85, 100), band(70, 84), band(50, 69), band(0, 49)]);
+  return { strong, close, possible, weak, total: strong + close + possible + weak };
+}
 
 export default async function IntelligencePage() {
   const { orgId, profile: activeProfile } = await getActiveOrg();
   const supabase = getSupabaseAdmin();
-  const pendingOutcomes = await fetchApplicationsNeedingOutcome(orgId);
+  const profileId = activeProfile?.id ?? "";
 
-  let appWithSnapshot: { filled_snapshot?: unknown } | null = null;
-  const { data: byOrgId } = await supabase
-    .from("Application")
-    .select("id, filled_snapshot, status")
-    .eq("organisationId", orgId)
-    .not("filled_snapshot", "is", null)
-    .order("createdAt", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (byOrgId) appWithSnapshot = byOrgId;
-  if (!appWithSnapshot) {
-    const { data: byOrgIdAlt } = await supabase
-      .from("Application")
-      .select("id, filled_snapshot, status")
-      .eq("organisation_id", orgId)
-      .not("filled_snapshot", "is", null)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (byOrgIdAlt) appWithSnapshot = byOrgIdAlt;
-  }
-  const snapshot = (appWithSnapshot as { filled_snapshot?: { fields?: unknown[]; fileNames?: string[] } } | null)
-    ?.filled_snapshot;
-  const fieldCount = snapshot?.fields?.length ?? 0;
-  const fileCount = snapshot?.fileNames?.length ?? 0;
-
-  const [{ data: profile }, { data: outcomes }] = await Promise.all([
+  const [bands, preview, profileResult, outcomesResult, totalApps, submittedApps] = await Promise.all([
+    profileId ? scoreBands(supabase, orgId, profileId) : Promise.resolve({ strong: 0, close: 0, possible: 0, weak: 0, total: 0 }),
+    profileId ? getProfileMatchWindow(orgId, profileId, 0).catch(() => null) : Promise.resolve(null),
     supabase
       .from("BusinessProfile")
       .select("completionScore, websiteIntelligence, innovationCapabilities, socialImpact, keyAchievements, teamExpertise")
-      .eq("id", activeProfile?.id ?? "")
+      .eq("id", profileId)
       .eq("organisationId", orgId)
       .maybeSingle(),
-    supabase
-      .from("ApplicationOutcome")
-      .select("outcome, awardedAmount")
-      .eq("organisationId", orgId)
-      .order("updatedAt", { ascending: false })
-      .limit(20),
+    supabase.from("ApplicationOutcome").select("outcome, awardedAmount").eq("organisationId", orgId).limit(200),
+    supabase.from("Application").select("id", { count: "exact", head: true }).eq("organisationId", orgId),
+    supabase.from("Application").select("id", { count: "exact", head: true }).eq("organisationId", orgId).in("status", ["SUBMITTED", "APPROVED"]),
   ]);
-  const outcomeRows = (outcomes ?? []) as { outcome?: string; awardedAmount?: number | null }[];
-  const awardedCount = outcomeRows.filter((row) => row.outcome === "awarded").length;
-  const shortlistedCount = outcomeRows.filter((row) => row.outcome === "shortlisted").length;
-  const totalOutcomes = outcomeRows.length;
-  const dnaSignals = [
-    (profile as { websiteIntelligence?: string | null } | null)?.websiteIntelligence,
-    (profile as { innovationCapabilities?: string | null } | null)?.innovationCapabilities,
-    (profile as { socialImpact?: string | null } | null)?.socialImpact,
-    (profile as { keyAchievements?: string | null } | null)?.keyAchievements,
-    (profile as { teamExpertise?: string | null } | null)?.teamExpertise,
-  ].filter((value) => typeof value === "string" && value.trim().length > 0).length;
+
+  const matched = preview ? [...preview.sections.suggested, ...preview.sections.within_reach] : [];
+  const shown = matched.filter((grant) => grant.deadline || grant.openAllYear);
+  const allChecks = shown.filter((grant) => grant.fitChecks?.metCount === 3).length;
+  const applications = totalApps.count ?? 0;
+  const submitted = submittedApps.count ?? 0;
+
+  const outcomes = (outcomesResult.data ?? []) as Array<{ outcome?: string | null; awardedAmount?: number | null }>;
+  const awarded = outcomes.filter((row) => row.outcome === "awarded").length;
+  const shortlisted = outcomes.filter((row) => row.outcome === "shortlisted").length;
+  const rejected = outcomes.filter((row) => row.outcome === "rejected").length;
+  const waiting = Math.max(submitted - awarded - shortlisted - rejected, 0);
+  const awardedTotal = outcomes.reduce((sum, row) => sum + (row.outcome === "awarded" ? Number(row.awardedAmount ?? 0) : 0), 0);
+
+  const closing = (days: number, from = 0) => closingWithin(shown, days, from);
+  const openAllYear = shown.filter((grant) => !grant.deadline && grant.openAllYear).length;
+
+  const profile = profileResult.data as Record<string, unknown> | null;
+  const dnaItems = [
+    { label: "Website read", done: Boolean(String(profile?.websiteIntelligence ?? "").trim()) },
+    { label: "Innovation", done: Boolean(String(profile?.innovationCapabilities ?? "").trim()) },
+    { label: "Social impact", done: Boolean(String(profile?.socialImpact ?? "").trim()) },
+    { label: "Achievements", done: Boolean(String(profile?.keyAchievements ?? "").trim()) },
+    { label: "Team expertise", done: Boolean(String(profile?.teamExpertise ?? "").trim()) },
+  ];
+  const completion = Math.round(Number(profile?.completionScore ?? 0));
 
   return (
-    <div className="mx-auto max-w-4xl p-6">
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold">Grants-Copilot Intelligence</h1>
-        <p className="mt-1 text-muted-foreground">
-          Vertical depth that general assistants can&apos;t replicate: company DNA, eligibility decisions,
-          preparation documents, grant knowledge, and outcome learning.
-        </p>
-      </div>
+    <div className="mx-auto max-w-6xl space-y-4 px-4 py-6 sm:space-y-5 sm:p-6">
+      <header>
+        <h1 className="text-2xl font-bold tracking-tight text-[#071a3a]">Intelligence</h1>
+        <p className="mt-1 text-muted-foreground">Your funding picture in numbers.</p>
+      </header>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <FileSearch className="h-5 w-5" />
-              Structured form intelligence
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <p className="text-sm text-muted-foreground">
-              We map grant requirements against your profile and documents so you can prepare answers,
-              check evidence gaps, and apply on the funder site with fewer surprises.
-            </p>
-            {fieldCount > 0 && (
-              <p className="text-xs text-muted-foreground">
-                Last run: {fieldCount} fields and {fileCount} file(s) captured for review.
-              </p>
-            )}
-            <Link href="/applications">
-              <Button variant="outline" size="sm" className="gap-1">
-                View applications <ArrowRight className="h-3 w-3" />
-              </Button>
-            </Link>
-          </CardContent>
-        </Card>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Panel title="From search to submitted" action={{ href: "/grants/eligible", label: "Grant matches" }}>
+          <BarList
+            max={bands.total}
+            rows={[
+              { label: "Grants searched", value: bands.total, colour: "bg-[#93b4f5]" },
+              { label: "Matched to you", value: shown.length, colour: "bg-[#2f6df0]", note: preview?.scannedCount === 80 ? "in your top results" : undefined },
+              { label: "Pass all three checks", value: allChecks, colour: "bg-emerald-500" },
+              { label: "Applications started", value: applications, colour: "bg-amber-500" },
+              { label: "Submitted", value: submitted, colour: "bg-violet-500" },
+            ]}
+          />
+        </Panel>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <ClipboardCheck className="h-5 w-5" />
-              Preparation workflow
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <p className="text-sm text-muted-foreground">
-              Track each grant from eligibility review to prep documents, funder-site submission,
-              submitted status, and final outcome feedback.
-            </p>
-            <Link href="/grants">
-              <Button variant="outline" size="sm" className="gap-1">
-                Open grants <ArrowRight className="h-3 w-3" />
-              </Button>
-            </Link>
-          </CardContent>
-        </Card>
+        <Panel title="How every grant scored">
+          <BarList
+            rows={[
+              { label: "Strong fit (85% and over)", value: bands.strong, colour: "bg-emerald-500" },
+              { label: "Close (70 to 84%)", value: bands.close, colour: "bg-[#2f6df0]" },
+              { label: "Possible (50 to 69%)", value: bands.possible, colour: "bg-amber-500" },
+              { label: "Not a fit (under 50%)", value: bands.weak, colour: "bg-slate-300" },
+            ]}
+          />
+          <p className="mt-3 text-xs text-muted-foreground">Purpose fit only, before the deadline, funder and fit checks that decide what you are shown.</p>
+        </Panel>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Scale className="h-5 w-5" />
-              Predictive funding scoring
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <p className="text-sm text-muted-foreground">
-              Per-grant funding fit, eligibility reasoning, evidence strength, and improvement plans. Scores are cached and shown on the grants list; we notify you for high-fit grants.
-            </p>
-            <Link href="/grants">
-              <Button variant="outline" size="sm" className="gap-1">
-                Open a grant and check eligibility <ArrowRight className="h-3 w-3" />
-              </Button>
-            </Link>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Brain className="h-5 w-5" />
-              Business DNA engine
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <p className="text-sm text-muted-foreground">
-              Your profile, website intelligence, grant memory, application answers, and evidence fields form a reusable company model for funding decisions.
-            </p>
-            <div className="grid grid-cols-2 gap-2 text-sm">
-              <div className="rounded-md border p-3">
-                <p className="text-muted-foreground">Profile depth</p>
-                <p className="text-lg font-semibold">{(profile as { completionScore?: number } | null)?.completionScore ?? 0}%</p>
-              </div>
-              <div className="rounded-md border p-3">
-                <p className="text-muted-foreground">DNA signals</p>
-                <p className="text-lg font-semibold">{dnaSignals}/5</p>
-              </div>
-            </div>
-            <Link href="/profile">
-              <Button variant="outline" size="sm" className="gap-1">
-                Improve company DNA <ArrowRight className="h-3 w-3" />
-              </Button>
-            </Link>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <BarChart3 className="h-5 w-5" />
-              Outcome learning loop
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <p className="text-sm text-muted-foreground">
-              Record awards, rejections, shortlist decisions, and funder feedback so GrantPilot learns which patterns improve future recommendations.
-            </p>
-            <div className="grid grid-cols-3 gap-2 text-sm">
-              <div className="rounded-md border p-3">
-                <p className="text-muted-foreground">Outcomes</p>
-                <p className="text-lg font-semibold">{totalOutcomes}</p>
-              </div>
-              <div className="rounded-md border p-3">
-                <p className="text-muted-foreground">Shortlisted</p>
-                <p className="text-lg font-semibold">{shortlistedCount}</p>
-              </div>
-              <div className="rounded-md border p-3">
-                <p className="text-muted-foreground">Awarded</p>
-                <p className="text-lg font-semibold">{awardedCount}</p>
-              </div>
-            </div>
-            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-              <Link href="/applications/outcomes">
-                <Button variant="default" size="sm" className="gap-1">
-                  Outcome queue
-                  {pendingOutcomes.length > 0 ? ` (${pendingOutcomes.length})` : ""}{" "}
-                  <ArrowRight className="h-3 w-3" />
-                </Button>
-              </Link>
-              <Link href="/applications">
-                <Button variant="outline" size="sm" className="gap-1">
-                  All applications <ArrowRight className="h-3 w-3" />
-                </Button>
-              </Link>
-            </div>
-            {pendingOutcomes.length > 0 && (
-              <ul className="text-xs text-muted-foreground">
-                {pendingOutcomes.slice(0, 4).map((p) => (
-                  <li key={p.applicationId}>
-                    <Link href={`/applications/${p.applicationId}`} className="font-medium text-primary hover:underline">
-                      {p.grantName}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="md:col-span-2">
-          <EligibilityNotificationPreferences />
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Network className="h-5 w-5" />
-              Grant knowledge
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <p className="text-sm text-muted-foreground">
-              Grants by funder, similar grants by sector and amount, and GrantsCopilot matching so you see
-              the best-fit opportunities first. More structure coming: funder graph, requirements graph.
-            </p>
-            <Link href="/grants">
-              <Button variant="outline" size="sm" className="gap-1">
-                Browse & match grants <ArrowRight className="h-3 w-3" />
-              </Button>
-            </Link>
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card className="mt-8 border-primary/20 bg-primary/5">
-        <CardContent className="flex flex-col items-center gap-3 py-8 text-center sm:flex-row sm:justify-center sm:text-left">
-          <Brain className="h-10 w-10 text-primary" />
-          <div>
-            <p className="font-medium">
-              What this page shows you
-            </p>
-            <p className="text-sm text-muted-foreground">
-              Here you see how Grants-Copilot works under the hood: form parsing and field mapping,
-              per-grant eligibility scores and improvement tips, and GrantsCopilot matching so you
-              can focus on the best-fit grants first.
-            </p>
+        <Panel title="Application results" action={{ href: "/applications/outcomes", label: "Record a result" }}>
+          <div className="flex flex-wrap items-center gap-5">
+            <Ring
+              label="Submitted"
+              centre={String(submitted)}
+              segments={[
+                { value: awarded, colour: "#10b981" },
+                { value: shortlisted, colour: "#2f6df0" },
+                { value: waiting, colour: "#f59e0b" },
+                { value: rejected, colour: "#cbd5e1" },
+              ]}
+            />
+            <Legend
+              items={[
+                { label: "Awarded", value: awarded, dot: "bg-emerald-500" },
+                { label: "Shortlisted", value: shortlisted, dot: "bg-[#2f6df0]" },
+                { label: "Waiting to hear", value: waiting, dot: "bg-amber-500" },
+                { label: "Not successful", value: rejected, dot: "bg-slate-300" },
+              ]}
+            />
           </div>
-        </CardContent>
-      </Card>
+          {awardedTotal > 0 && (
+            <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-900">
+              £{Math.round(awardedTotal).toLocaleString("en-GB")} awarded so far
+            </p>
+          )}
+        </Panel>
+
+        <Panel title="Deadlines ahead" action={{ href: "/grants/eligible", label: "See them" }}>
+          <BarList
+            rows={[
+              { label: "Closing in 7 days", value: closing(7), colour: "bg-red-500" },
+              { label: "Closing in 8 to 30 days", value: closing(30, 7), colour: "bg-amber-500" },
+              { label: "Closing in 31 to 90 days", value: closing(90, 30), colour: "bg-[#2f6df0]" },
+              { label: "Open all year", value: openAllYear, colour: "bg-emerald-500" },
+            ]}
+          />
+        </Panel>
+
+        <Panel title="Business DNA strength" action={{ href: "/profile", label: "Improve" }}>
+          <div className="flex flex-wrap items-center gap-5">
+            <Ring label="Complete" centre={`${completion}%`} segments={[{ value: completion, colour: "#2f6df0" }, { value: Math.max(100 - completion, 0), colour: "#e6edf8" }]} />
+            <ul className="min-w-0 flex-1 space-y-2">
+              {dnaItems.map((item) => (
+                <li key={item.label} className="flex items-center justify-between gap-3 text-sm">
+                  <span className="font-medium text-[#243a5a]">{item.label}</span>
+                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${item.done ? "bg-emerald-50 text-emerald-800" : "bg-amber-100 text-amber-900"}`}>
+                    {item.done ? "In place" : "Add this"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </Panel>
+
+        <section className="min-w-0 rounded-2xl border bg-card shadow-sm">
+          <details className="group">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-4 text-lg font-bold tracking-tight text-[#071a3a] hover:bg-muted/60 sm:px-5 [&::-webkit-details-marker]:hidden">
+              Match alert settings
+              <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
+            </summary>
+            <div className="border-t">
+              <EligibilityNotificationPreferences />
+            </div>
+          </details>
+        </section>
+      </div>
     </div>
   );
 }

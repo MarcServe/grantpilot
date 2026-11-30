@@ -36,6 +36,18 @@ const STATUS_COLORS: Record<string, string> = {
   STOPPED: "bg-slate-100 text-slate-700",
 };
 
+/** Plain-English stage names, matching the Applications list. */
+const STAGE_LABEL: Record<string, string> = {
+  PENDING: "Not started",
+  FILLING: "In progress",
+  REVIEW_REQUIRED: "Ready to review",
+  NEEDS_INPUT: "Needs your input",
+  APPROVED: "Approved to submit",
+  SUBMITTED: "Submitted",
+  FAILED: "Stopped with a problem",
+  STOPPED: "Stopped",
+};
+
 export default async function ApplicationDetailPage({
   params,
 }: {
@@ -213,7 +225,7 @@ export default async function ApplicationDetailPage({
               href={`/grants/${grantId}?from=applications`}
               className="group inline-block rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <h1 className="text-2xl font-bold transition-colors group-hover:text-primary group-hover:underline decoration-primary/40 underline-offset-4">
+              <h1 className="text-2xl font-bold tracking-tight text-[#071a3a] transition-colors group-hover:text-primary group-hover:underline decoration-primary/40 underline-offset-4">
                 {application.grant.name}
               </h1>
             </Link>
@@ -228,9 +240,9 @@ export default async function ApplicationDetailPage({
           )}
           <Badge
             variant="secondary"
-            className={STATUS_COLORS[displayStatus] ?? ""}
+            className={`px-3 py-1 text-sm ${STATUS_COLORS[displayStatus] ?? ""}`}
           >
-            {displayStatus.replace(/_/g, " ")}
+            {STAGE_LABEL[displayStatus] ?? displayStatus.replace(/_/g, " ")}
           </Badge>
         </div>
       </div>

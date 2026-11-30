@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Calendar, CheckCircle, Circle, ExternalLink, Info } from "lucide-react";
+import { Calendar, CheckCircle, Circle, ExternalLink } from "lucide-react";
 import { updateApplicationTaskStatus } from "@/app/(dashboard)/applications/actions";
 import { toast } from "sonner";
 
@@ -93,28 +93,28 @@ export function ApplicationTaskList({ applicationId, grantId, tasks }: Applicati
   const doneCount = tasks.filter((t) => t.status === "done").length;
 
   return (
-    <Card className="mb-6">
+    <Card className="mb-6 rounded-2xl">
       <CardHeader>
-        <CardTitle className="text-sm font-medium">Your Preparation Checklist</CardTitle>
-        <div className="mt-1 flex items-start gap-2 rounded-md bg-blue-50 p-3 text-xs text-blue-800">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
-          <div className="space-y-1">
-            <p className="font-medium">These are tasks for you, not the AI.</p>
-            <p>
-              Use this checklist to qualify the grant, prepare your documents, submit on the funder site,
-              and track the outcome. Tick each item off as you go &mdash; this is{" "}
-              <span className="font-medium">optional but strongly advised</span>.
-            </p>
-            <p>
-              The links below open the grant page, Founder Pack, submit checklist, or outcome form.
-            </p>
-          </div>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <CardTitle className="text-lg font-bold tracking-tight text-[#071a3a]">Your checklist</CardTitle>
+          <span className="text-sm font-semibold text-[#243a5a]">
+            {doneCount} of {tasks.length} done
+          </span>
         </div>
-        {tasks.length > 1 && (
-          <p className="mt-2 text-xs text-muted-foreground">
-            {doneCount} of {tasks.length} completed
-          </p>
-        )}
+        <div
+          className="mt-2 h-2.5 overflow-hidden rounded-full bg-[#e6edf8]"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={tasks.length}
+          aria-valuenow={doneCount}
+          aria-label="Checklist progress"
+        >
+          <div
+            className="h-full rounded-full bg-emerald-500 transition-all"
+            style={{ width: `${tasks.length > 0 ? (doneCount / tasks.length) * 100 : 0}%` }}
+          />
+        </div>
+        <p className="mt-2 text-sm text-muted-foreground">Tick each step as you go. You submit on the funder&apos;s own site.</p>
       </CardHeader>
       <CardContent>
         <ul className="space-y-3">

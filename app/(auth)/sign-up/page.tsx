@@ -20,10 +20,13 @@ function SignUpForm() {
   const communityCode = searchParams?.get("code")?.trim() ?? "";
   const hasCommunityAccess = Boolean(communitySlug && communityCode);
   const partnerName = hasCommunityAccess ? partnerNameFromSlug(communitySlug) : "";
+  // Where to send the user after they confirm their email. Only same-site paths are accepted.
+  const requestedPath = searchParams?.get("redirect") ?? "";
+  const safeRedirect = requestedPath.startsWith("/") && !requestedPath.startsWith("//") ? requestedPath : null;
   const claimPath = hasCommunityAccess
     ? `/community/claim?community=${encodeURIComponent(communitySlug)}&code=${encodeURIComponent(communityCode)}`
-    : "/dashboard";
-  const signInHref = hasCommunityAccess
+    : (safeRedirect ?? "/dashboard");
+  const signInHref = hasCommunityAccess || safeRedirect
     ? `/sign-in?redirect=${encodeURIComponent(claimPath)}`
     : "/sign-in";
   const [email, setEmail] = useState("");
@@ -42,9 +45,10 @@ function SignUpForm() {
       email,
       password,
       options: {
-        emailRedirectTo: hasCommunityAccess
-          ? `${window.location.origin}/auth/callback?next=${encodeURIComponent(claimPath)}`
-          : `${window.location.origin}/auth/callback`,
+        emailRedirectTo:
+          hasCommunityAccess || safeRedirect
+            ? `${window.location.origin}/auth/callback?next=${encodeURIComponent(claimPath)}`
+            : `${window.location.origin}/auth/callback`,
       },
     });
 

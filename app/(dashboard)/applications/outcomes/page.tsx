@@ -16,25 +16,29 @@ export default async function ApplicationsOutcomesPage() {
 
   return (
     <div className="mx-auto max-w-7xl min-w-0 px-4 py-6 sm:p-6">
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold">Outcome feedback</h1>
-        <p className="mt-1 text-muted-foreground">
-          Submitted applications where we still need a definitive funder outcome — awards, rejections, shortlists,
-          or withdrawals — so GrantsCopilot can show better pre-application warnings.
-        </p>
-        <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-          Record the funder response text and optional screenshot evidence on each submitted application. GrantsCopilot uses
-          those signals as advisory context for future grant checks, document preparation, and recommendations.
-        </p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Link href="/applications" className="text-sm font-semibold text-primary underline-offset-4 hover:underline">
-            All applications
-          </Link>
-          <span className="text-sm text-muted-foreground">·</span>
-          <Link href="/intelligence" className="text-sm font-medium text-muted-foreground hover:text-foreground">
-            Intelligence hub
-          </Link>
+      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-[#071a3a]">Outcome feedback</h1>
+          <p className="mt-1 text-muted-foreground">Tell us what the funder said. It sharpens your future matches.</p>
         </div>
+        <Link href="/applications" className="shrink-0 self-start rounded-lg border bg-card px-4 py-2 text-sm font-semibold hover:bg-muted sm:self-auto">
+          All applications
+        </Link>
+      </div>
+
+      <div className="mb-5 grid grid-cols-2 gap-2 sm:gap-3">
+        {[
+          { label: "Waiting for a result", value: pending.length, bar: "bg-amber-500" },
+          { label: "Results recorded", value: recorded.length, bar: "bg-emerald-500" },
+        ].map((stat) => (
+          <div key={stat.label} className="min-w-0 overflow-hidden rounded-2xl border bg-card">
+            <span className={`block h-1.5 ${stat.bar}`} aria-hidden="true" />
+            <div className="p-3 sm:p-4">
+              <div className="truncate text-xs font-medium text-muted-foreground sm:text-sm">{stat.label}</div>
+              <div className="text-2xl font-bold tracking-tight text-[#071a3a]">{stat.value}</div>
+            </div>
+          </div>
+        ))}
       </div>
 
       <section className="space-y-3">

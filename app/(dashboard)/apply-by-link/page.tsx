@@ -37,20 +37,15 @@ export default async function ApplyByLinkPage({
         Dashboard
       </Link>
 
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold">Apply by link</h1>
+      <div className="mb-5">
+        <h1 className="text-2xl font-bold tracking-tight text-[#071a3a]">Apply by link</h1>
         <p className="mt-1 text-muted-foreground">
           {sp.name ? (
             <>
-              Paste a working application URL for <strong>{sp.name}</strong> so
-              you can verify the link and prepare the application pack.
+              Paste the funder&apos;s page for <strong>{sp.name}</strong> and we will prepare it.
             </>
           ) : (
-            <>
-              Have a grant application URL that&apos;s not in our catalog? Paste
-              it here to verify it, capture notes, and prepare your application
-              materials.
-            </>
+            <>Found a grant we don&apos;t list? Paste the funder&apos;s link and we will prepare it.</>
           )}
         </p>
       </div>

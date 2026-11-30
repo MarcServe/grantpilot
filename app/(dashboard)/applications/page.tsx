@@ -144,6 +144,18 @@ export default async function ApplicationsPage({
       (SUBMITTED_STATUSES as readonly string[]).includes(a.status) &&
       applicationNeedsOutcomeReminder(outcomeByApp.get(a.id))
   ).length;
+  const countWhere = async (statuses?: readonly string[]) => {
+    let query = supabase.from("Application").select("id", { count: "exact", head: true }).eq("organisationId", orgId);
+    if (statuses) query = query.in("status", statuses as string[]);
+    const { count } = await query;
+    return count ?? 0;
+  };
+  const [allCount, inProgressCount, submittedCount] = await Promise.all([
+    countWhere(),
+    countWhere(IN_PROGRESS_STATUSES),
+    countWhere(SUBMITTED_STATUSES),
+  ]);
+  const stageCounts = { all: allCount, inProgress: inProgressCount, submitted: submittedCount };
   const totalPages = Math.max(1, Math.ceil((totalFilteredCount ?? filteredForDisplay.length) / pageSize));
   const safePage = Math.min(page, totalPages);
   const previousHref = buildApplicationsPageHref({ status: statusFilter, needsOutcome: needsOutcomeOnly, page: Math.max(1, safePage - 1), pageSize });
@@ -151,74 +163,44 @@ export default async function ApplicationsPage({
 
   return (
     <div className="mx-auto max-w-7xl min-w-0 px-4 py-6 sm:p-6">
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold">Applications</h1>
-        <p className="mt-1 text-muted-foreground">
-          {filterDescription ?? "Track the progress of your grant applications."}
-        </p>
-        {(statusFilter || needsOutcomeOnly) && (
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Link
-              href="/applications"
-              className="text-sm font-semibold text-primary underline-offset-4 hover:underline"
-            >
-              Clear filters
-            </Link>
-            <span className="text-sm text-muted-foreground">·</span>
-            <Link href="/applications?status=in_progress" className="text-sm font-medium text-muted-foreground hover:text-foreground">
-              In progress only
-            </Link>
-            <span className="text-sm text-muted-foreground">·</span>
-            <Link href="/applications?status=submitted" className="text-sm font-medium text-muted-foreground hover:text-foreground">
-              Submitted only
-            </Link>
-            {pendingOutcomeCount > 0 && (
-              <>
-                <span className="text-sm text-muted-foreground">·</span>
-                <Link
-                  href="/applications?needs_outcome=1"
-                  className="text-sm font-medium text-muted-foreground hover:text-foreground"
-                >
-                  Needs outcome ({pendingOutcomeCount})
-                </Link>
-              </>
-            )}
-            <span className="text-sm text-muted-foreground">·</span>
-            <Link href="/applications/outcomes" className="text-sm font-medium text-muted-foreground hover:text-foreground">
-              Outcome queue
-            </Link>
-          </div>
-        )}
-        {!statusFilter && !needsOutcomeOnly && pendingOutcomeCount > 0 && (
-          <div className="mt-3">
-            <Link
-              href="/applications?needs_outcome=1"
-              className="text-sm font-semibold text-amber-800 underline-offset-4 hover:underline"
-            >
-              {pendingOutcomeCount} application{pendingOutcomeCount === 1 ? "" : "s"} need outcome feedback — filter list
-            </Link>
-          </div>
-        )}
-        <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-          <span>
-            {totalFilteredCount ?? filteredForDisplay.length} application{(totalFilteredCount ?? filteredForDisplay.length) === 1 ? "" : "s"}
-            {totalPages > 1 ? ` · Page ${safePage} of ${totalPages}` : ""}
-          </span>
-          <span className="hidden text-muted-foreground sm:inline">·</span>
-          <span className="flex items-center gap-2">
-            <span>Per page</span>
-            {(APPLICATION_PAGE_SIZE_OPTIONS as readonly number[]).map((size) => (
-              <Link
-                key={size}
-                href={buildApplicationsPageHref({ status: statusFilter, needsOutcome: needsOutcomeOnly, page: 1, pageSize: size })}
-                className={size === pageSize ? "font-semibold text-primary" : "hover:text-foreground"}
-              >
-                {size}
-              </Link>
-            ))}
-          </span>
+      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-[#071a3a]">Applications</h1>
+          <p className="mt-1 text-muted-foreground">Where each application stands, and what to do next.</p>
         </div>
+        <Link href="/grants/eligible" className="shrink-0 self-start rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 sm:self-auto">
+          Find another grant
+        </Link>
       </div>
+
+      {/* The stages double as filters: one tap shows only that stage. */}
+      <nav aria-label="Filter by stage" className="mb-5 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+        {[
+          { label: "All", value: stageCounts.all, href: "/applications", active: !statusFilter && !needsOutcomeOnly, bar: "bg-[#2f6df0]" },
+          { label: "In progress", value: stageCounts.inProgress, href: "/applications?status=in_progress", active: statusFilter === "in_progress", bar: "bg-amber-500" },
+          { label: "Submitted", value: stageCounts.submitted, href: "/applications?status=submitted", active: statusFilter === "submitted", bar: "bg-emerald-500" },
+          { label: "Need a result", value: pendingOutcomeCount, href: "/applications?needs_outcome=1", active: needsOutcomeOnly, bar: "bg-violet-500" },
+        ].map((stage) => (
+          <Link
+            key={stage.label}
+            href={stage.href}
+            aria-current={stage.active ? "true" : undefined}
+            className={`min-w-0 overflow-hidden rounded-2xl border bg-card transition-shadow hover:shadow-md ${stage.active ? "border-blue-600 ring-2 ring-blue-600/20" : ""}`}
+          >
+            <span className={`block h-1.5 ${stage.bar}`} aria-hidden="true" />
+            <span className="block p-3 sm:p-4">
+              <span className="block truncate text-xs font-medium text-muted-foreground sm:text-sm">{stage.label}</span>
+              <span className="block text-2xl font-bold tracking-tight text-[#071a3a]">{stage.value}</span>
+            </span>
+          </Link>
+        ))}
+      </nav>
+
+      {totalPages > 1 && (
+        <p className="mb-3 text-sm text-muted-foreground">
+          Page {safePage} of {totalPages}
+        </p>
+      )}
 
       {applications.length === 0 ? (
         <Card>

@@ -4,9 +4,54 @@ import { completeText } from "@/lib/openai-client";
 const MAX_HTML_CHARS = 40_000;
 const MAX_INTELLIGENCE_CHARS = 5_000;
 
-async function fetchPageText(url: string): Promise<string> {
+const MAX_LINKED_PAGES = 2;
+const MAX_LINKED_PAGE_CHARS = 8_000;
+const ABOUT_PAGE_NAME = /^(about|about-us|about-the-company|who-we-are|what-we-do|our-story|our-work|services|our-services|products|our-products|company)(\.(html?|php|aspx))?$/i;
+
+/**
+ * Same-site pages that usually say what a business does. Many home pages are a banner and a
+ * slogan, so the About and Services pages are read as well.
+ */
+export function aboutPageLinks(html: string, pageUrl: string): string[] {
+  let base: URL;
+  try {
+    base = new URL(pageUrl);
+  } catch {
+    return [];
+  }
+  const found = new Map<string, string>();
+  for (const match of html.matchAll(/<a\b[^>]*href=["']([^"'#]+)["']/gi)) {
+    let link: URL;
+    try {
+      link = new URL(match[1], base);
+    } catch {
+      continue;
+    }
+    if (!/^https?:$/.test(link.protocol) || link.hostname !== base.hostname) continue;
+    const path = link.pathname.replace(/\/+$/, "");
+    if (!path || path === base.pathname.replace(/\/+$/, "")) continue;
+    const segments = path.split("/").filter(Boolean);
+    // Section pages only: "/about-us" or "/en/services", never a blog post that mentions "about".
+    if (segments.length > 2 || !ABOUT_PAGE_NAME.test(segments[segments.length - 1] ?? "")) continue;
+    if (!found.has(path)) found.set(path, link.origin + path);
+  }
+  // "About" pages first, then the shortest paths, which are the main section pages.
+  return [...found.values()]
+    .sort((a, b) => Number(/about|who-we-are|our-story/i.test(b)) - Number(/about|who-we-are|our-story/i.test(a)) || a.length - b.length)
+    .slice(0, MAX_LINKED_PAGES);
+}
+
+/** The readable text of a public website: its first page plus its About and Services pages. */
+export async function fetchPageText(url: string): Promise<string> {
   const page = await fetchPublicSourceHtml(url);
-  return extractWebsiteSignals(page.html, page.url).slice(0, MAX_HTML_CHARS);
+  const parts = [extractWebsiteSignals(page.html, page.url)];
+  const linked = await Promise.allSettled(aboutPageLinks(page.html, page.url).map((link) => fetchPublicSourceHtml(link)));
+  for (const result of linked) {
+    if (result.status !== "fulfilled") continue;
+    const text = stripHtml(result.value.html).slice(0, MAX_LINKED_PAGE_CHARS);
+    if (text.length >= 100) parts.push(`Linked page read: ${result.value.url}\nPage text: ${text}`);
+  }
+  return parts.join("\n\n").slice(0, MAX_HTML_CHARS);
 }
 
 function decodeHtml(value: string): string {
@@ -77,6 +122,13 @@ function stripHtml(html: string): string {
   return decodeHtml(text);
 }
 
+function coverageNote(pageText: string): string {
+  const linked = pageText.split("\n").filter((line) => line.startsWith("Linked page read: ")).length;
+  return linked > 0
+    ? `supplied public page plus ${linked} linked About or Services ${linked === 1 ? "page" : "pages"}; other pages and login-only content were not reviewed.`
+    : "supplied public page only; linked pages and login-only content were not reviewed.";
+}
+
 export async function analyseWebsite(url: string, dependencies = { fetchText: fetchPageText, complete: completeText }): Promise<string> {
   const pageText = await dependencies.fetchText(url);
   if (pageText.replace(/^Website URL:[^\n]*/, "").replace(/^Coverage warning:[^\n]*/gm, "").trim().length < 50) {
@@ -108,5 +160,5 @@ Write a concise summary (max 800 words) in plain text. Use bullet points within 
   );
 
   if (!text.trim()) throw new Error("The website analysis returned no usable information. Your previous context has been kept.");
-  return `Website URL: ${url}\nWebsite reviewed: ${new Date().toISOString()}\nCoverage: supplied public page only; linked pages and login-only content were not reviewed.\n${pageText.split("\n").filter(line => line.startsWith("Coverage warning:")).join("\n")}\n\n${text.slice(0, MAX_INTELLIGENCE_CHARS)}`;
+  return `Website URL: ${url}\nWebsite reviewed: ${new Date().toISOString()}\nCoverage: ${coverageNote(pageText)}\n${pageText.split("\n").filter(line => line.startsWith("Coverage warning:")).join("\n")}\n\n${text.slice(0, MAX_INTELLIGENCE_CHARS)}`;
 }

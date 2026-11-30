@@ -29,6 +29,7 @@ export const GRANT_FIT_PREVIEW_SELECT_BASE = [
   "sectors",
   "regions",
   "funderLocations",
+  "funderSiteHost",
   "url_status",
   "createdAt",
 ].join(", ");
@@ -575,9 +576,8 @@ function buildPreview(params: {
     params.grant.description,
     params.grant.eligibility
   );
-  const effort = finalized.score == null
-    ? null
-    : estimateGrantEffort({
+  // Every grant gets a preparation-time estimate, scored or not: it comes from the grant itself.
+  const effort = estimateGrantEffort({
         amount: fundingValue.countsTowardApplicantTotal ? fundingValue.amount : params.grant.amount ?? null,
         deadline: params.grant.deadline ? String(params.grant.deadline) : null,
         applicationUrlQuality: params.grant.applicationUrlQuality ?? null,

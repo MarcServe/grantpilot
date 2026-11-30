@@ -13,31 +13,22 @@ import { criteriaEnabled } from "@/lib/criteria-flags";
 import { CriteriaPanel } from "@/components/grants/criteria-panel";
 import { PreparationChecklist } from "@/components/grants/preparation-checklist";
 import { notFound } from "next/navigation";
+import { GrantSection, GrantSummary, GrantTag, GrantTagKey } from "@/components/grants/grant-summary";
+import { deriveFitChecks, type FitCheckProfile } from "@/lib/fit-checks";
+import { isOpenAllYear } from "@/lib/open-all-year-schemes";
+import { grantDeadlineDisplay } from "@/lib/grant-deadline-display";
 import Link from "next/link";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { getActiveOrg } from "@/lib/auth";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
-import {
-  Calendar,
-  Building2,
-  MapPin,
-  ExternalLink,
-  ArrowLeft,
-  AlertTriangle,
-} from "lucide-react";
+import { ExternalLink, ArrowLeft, AlertTriangle } from "lucide-react";
 import { ApplyButton } from "@/components/grants/apply-button";
 import { EditApplicationUrl } from "@/components/grants/edit-application-url";
 import { EligibilityCard } from "@/components/grants/eligibility-card";
 import { EnsureFormLinkScout } from "@/components/grants/ensure-form-link-scout";
-import { UrlStatusBadge } from "@/components/grants/url-status-badge";
-import { computeUrgency } from "@/lib/urgency";
 import { checkRequirementsAgainstDocuments } from "@/lib/grant-requirements";
 import type { RequiredAttachment } from "@/lib/grant-requirements";
 import { planAllowsForOrg } from "@/lib/plan-features";
-import { grantFinderLabel } from "@/lib/grant-source-policy";
 import { getConfidenceBand } from "@/lib/claude";
 import { GrantStateActions } from "@/components/grants/grant-state-actions";
 import { applyEligibilityScoreGuards } from "@/lib/eligibility-score-guards";
@@ -132,9 +123,7 @@ export default async function GrantDetailPage({
   const sourceLinks = resolveGrantSourceLinks(grant);
   // Only the funder's own page is ever opened. A third-party discovery listing is not linked.
   const detailUrl = sourceLinks.directUrl ?? "";
-  const applicationUrlQuality = grantUrlMeta.applicationUrlQuality ?? null;
   const canOpenApplication = !!sourceLinks.applicationUrl;
-  const isAggregatorDirectoryLink = sourceLinks.discoveryOnly;
   const applicationStartUrl = sourceLinks.applicationUrl;
   const profile = org.profiles?.[0];
   const grantAutoImproveEnabled = planAllowsForOrg(org, "grant_auto_improve");
@@ -309,7 +298,6 @@ export default async function GrantDetailPage({
       initialEligibilityResult = { ...initialEligibilityResult, ...guarded, score: eligibilityScore, confidenceBand: getConfidenceBand(eligibilityScore) };
     }
   }
-  const urgency = computeUrgency(grant.deadline ?? null);
   if (!freshness.usable) {
     eligibilityScore = 0;
     if (hasProfile && profileId) {
@@ -373,8 +361,24 @@ export default async function GrantDetailPage({
         )[grant.id] ?? null)
       : null;
 
+  const grantOpenAllYear = isOpenAllYear(grant);
+  const summaryDeadline = grantDeadlineDisplay(grant.deadline ?? null, undefined, { openAllYear: grantOpenAllYear });
+  const summaryFunding = fitPreview
+    ? formatGrantFundingValue(fitPreview.fundingValue).replace(/ · verify terms$/, "").replace(/^Listed /, "").replace(/GBP\s?/, "£") || null
+    : null;
+  const summaryChecks =
+    profile && initialEligibilityResult
+      ? deriveFitChecks({
+          profile: profile as FitCheckProfile,
+          grant: { ...grant, openAllYear: grantOpenAllYear },
+          missing: initialEligibilityResult.missing ?? [],
+          score: eligibilityScore ?? 0,
+          scoringSource: initialEligibilityResult.scoringSource,
+        })
+      : null;
+
   return (
-    <div className="mx-auto max-w-4xl min-w-0 overflow-hidden px-4 py-6 sm:p-6">
+    <div className="mx-auto max-w-5xl min-w-0 overflow-hidden px-4 py-6 sm:p-6">
       {freshness.usable && !canOpenApplication && (
         <EnsureFormLinkScout
           grantId={grant.id}
@@ -501,240 +505,130 @@ export default async function GrantDetailPage({
         </div>
       )}
 
-      <Card className="min-w-0">
-        <CardHeader>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div className="min-w-0">
-              <CardTitle className="text-xl break-words sm:text-2xl">
-                {grant.name}
-              </CardTitle>
-              <div className="mt-2 flex items-center gap-1 text-muted-foreground">
-                <Building2 className="h-4 w-4" />
-                {grant.funder}
-              </div>
-            </div>
-            {grant.amount && (
-              <Badge variant="secondary" className="text-lg">
-                {Number(grant.amount).toLocaleString("en-GB", {
-                  style: "currency",
-                  currency: "GBP",
-                  maximumFractionDigits: 0,
-                })}
-              </Badge>
-            )}
-          </div>
-        </CardHeader>
+      <div className="space-y-3">
+        <GrantSummary
+          name={grant.name}
+          funder={grant.funder}
+          funding={summaryFunding}
+          time={fitPreview?.effort?.estimatedTimeLabel ? `~${fitPreview.effort.estimatedTimeLabel}` : null}
+          deadline={{
+            date: summaryDeadline.date || null,
+            note: summaryDeadline.urgency || null,
+            urgent: summaryDeadline.urgent,
+          }}
+          score={eligibilityScore}
+          checks={summaryChecks}
+          actions={
+            <>
+              {existingApplication ? (
+                <Link href={`/applications/${existingApplication.id}`}>
+                  <Button className="w-full gap-2 sm:w-auto">View application</Button>
+                </Link>
+              ) : hasProfile && profileId && freshness.usable && !isResearchResource(grant) ? (
+                <ApplyButton
+                  key={grant.id}
+                  grantId={grant.id}
+                  profileId={profileId}
+                  applicationUrl={applicationStartUrl}
+                  eligibilityScore={eligibilityScore ?? undefined}
+                />
+              ) : hasProfile && profileId ? (
+                <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                  This opportunity looks closed, so preparation is switched off.
+                </p>
+              ) : (
+                <Link href="/profile">
+                  <Button className="w-full gap-2 sm:w-auto">Finish your Business DNA to apply</Button>
+                </Link>
+              )}
+              {detailUrl && (
+                <a href={detailUrl} target="_blank" rel="noopener noreferrer">
+                  <Button variant="outline" className="w-full gap-2 sm:w-auto">
+                    <ExternalLink className="h-4 w-4" />
+                    {canOpenApplication ? "View form" : "View funder page"}
+                  </Button>
+                </a>
+              )}
+            </>
+          }
+        />
 
-        <CardContent className="space-y-6">
-          <div className="flex flex-wrap gap-3">
-            {grant.deadline && (
-              <Badge variant="outline" className="gap-1">
-                <Calendar className="h-3 w-3" />
-                Deadline: {new Date(grant.deadline).toLocaleDateString("en-GB")}
-              </Badge>
-            )}
-            {urgency.level !== "NONE" && urgency.label && (
-              <Badge
-                variant="outline"
-                className={
-                  urgency.level === "HIGH"
-                    ? "border-red-500/50 bg-red-50 text-red-800 dark:bg-red-950/30"
-                    : urgency.level === "MEDIUM"
-                      ? "border-amber-500/50 bg-amber-50 text-amber-800"
-                      : ""
-                }
-              >
-                {urgency.label}
-              </Badge>
-            )}
-            {(grant.sectors ?? []).map((s: string) => (
-              <Badge key={s} variant="outline">
-                {s}
-              </Badge>
-            ))}
-            {(grant.regions ?? []).map((r: string) => (
-              <Badge key={r} variant="outline" className="gap-1">
-                <MapPin className="h-3 w-3" />
-                {r}
-              </Badge>
-            ))}
-            {(grant as { source?: string | null }).source && (
-              <Badge
-                variant={
-                  (grant as { source?: string | null }).source === "openai"
-                    ? "default"
-                    : "secondary"
-                }
-              >
-                {grantFinderLabel((grant as { source?: string | null }).source)}
-              </Badge>
-            )}
-            {fitPreview?.opportunityType && (
-              <Badge variant="secondary">{fitPreview.opportunityType}</Badge>
-            )}
-          </div>
-
-          <Separator />
-
-          {fitPreview?.targetSummary && (
-            <div className="rounded-lg border bg-muted/20 p-4">
-              <h3 className="mb-2 font-semibold">
-                What this grant is targeting
-              </h3>
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                {fitPreview.targetSummary}
-              </p>
-            </div>
-          )}
-
-          {!criteriaEnabled() && fitPreview && (
-            <div className="grid gap-3 rounded-lg border bg-background p-4 text-sm sm:grid-cols-3">
-              <div>
-                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  Funding value
-                </p>
-                <p className="mt-1 font-semibold">
-                  {formatGrantFundingValue(fitPreview.fundingValue)}
-                </p>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  {fitPreview.fundingValue.label}{fitPreview.fundingValue.currency ? ` · Currency: ${fitPreview.fundingValue.currency}` : ""}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  Effort
-                </p>
-                <p className="mt-1 font-semibold">
-                  {fitPreview.effort
-                    ? `Estimated ${fitPreview.effort.effortBand}`
-                    : "Not estimated yet"}
-                </p>
-                {fitPreview.effort?.applicationPathway && (
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {fitPreview.effort.applicationPathway} pathway
-                  </p>
-                )}
-              </div>
-              <div>
-                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  Priority
-                </p>
-                <p className="mt-1 font-semibold">
-                  {fitPreview.effort?.priorityLabel ??
-                    fitPreview.recommendationCategory ??
-                    "Review details"}
-                </p>
-                {fitPreview.recommendationCategory && (
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {fitPreview.recommendationCategory}
-                  </p>
-                )}
-              </div>
-            </div>
-          )}
-
-          {!criteriaEnabled() && fitPreview?.whyNotSuggested?.length ? (
-            <div
-              className={
-                fitPreview.matchSection === "suggested"
-                  ? "rounded-lg border border-emerald-100 bg-emerald-50/70 p-4 text-sm text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-100"
-                  : fitPreview.matchSection === "within_reach"
-                    ? "rounded-lg border border-amber-100 bg-amber-50/70 p-4 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100"
-                    : "rounded-lg border border-blue-100 bg-blue-50/70 p-4 text-sm text-blue-950 dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-100"
-              }
-            >
-              <h3 className="font-semibold">
-                {fitPreview.matchSection === "suggested"
-                  ? "For stronger positioning"
-                  : fitPreview.matchSection === "within_reach"
-                    ? "Why this is within reach"
-                    : fitPreview.matchSection === "needs_review"
-                      ? "Needs full AI review"
-                      : fitPreview.matchSection === "reviewed"
-                        ? "Reviewed before"
-                        : "Why not in My Matches?"}
-              </h3>
-              <ul className="mt-2 space-y-1">
-                {fitPreview.whyNotSuggested.slice(0, 6).map((reason) => (
-                  <li key={reason}>{reason}</li>
-                ))}
-              </ul>
-              {fitPreview.nextAction && (
-                <p className="mt-3 font-medium">
-                  Next action: {fitPreview.nextAction}
+        {(fitPreview?.targetSummary || grant.description || grant.objectives) && (
+          <GrantSection title="What it funds" defaultOpen>
+            <div className="space-y-4">
+              {fitPreview?.targetSummary && (
+                <p className="text-base leading-relaxed text-[#243a5a]">{fitPreview.targetSummary}</p>
+              )}
+              {((grant.sectors ?? []).length > 0 || (grant.regions ?? []).length > 0 || fitPreview?.opportunityType) && (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap gap-1.5">
+                    {fitPreview?.opportunityType && <GrantTag kind="type">{fitPreview.opportunityType}</GrantTag>}
+                    {(grant.regions ?? []).map((r: string) => (
+                      <GrantTag key={`region-${r}`} kind="place">{r}</GrantTag>
+                    ))}
+                    {(grant.sectors ?? []).map((s: string) => (
+                      <GrantTag key={`sector-${s}`} kind="sector">{s}</GrantTag>
+                    ))}
+                  </div>
+                  <GrantTagKey
+                    kinds={[
+                      ...(fitPreview?.opportunityType ? (["type"] as const) : []),
+                      ...((grant.regions ?? []).length > 0 ? (["place"] as const) : []),
+                      ...((grant.sectors ?? []).length > 0 ? (["sector"] as const) : []),
+                    ]}
+                  />
+                </div>
+              )}
+              {grant.description && grant.description !== fitPreview?.targetSummary && (
+                <p className="whitespace-pre-line break-words text-sm leading-relaxed text-muted-foreground">
+                  {grant.description}
                 </p>
               )}
+              {grant.objectives && (
+                <div>
+                  <h3 className="mb-1 text-sm font-semibold">Objectives and conditions</h3>
+                  <p className="whitespace-pre-line break-words text-sm leading-relaxed text-muted-foreground">
+                    {String(grant.objectives).slice(0, 1500)}
+                  </p>
+                </div>
+              )}
             </div>
-          ) : null}
+          </GrantSection>
+        )}
 
-          <div>
-            <div className="mb-2 flex items-center gap-2">
-              <h3 className="font-semibold">Application link</h3>
-              <UrlStatusBadge
-                status={(grant as { url_status?: string }).url_status}
-                checkedAt={
-                  (grant as { url_checked_at?: string }).url_checked_at
-                }
-              />
-            </div>
-            <EditApplicationUrl
-              grantId={grant.id}
-              applicationUrl={
-                applicationStartUrl ?? detailUrl
-              }
-            />
-            {freshness.usable && !canOpenApplication && (
-              <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">
-                {isAggregatorDirectoryLink
-                  ? "This link opens another grant directory or funding finder, not the official funder page. Save the funder page or direct application form before preparing an application."
-                  : (applicationUrlQuality === "rejected" && !sourceLinks.isOfficial)
-                    ? "This link is not specific enough to use as an application route. Save the official funder page or direct form before preparing an application."
-                    : "Direct application form not verified yet. Use Find application form or save a verified direct form/portal URL before preparing an application."}
-                {!sourceLinks.isOfficial && grantUrlMeta.applicationUrlQualityReason
-                  ? ` ${grantUrlMeta.applicationUrlQualityReason}`
-                  : ""}
-              </p>
+        {(grant.eligibility || (grant.applicantTypes as string[] | undefined)?.length) && (
+          <GrantSection title="Who can apply">
+            {grant.eligibility && (
+              <p className="break-words text-sm leading-relaxed text-muted-foreground">{grant.eligibility}</p>
             )}
-          </div>
-
-          {sourceLinks.discoveryOnly && <p className="text-sm text-amber-800">We are still locating the funder&apos;s own page for this grant, so there is no external link yet.</p>}
-          {grant.description && (
-            <div className="min-w-0">
-              <h3 className="mb-2 font-semibold">Description</h3>
-              <p className="whitespace-pre-line break-words text-sm leading-relaxed text-muted-foreground">
-                {grant.description}
-              </p>
-            </div>
-          )}
-
-          {grant.objectives && (
-            <div className="min-w-0">
-              <h3 className="mb-2 font-semibold">Objectives & Conditions</h3>
-              <p className="whitespace-pre-line break-words text-sm leading-relaxed text-muted-foreground">
-                {String(grant.objectives).slice(0, 1500)}
-              </p>
-            </div>
-          )}
-
-          <div className="min-w-0">
-            <h3 className="mb-2 font-semibold">Eligibility</h3>
-            <p className="break-words text-sm leading-relaxed text-muted-foreground">
-              {grant.eligibility}
-            </p>
             {(grant.applicantTypes as string[] | undefined)?.length ? (
-              <div className="mt-2 flex flex-wrap gap-1">
+              <div className="mt-3 flex flex-wrap gap-1.5">
                 {(grant.applicantTypes as string[]).map((t: string) => (
-                  <Badge key={t} variant="outline" className="text-xs">
-                    {t}
-                  </Badge>
+                  <GrantTag key={t} kind="applicant">{t}</GrantTag>
                 ))}
               </div>
             ) : null}
-          </div>
+          </GrantSection>
+        )}
 
-          {profileId && (hasProfile || criteriaEnabled()) && (
-            <>
-              <Separator />
+        {profileId && (hasProfile || criteriaEnabled()) && (
+          <GrantSection title="Your fit in detail" hint="What to check, and how to strengthen your application">
+            <div className="space-y-5">
+              {!criteriaEnabled() && fitPreview?.whyNotSuggested?.length ? (
+                <div>
+                  <h3 className="text-sm font-semibold">To strengthen your position</h3>
+                  <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-[#243a5a]">
+                    {fitPreview.whyNotSuggested.slice(0, 6).map((reason) => (
+                      <li key={reason}>{reason}</li>
+                    ))}
+                  </ul>
+                  {fitPreview.nextAction && (
+                    <p className="mt-3 rounded-lg bg-blue-50 px-3 py-2 text-sm font-medium text-blue-900">
+                      Next: {fitPreview.nextAction}
+                    </p>
+                  )}
+                </div>
+              ) : null}
               {applicationPriority && <ApplicationPriorityPanel priority={applicationPriority} />}
               {criteriaEnabled() ? (
                 <>
@@ -743,75 +637,36 @@ export default async function GrantDetailPage({
                 </>
               ) : (
                 <>
-                <GrantSourceReview grantId={grant.id} />
-                <EligibilityCard key={`${grant.id}:${profileId}:${profileHashForEligibility(profile as Record<string, unknown>)}`}
-                  grantId={grant.id}
-                  applicationId={existingApplication?.id}
-                  grantAutoImproveEnabled={grantAutoImproveEnabled}
-                  initialResult={initialEligibilityResult}
-                />
+                  <GrantSourceReview grantId={grant.id} />
+                  <EligibilityCard
+                    key={`${grant.id}:${profileId}:${profileHashForEligibility(profile as Record<string, unknown>)}`}
+                    grantId={grant.id}
+                    applicationId={existingApplication?.id}
+                    grantAutoImproveEnabled={grantAutoImproveEnabled}
+                    initialResult={initialEligibilityResult}
+                  />
                 </>
               )}
-            </>
-          )}
-
-          <Separator />
-
-          <div className="flex flex-col gap-3 sm:flex-row">
-            {existingApplication ? (
-              <Link href={`/applications/${existingApplication.id}`}>
-                <Button variant="outline" className="gap-2">
-                  View Application
-                </Button>
-              </Link>
-            ) : hasProfile &&
-              profileId &&
-              freshness.usable &&
-              !isResearchResource(grant) ? (
-              <ApplyButton
-                key={grant.id}
-                grantId={grant.id}
-                profileId={profileId}
-                applicationUrl={applicationStartUrl}
-                eligibilityScore={eligibilityScore ?? undefined}
-              />
-            ) : hasProfile && profileId && !freshness.usable ? (
-              <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-                Application prep is disabled because this opportunity appears
-                closed or stale.
-              </div>
-            ) : (
-              <div className="text-sm text-muted-foreground">
-                Complete at least 50% of your business profile to apply.
-              </div>
-            )}
-
-            {detailUrl ? <a
-              href={detailUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <Button variant="ghost" className="gap-2">
-                <ExternalLink className="h-4 w-4" />
-                {sourceLinks.label}
-              </Button>
-            </a> : <p className="text-sm text-amber-800">A valid source page is missing. Save the official grant web page above.</p>}
-          </div>
-          {hasProfile && profileId && (
-            <div className="rounded-lg border bg-muted/30 p-3">
-              <p className="mb-2 text-sm font-medium">
-                After reviewing this grant
-              </p>
-              <GrantStateActions grantId={grant.id} />
-              <p className="mt-2 text-xs text-muted-foreground">
-                Deferred and applied grants are removed from repeated
-                eligibility reminders. Viewing a grant keeps it active in
-                matches and reminders.
-              </p>
             </div>
+          </GrantSection>
+        )}
+
+        <GrantSection title="Funder link" hint={detailUrl ? "Change the page we open for this grant" : "Add the funder's own page for this grant"}>
+          <EditApplicationUrl grantId={grant.id} applicationUrl={applicationStartUrl ?? detailUrl} />
+          {!detailUrl && (
+            <p className="mt-2 text-sm text-muted-foreground">
+              We only open the funder&apos;s own website. Paste the funder&apos;s page for this grant to add it.
+            </p>
           )}
-        </CardContent>
-      </Card>
+        </GrantSection>
+
+        {hasProfile && profileId && (
+          <div className="rounded-2xl border bg-card px-4 py-3 shadow-sm sm:px-6">
+            <p className="mb-2 text-sm font-semibold text-[#071a3a]">Done with this one?</p>
+            <GrantStateActions grantId={grant.id} />
+          </div>
+        )}
+      </div>
     </div>
   );
 }

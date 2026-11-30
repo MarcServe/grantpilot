@@ -299,23 +299,23 @@ Review coverage: ${criterionDoc.coverage}. Use the full reviewed guidance suppli
   const preparationKey = loanPreparation ? `loan:start-up-loans:${loanPreparation.key}` : params?.criterionId ? `criterion:${params.criterionId}:${preparation.mode}` : params?.requirementId ?? (params?.prepare ? `${params.prepare}:${preparation.mode}` : "all");
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6 px-0 sm:px-2">
-      <div className="rounded-2xl bg-white p-5 shadow-[0_18px_45px_rgba(7,26,58,0.07)] sm:p-6">
-        <h1 className="text-2xl font-black text-[#071a3a]">
-          {assistantOnly
-            ? "AI Grant Question Assistant"
-            : "Grant Application Workspace"}
-        </h1>
-        <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground sm:text-base">
-          Turn one grant into funder-ready answers, evidence steps, budgets,
-          workplans, and exportable documents. Pick a matched grant or
-          in-progress application, paste the funder&apos;s questions, and
-          GrantsCopilot uses your Business DNA and eligibility reasoning to help
-          you prepare the application.
-        </p>
+    <div className="mx-auto w-full max-w-7xl space-y-4 px-0 sm:space-y-5 sm:px-2">
+      <div className="flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight text-[#071a3a]">
+            {assistantOnly ? "Question Assistant" : "Founder Pack"}
+          </h1>
+          <p className="mt-1 text-muted-foreground">
+            {assistantOnly
+              ? "Paste a funder's questions and get answers drafted from your Business DNA."
+              : "Pick one grant and build its answers, budget and documents."}
+          </p>
+        </div>
+        <Link href="/loans/start-up-loans" className="shrink-0 self-start rounded-lg border bg-card px-4 py-2 text-sm font-semibold hover:bg-muted sm:self-auto">
+          Start Up Loans
+        </Link>
       </div>
 
-      <Link href="/loans/start-up-loans" className="inline-block text-sm font-semibold text-primary underline underline-offset-4">British Business Bank Start Up Loans: requirements and preparation →</Link>
       {loanPreparation && <p className="rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm">Start Up Loans preparation is loaded. Confirm your business profile, keep unrelated grants unselected, and provide real figures in the guidance field. These are editable preparation drafts based on public guidance, not private lender form questions. Approval, affordability and credit checks remain with the lender.</p>}
       {initialGrantId && criteriaEnabled() && (
         <PreparationChecklist grantId={initialGrantId} />

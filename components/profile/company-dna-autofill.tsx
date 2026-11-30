@@ -269,7 +269,7 @@ export function CompanyDnaAutofill({
       <CardContent className="min-w-0 space-y-4 px-4 sm:px-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-muted-foreground">
-            Draft written profile sections from your saved website and business information, then review and apply them. Use the checklist above for dropdowns, finances and uploads.
+            Let AI draft the written parts of your profile from your website. You review before anything is saved.
           </p>
           <Button
             type="button"
