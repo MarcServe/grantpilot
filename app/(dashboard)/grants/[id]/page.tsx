@@ -540,6 +540,7 @@ export default async function GrantDetailPage({
           }}
           score={eligibilityScore}
           checks={summaryChecks}
+          hideKeyItems={fitAreas != null}
           actions={
             <>
               {existingApplication ? (

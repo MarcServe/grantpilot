@@ -126,6 +126,32 @@ export function sameCriterion(rule: string, criterion: string): boolean {
   return shared >= 2 && shared / ruleTokens.length >= 0.6;
 }
 
+/** True when two published rules say the same thing in different words. */
+function sameRule(a: string, b: string): boolean {
+  const [first, second] = [tokens(a), tokens(b)];
+  if (first.length === 0 || second.length === 0) return false;
+  const shared = first.filter((word) => second.includes(word)).length;
+  return shared / Math.min(first.length, second.length) >= 0.75 && shared >= Math.min(2, first.length, second.length);
+}
+
+/**
+ * Words that only restate what the summary checks already cover: where the applicant is and
+ * what kind and size of organisation it is. A rule made only of these ("Open to UK
+ * businesses", "Applicant types: SME, Startup") adds no new condition, so it takes the status
+ * of those checks. Any other word ("accelerator", "university", "retail") is a real condition.
+ */
+const GENERIC_RULE_WORDS = new Set([
+  "uk", "united", "kingdom", "registered", "open", "apply", "can", "eligible", "includes", "include", "including", "types", "type",
+  "regions", "region", "sme", "smes", "startup", "startups", "start", "up", "ups", "small", "medium", "sized", "enterprises", "enterprise",
+  "companies", "organisations", "organisation", "private", "sector", "limited", "based", "located",
+]);
+function restatesSummaryChecks(rule: string): boolean {
+  const words = tokens(rule);
+  // "Start-ups and SMEs" is a broad list; "must be a start-up" alone is a condition on stage.
+  const startUpOnly = words.some((word) => /^start(up|ups)?$/.test(word)) && !words.some((word) => /^smes?$/.test(word));
+  return words.length > 0 && !startUpOnly && words.every((word) => GENERIC_RULE_WORDS.has(word));
+}
+
 const fromFitStatus = (status: FitStatus): AreaStatus => (status === "met" ? "pass" : status === "fail" ? "fail" : "unknown");
 
 /**
@@ -177,23 +203,30 @@ export function deriveFitAreas(input: FitAreasInput): FitAreasResult {
 
   // The funder's own rules. A rule is supported only when the scoring found the business meets
   // it. Anything else stays unresolved: a specific rule is never assumed to be met.
-  const seen = new Set<string>();
+  const kept: string[] = [];
   const published = [
     ...input.rules.map((rule) => ({ rule, exclusion: false })),
     ...input.exclusions.map((rule) => ({ rule, exclusion: true })),
   ];
   for (const { rule, exclusion } of published) {
     const text = String(rule ?? "").replace(/\s+/g, " ").trim();
-    const key = tokens(text).sort().join(" ");
-    if (text.length < 4 || !key || seen.has(key)) continue;
-    seen.add(key);
+    if (text.length < 4 || tokens(text).length === 0 || kept.some((other) => sameRule(text, other))) continue;
+    kept.push(text);
     const supported = input.met.some((criterion) => sameCriterion(text, criterion)) && !input.missing.some((criterion) => sameCriterion(text, criterion));
     const area = exclusion ? "G03" : classifyRule(text);
     // A published award size is already judged by the funding check ("Award covers target").
     const fundingCheck = area === "G05" ? items.get("G05")!.find((item) => !item.rule) : undefined;
     add(area, {
       label: exclusion ? `Not open to: ${shortLabel(text)}` : shortLabel(text),
-      status: fundingCheck && AWARD_SIZE.test(text) ? fundingCheck.status : supported && !exclusion ? "pass" : "unknown",
+      status: exclusion
+        ? "unknown"
+        : fundingCheck && AWARD_SIZE.test(text)
+          ? fundingCheck.status
+          : supported
+            ? "pass"
+            : (area === "G01" || area === "G02") && restatesSummaryChecks(text)
+              ? rollUp(items.get(area)!.filter((item) => !item.rule))
+              : "unknown",
       rule: text,
     });
   }

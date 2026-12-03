@@ -47,12 +47,14 @@ export type GrantSummaryProps = {
   deadline: { date: string | null; note?: string | null; urgent?: boolean };
   score: number | null;
   checks: FitChecks | null;
+  /** Leave the key fit items out when the page shows the full area grid underneath. */
+  hideKeyItems?: boolean;
   /** The primary and secondary buttons. */
   actions: React.ReactNode;
 };
 
 /** The top of a grant page: what it is, the three facts, the fit checks and what to do next. */
-export function GrantSummary({ name, funder, funding, time, deadline, score, checks, actions }: GrantSummaryProps) {
+export function GrantSummary({ name, funder, funding, time, deadline, score, checks, hideKeyItems = false, actions }: GrantSummaryProps) {
   const summary = checks ? verdict(checks) : null;
   const metItems = checks?.keyItems.filter((item) => item.status === "met").length ?? 0;
   return (
@@ -96,6 +98,8 @@ export function GrantSummary({ name, funder, funding, time, deadline, score, che
             <CheckCard label="Funding" check={checks.funding} />
             <CheckCard label="Terms" check={checks.terms} />
           </ul>
+          {!hideKeyItems && (
+            <>
           <p className="mt-3 text-xs font-medium text-blue-700">
             Key fit items: {metItems} of {checks.keyItems.length} met
           </p>
@@ -108,6 +112,8 @@ export function GrantSummary({ name, funder, funding, time, deadline, score, che
               </li>
             ))}
           </ul>
+            </>
+          )}
         </div>
       )}
 

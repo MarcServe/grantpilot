@@ -99,4 +99,23 @@ assert.equal(total, 12);
 const sized = deriveFitAreas({ checks: checks(), rules: ["Funding up to £3 million", "Project costs must be between £100,000 and £500,000"], exclusions: [], met: [], missing: [], repayable: false });
 assert.deepEqual(area(sized, "G05").items.filter((item) => item.rule).map((item) => item.status), ["pass", "unknown"]);
 assert.match(area(sized, "G05").action ?? "", /Project costs/);
+// Seen on real grants: the same rule in two wordings is listed once, a rule that only restates
+// the summary checks takes their status, and a rule with a real condition stays to check.
+const real = deriveFitAreas({
+  checks: checks(),
+  rules: ["Applicant must be a UK business", "Open to UK businesses", "Applicant types: SME, Startup", "Regions: UK", "Includes startups and SMEs", "Applicant must be a regional tech accelerator", "UK registered businesses can apply", "Applicant must be a UK registered business"],
+  exclusions: [], met: [], missing: [], repayable: false,
+});
+const g01 = area(real, "G01").items.filter((item) => item.rule);
+assert.equal(g01.filter((item) => /UK business/i.test(item.rule!)).length, 1, "two wordings of one rule are listed once");
+assert.equal(g01.find((item) => /accelerator/.test(item.rule!))?.status, "unknown");
+assert.ok(g01.filter((item) => !/accelerator/.test(item.rule!)).every((item) => item.status === "pass"));
+assert.equal(area(real, "G01").status, "unknown");
+assert.match(real.nextActions[0], /regional tech accelerator/);
+// The same generic rule does not pass when the summary check it restates has not.
+const unsure = deriveFitAreas({ checks: checks({ "Organisation type": "check" }), rules: ["Open to UK businesses"], exclusions: [], met: [], missing: [], repayable: false });
+assert.equal(area(unsure, "G01").items.find((item) => item.rule)?.status, "unknown");
+// A stage condition is never met by association.
+const stage = deriveFitAreas({ checks: checks(), rules: ["Applicant must be a start-up", "Includes startups and SMEs"], exclusions: [], met: [], missing: [], repayable: false });
+assert.deepEqual(area(stage, "G02").items.filter((item) => item.rule).map((item) => item.status), ["unknown", "pass"]);
 console.log("fit areas: ok");
