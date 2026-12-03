@@ -15,6 +15,8 @@ import { PreparationChecklist } from "@/components/grants/preparation-checklist"
 import { notFound } from "next/navigation";
 import { GrantSection, GrantSummary, GrantTag, GrantTagKey } from "@/components/grants/grant-summary";
 import { deriveFitChecks, type FitCheckProfile } from "@/lib/fit-checks";
+import { deriveFitAreas, type FitAreasResult } from "@/lib/fit-areas";
+import { FitAreaGrid } from "@/components/grants/fit-area-grid";
 import { isOpenAllYear } from "@/lib/open-all-year-schemes";
 import { grantDeadlineDisplay } from "@/lib/grant-deadline-display";
 import Link from "next/link";
@@ -377,6 +379,26 @@ export default async function GrantDetailPage({
         })
       : null;
 
+  // The twelve fit areas, from the funder's published rules and the checks above.
+  let fitAreas: FitAreasResult | null = null;
+  if (summaryChecks && initialEligibilityResult) {
+    const { data: intelligenceRow } = await supabase
+      .from("grant_ai_intelligence")
+      .select("status, eligibility_criteria, hard_gates, exclusions")
+      .eq("grant_id", grant.id)
+      .maybeSingle();
+    const rulesReady = intelligenceRow?.status === "ready";
+    const list = (value: unknown) => (rulesReady && Array.isArray(value) ? value.map(String) : []);
+    fitAreas = deriveFitAreas({
+      checks: summaryChecks,
+      rules: [...list(intelligenceRow?.hard_gates), ...list(intelligenceRow?.eligibility_criteria)],
+      exclusions: list(intelligenceRow?.exclusions),
+      met: initialEligibilityResult.met ?? [],
+      missing: initialEligibilityResult.missing ?? [],
+      repayable: summaryChecks.repayable,
+    });
+  }
+
   return (
     <div className="mx-auto max-w-5xl min-w-0 overflow-hidden px-4 py-6 sm:p-6">
       {freshness.usable && !canOpenApplication && (
@@ -552,6 +574,8 @@ export default async function GrantDetailPage({
             </>
           }
         />
+
+        {fitAreas && <FitAreaGrid result={fitAreas} />}
 
         {(fitPreview?.targetSummary || grant.description || grant.objectives) && (
           <GrantSection title="What it funds" defaultOpen>

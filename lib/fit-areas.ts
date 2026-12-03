@@ -1,0 +1,243 @@
+import type { FitChecks, FitStatus } from "@/lib/fit-checks";
+
+/**
+ * The twelve fit areas a funding option is screened against, in three groups: does the company
+ * qualify, does the money work, and can the application be completed and its terms accepted.
+ *
+ * The structure follows the funding fit matrix supplied by ID8: each area rolls up from its
+ * individual checks, and the areas roll up into one decision. Statuses are screening results
+ * from the listing and the Business DNA, not confirmed eligibility:
+ *   pass    = what we hold supports it
+ *   unknown = not resolved yet, so it needs checking
+ *   fail    = a published rule or a stated need rules it out
+ *   na      = does not apply to this kind of funding
+ */
+export type AreaStatus = "pass" | "unknown" | "fail" | "na";
+export type FitAreaGroup = "company" | "money" | "application";
+export type FitAreaId = "G01" | "G02" | "G03" | "G04" | "G05" | "G06" | "G07" | "G08" | "G09" | "G10" | "G11" | "G12";
+
+export const FIT_AREA_GROUPS: Record<FitAreaGroup, string> = {
+  company: "Your company",
+  money: "The money",
+  application: "The application",
+};
+
+export const FIT_AREAS: Array<{ id: FitAreaId; name: string; group: FitAreaGroup; unresolved: string }> = [
+  { id: "G01", name: "Identity and location", group: "company", unresolved: "Check the funder accepts your legal form and where you are based." },
+  { id: "G02", name: "Trading, sector and size", group: "company", unresolved: "Check any limits on trading time, sector, staff or turnover." },
+  { id: "G03", name: "Checks and exclusions", group: "company", unresolved: "Check the funder's list of who cannot apply." },
+  { id: "G04", name: "Permitted spending", group: "money", unresolved: "Check that what you want to spend on is allowed." },
+  { id: "G05", name: "Funding amount", group: "money", unresolved: "Check how much one applicant can receive." },
+  { id: "G06", name: "Guarantees and security", group: "money", unresolved: "Check whether a personal guarantee or security is asked for." },
+  { id: "G07", name: "Match and upfront cash", group: "money", unresolved: "Check whether you must put in your own money or pay first and claim back." },
+  { id: "G08", name: "Deadline and timing", group: "money", unresolved: "Check the closing date and when the money would arrive." },
+  { id: "G09", name: "Revenue and affordability", group: "money", unresolved: "Check any revenue test and whether repayments are affordable." },
+  { id: "G10", name: "Complete application", group: "application", unresolved: "See what the form asks for and what documents you need." },
+  { id: "G11", name: "Terms and obligations", group: "application", unresolved: "Read the reporting, clawback and other conditions before accepting an award." },
+  { id: "G12", name: "Written confirmation", group: "application", unresolved: "Nothing is confirmed until the funder says so in writing." },
+];
+
+export type FitAreaItem = {
+  label: string;
+  status: AreaStatus;
+  /** The funder's own wording, when the check came from a published rule. */
+  rule?: string;
+};
+
+export type FitArea = {
+  id: FitAreaId;
+  name: string;
+  group: FitAreaGroup;
+  status: AreaStatus;
+  items: FitAreaItem[];
+  /** What to do about this area, when it is not a pass. */
+  action: string | null;
+};
+
+/**
+ * stop      = at least one area fails, so further work is wasted
+ * check     = nothing fails, but company or money areas are unresolved
+ * ready     = company and money areas are all supported; only the application itself remains
+ * confirmed = every area passes and the funder has confirmed in writing
+ */
+export type FitDecision = "stop" | "check" | "ready" | "confirmed";
+
+export type FitAreasResult = {
+  areas: FitArea[];
+  decision: FitDecision;
+  decisionReason: string;
+  counts: Record<AreaStatus, number>;
+  /** Up to three things to do next, most important first. */
+  nextActions: string[];
+};
+
+export type FitAreasInput = {
+  checks: FitChecks | null;
+  /** Rules read from the funder's listing: eligibility criteria and hard gates. */
+  rules: string[];
+  /** Who the funder says cannot apply. */
+  exclusions: string[];
+  /** Criteria the scoring found the business meets, and the ones it could not confirm. */
+  met: string[];
+  missing: string[];
+  /** True for loans and other repayable finance. */
+  repayable: boolean;
+};
+
+const CLASSIFIERS: Array<{ area: FitAreaId; pattern: RegExp }> = [
+  { area: "G01", pattern: /^applicant types?:|\baged? \d|years? of age|\bover 1[68]\b/i },
+  { area: "G02", pattern: /^sectors?:/i },
+  { area: "G06", pattern: /personal guarantee|\bsecurity\b|collateral|debenture|charge over/i },
+  { area: "G07", pattern: /match(ed)?[- ]fund|co-?fund|own contribution|\d{1,3}\s?% of (the )?(project|eligible|total) costs?|reimburs|in arrears|claim back|upfront|deposit/i },
+  { area: "G09", pattern: /\brepay|affordab|monthly revenue|minimum (revenue|turnover) of|credit (check|score|history|record)/i },
+  { area: "G11", pattern: /interest rate|\bfees?\b|reporting|monitoring|claw ?back|intellectual property|\bIP rights?\b|publicity|\baudit|terms and conditions|record[- ]keeping/i },
+  { area: "G10", pattern: /\bappl(y|ication)s?\b.*\b(form|portal|per|only|must be|submitted|reuse)|one application|submit|business plan|\bpitch\b|interview|letter of support|supporting documents?|proposal must be|expression of interest/i },
+  { area: "G08", pattern: /deadline|clos(es|ing) (on|date)|start (by|on|before|no later)|finish by|complete(d)? by|end by|duration|\b\d{1,2}\s?(-|to|and)\s?\d{1,2} months|within \d+ (months|weeks)/i },
+  { area: "G05", pattern: /[£€$]\s?\d|\b(gbp|eur|usd)\s?\d|costs? (must be )?(between|of at least|up to)|maximum (grant|award)|grant (size|value|amount)|funding (rate|range|amount)/i },
+  { area: "G03", pattern: /not eligible|ineligible|exclu|insolven|bankrupt|sanction|previous(ly)? (funded|received|awarded|submitted)|already (received|funded)|outstanding (payments?|debts?|compliance)|compliance issues|subsid(y|ies)|de minimis|state aid|good standing|conflict of interest|must not (be|have)|\bnon-[a-z]/i },
+  { area: "G04", pattern: /\bprojects?\b|activit|\bspend|used (for|to)|\bpurpose|focus(ed|es)? on|must (develop|deliver|demonstrate|involve|address|show)|\bthemes?\b|technology readiness|\bTRL\b|research|innovati|collaborat|consorti|\bpartners?\b|feasibility|prototype|clinical trial|subcontract/i },
+  { area: "G02", pattern: /\bSMEs?\b|\b(micro|small|medium)[- ]sized\b|\bsmall (business|compan)|start-?ups?|early[- ]stage|scale-?ups?|\btrading\b|turnover|\brevenue\b|employees?|\bstaff\b|headcount|years? (old|trading|established|in business)|\bsectors?\b|\bindustr(y|ies)\b|growth potential|\bsize\b|pre-revenue|full-time/i },
+  { area: "G01", pattern: /based in|located|registered|\b(UK|U\.K\.|United Kingdom|England|Scotland|Wales|Northern Ireland|Ireland|EU|Europe(an)?|US|USA)\b|\bregions?\b|\bcounty\b|council|borough|\bcompan(y|ies)\b|limited|charit(y|ies)|\bCIC\b|legal (entity|form|structure)|applicants? must be|public sector|non-profit|private sector|individuals?|organisations?|universit|residen(t|ce)/i },
+];
+
+/** Which fit area a published rule belongs to. Project scope is the fallback. */
+export function classifyRule(text: string): FitAreaId {
+  const rule = text.trim();
+  for (const { area, pattern } of CLASSIFIERS) if (pattern.test(rule)) return area;
+  return "G04";
+}
+
+const STOP_WORDS = new Set([
+  "must", "should", "will", "have", "with", "from", "that", "this", "their", "applicant", "applicants", "project", "projects",
+  "being", "been", "are", "the", "and", "for", "not", "any", "all", "its", "your", "business", "businesses", "company",
+  "in", "of", "to", "or", "be", "an", "is", "on", "by", "at", "as", "a",
+]);
+
+function tokens(text: string): string[] {
+  return [...new Set(text.toLowerCase().replace(/[^a-z0-9£€$%]+/g, " ").split(" ").filter((word) => word.length >= 2 && !STOP_WORDS.has(word)))];
+}
+
+/** True when a scored criterion is about the same thing as a published rule. */
+export function sameCriterion(rule: string, criterion: string): boolean {
+  const ruleTokens = tokens(rule);
+  if (ruleTokens.length === 0) return false;
+  const other = new Set(tokens(criterion));
+  const shared = ruleTokens.filter((word) => other.has(word)).length;
+  return shared >= 2 && shared / ruleTokens.length >= 0.6;
+}
+
+const fromFitStatus = (status: FitStatus): AreaStatus => (status === "met" ? "pass" : status === "fail" ? "fail" : "unknown");
+
+/**
+ * An area's status from its checks, following the matrix's roll-up: any fail fails the area,
+ * any unresolved check leaves it unresolved, and an area with no checks is unresolved unless
+ * it does not apply.
+ */
+export function rollUp(items: FitAreaItem[], applicable = true): AreaStatus {
+  if (!applicable) return "na";
+  const live = items.filter((item) => item.status !== "na");
+  if (items.length > 0 && live.length === 0) return "na";
+  if (live.length === 0) return "unknown";
+  if (live.some((item) => item.status === "fail")) return "fail";
+  if (live.some((item) => item.status === "unknown")) return "unknown";
+  return "pass";
+}
+
+function shortLabel(rule: string): string {
+  const text = rule.replace(/\s+/g, " ").trim().replace(/[.;]+$/, "");
+  return text.length > 90 ? `${text.slice(0, 87).trimEnd()}…` : text;
+}
+
+/** A statement of how much is on offer, as opposed to a limit on project costs. */
+const AWARD_SIZE = /^(funding|grants?|awards?|loans?|up to|maximum (grant|award|funding))\b[^.]*[£€$]\s?\d/i;
+
+/** Sort a grant's published rules and the business's fit checks into the twelve areas. */
+export function deriveFitAreas(input: FitAreasInput): FitAreasResult {
+  const items = new Map<FitAreaId, FitAreaItem[]>(FIT_AREAS.map((area) => [area.id, []]));
+  const add = (area: FitAreaId, item: FitAreaItem) => items.get(area)!.push(item);
+
+  // The checks already worked out for the summary card.
+  for (const item of input.checks?.keyItems ?? []) {
+    const status = fromFitStatus(item.status);
+    if (/area( served)?$/i.test(item.label) || item.label === "Organisation type") add("G01", { label: item.label, status });
+    else if (item.label === "Trading history" || item.label === "Size and revenue") add("G02", { label: item.label, status });
+    else if (item.label === "Permitted spending") add("G04", { label: item.label, status });
+    else if (item.label === "No match funding") add("G07", { label: item.label, status });
+    else if (item.label === "Deadline open" || item.label === "Open all year") add("G08", { label: item.label, status });
+    else if (item.label === "Not repayable") {
+      // Repayable finance is screened in the security and affordability areas below.
+    } else add("G05", { label: item.label, status });
+  }
+
+  // The company check already screens for published rules that exclude this business.
+  if (input.checks) {
+    const status = fromFitStatus(input.checks.company.status);
+    add("G03", { label: status === "pass" ? "No published rule excludes you" : input.checks.company.reason || "Rules on who can apply", status });
+  }
+
+  // The funder's own rules. A rule is supported only when the scoring found the business meets
+  // it. Anything else stays unresolved: a specific rule is never assumed to be met.
+  const seen = new Set<string>();
+  const published = [
+    ...input.rules.map((rule) => ({ rule, exclusion: false })),
+    ...input.exclusions.map((rule) => ({ rule, exclusion: true })),
+  ];
+  for (const { rule, exclusion } of published) {
+    const text = String(rule ?? "").replace(/\s+/g, " ").trim();
+    const key = tokens(text).sort().join(" ");
+    if (text.length < 4 || !key || seen.has(key)) continue;
+    seen.add(key);
+    const supported = input.met.some((criterion) => sameCriterion(text, criterion)) && !input.missing.some((criterion) => sameCriterion(text, criterion));
+    const area = exclusion ? "G03" : classifyRule(text);
+    // A published award size is already judged by the funding check ("Award covers target").
+    const fundingCheck = area === "G05" ? items.get("G05")!.find((item) => !item.rule) : undefined;
+    add(area, {
+      label: exclusion ? `Not open to: ${shortLabel(text)}` : shortLabel(text),
+      status: fundingCheck && AWARD_SIZE.test(text) ? fundingCheck.status : supported && !exclusion ? "pass" : "unknown",
+      rule: text,
+    });
+  }
+
+  if (input.repayable) {
+    add("G06", { label: "Personal guarantee or security", status: "unknown" });
+    add("G09", { label: "Repayments affordable", status: "unknown" });
+  }
+  add("G12", { label: "Written confirmation from the funder", status: "unknown" });
+
+  const areas: FitArea[] = FIT_AREAS.map((area) => {
+    const areaItems = items.get(area.id)!;
+    // Security and affordability only apply to repayable finance, unless a rule mentions them.
+    const applicable = !(["G06", "G09"].includes(area.id) && !input.repayable && areaItems.length === 0);
+    const status = rollUp(areaItems, applicable);
+    const failed = areaItems.find((item) => item.status === "fail");
+    // Lead with a published rule when there is one: it is more useful than a general prompt.
+    const open = areaItems.find((item) => item.status === "unknown" && item.rule) ?? areaItems.find((item) => item.status === "unknown");
+    const action =
+      status === "fail"
+        ? `Stops here: ${failed?.rule ?? failed?.label ?? area.name}`
+        : status === "unknown"
+          ? open?.rule
+            ? `Check this rule: ${shortLabel(open.rule)}`
+            : area.unresolved
+          : null;
+    return { id: area.id, name: area.name, group: area.group, status, items: areaItems, action };
+  });
+
+  const counts: Record<AreaStatus, number> = { pass: 0, unknown: 0, fail: 0, na: 0 };
+  for (const area of areas) counts[area.status] += 1;
+
+  const failedAreas = areas.filter((area) => area.status === "fail");
+  const openBeforeApplying = areas.filter((area) => area.status === "unknown" && area.group !== "application");
+  const decision: FitDecision = failedAreas.length > 0 ? "stop" : openBeforeApplying.length > 0 ? "check" : "ready";
+  const decisionReason =
+    decision === "stop"
+      ? `${failedAreas.map((area) => area.name).join(" and ")} ${failedAreas.length === 1 ? "rules" : "rule"} this out as things stand.`
+      : decision === "check"
+        ? `Nothing rules you out. ${openBeforeApplying.length} ${openBeforeApplying.length === 1 ? "area needs" : "areas need"} checking before you spend time applying.`
+        : "Your company and the money both fit. What is left is the application itself.";
+
+  const ordered = [...failedAreas, ...openBeforeApplying, ...areas.filter((area) => area.status === "unknown" && area.group === "application")];
+  const nextActions = ordered.map((area) => area.action).filter((action): action is string => Boolean(action)).slice(0, 3);
+
+  return { areas, decision, decisionReason, counts, nextActions };
+}
