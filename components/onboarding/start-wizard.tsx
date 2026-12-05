@@ -559,6 +559,12 @@ export function StartWizard({ existingWebsite, guest = false }: { existingWebsit
             Create my free account <ArrowRight className="h-5 w-5" aria-hidden="true" />
           </Link>
           <p className="mt-3 text-center text-xs text-muted-foreground">Your website and business details carry over. Nothing to type again.</p>
+          <p className="mt-2 text-center text-sm text-[#243a5a]">
+            Already have an account?{" "}
+            <Link href="/sign-in?redirect=%2Fonboarding" className="inline-flex min-h-11 items-center font-bold text-[#2167e8] hover:underline">
+              Log in
+            </Link>
+          </p>
         </section>
       )}
 
