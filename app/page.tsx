@@ -223,8 +223,9 @@ export default async function LandingPage() {
       </header>
 
       <main>
-        <section className="mx-auto flex max-w-[1480px] flex-col gap-8 px-4 pb-10 pt-6 sm:px-6 lg:flex-row lg:items-start lg:gap-10 lg:px-10 lg:pb-12 lg:pt-10">
-          <div className="order-2 w-full max-w-[610px] shrink-0 lg:order-1 lg:max-w-[min(100%,610px)] lg:basis-[min(610px,44%)]">
+        {/* Phones: animation, then the offer, then the feature list. Desktop: the offer on the left, with the animation and the feature list stacked on the right so the two columns end level. */}
+        <section className="mx-auto flex max-w-[1480px] flex-col gap-8 px-4 pb-10 pt-6 sm:px-6 lg:grid lg:grid-cols-[minmax(0,44fr)_minmax(0,56fr)] lg:grid-rows-[1fr_auto] lg:items-stretch lg:gap-x-10 lg:gap-y-8 lg:px-10 lg:pb-12 lg:pt-10">
+          <div className="order-2 w-full max-w-[610px] lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:max-w-none">
             <div className="inline-flex max-w-full items-start gap-2 rounded-xl bg-[#e8f0ff] px-3 py-2 text-[13px] font-bold leading-snug text-[#105fdf] sm:px-4 sm:text-[14px]">
               <Sparkles className="mt-0.5 h-4 w-4 shrink-0" />
               <span className="flex min-w-0 flex-col">
@@ -232,7 +233,7 @@ export default async function LandingPage() {
               </span>
             </div>
 
-            <h1 className="mt-7 text-[clamp(2.75rem,11vw,4.6rem)] font-black leading-[1.04] tracking-normal text-[#071a3a] sm:mt-8 lg:text-[76px]">
+            <h1 className="mt-7 text-[clamp(2.75rem,11vw,4.6rem)] font-black leading-[1.04] tracking-normal text-[#071a3a] sm:mt-8 lg:text-[56px] xl:text-[76px]">
               Short on time?
             </h1>
 
@@ -255,25 +256,25 @@ export default async function LandingPage() {
               </a>
             </div>
 
-            <div className="mt-8 grid max-w-[720px] grid-cols-2 gap-4 text-[13px] font-bold text-[#09224a] min-[560px]:grid-cols-3 sm:mt-10 sm:gap-5">
-              <Feature icon={Bot} title="Business" detail="DNA" />
-              <Feature icon={Search} title="AI Grant" detail="Discovery" />
-              <Feature icon={Target} title="Eligibility" detail="Scoring" />
-              <Feature icon={Sparkles} title="AI Match" detail="Insights" />
-              <Feature
-                icon={FileCheck2}
-                title="Application"
-                detail="Preparation"
-              />
-              <Feature icon={Send} title="Daily Email" detail="& WhatsApp" />
-              <Feature icon={Bell} title="Deadline" detail="Reminders" />
-            </div>
           </div>
 
-          <div className="order-1 mx-auto min-w-0 w-full max-w-[640px] flex-1 rounded-2xl border border-[#e2ebf6] bg-white p-3 shadow-[0_18px_45px_rgba(7,26,58,0.07)] sm:p-8 lg:order-2 lg:mx-0 lg:mt-30 lg:max-w-none lg:rounded-2xl lg:p-8">
-            <div className="flex justify-center lg:justify-start">
-              <HeroMotionVideo className="h-auto max-h-[220px] w-full max-w-[560px] object-contain lg:max-h-[min(260px,28vw)] lg:max-w-full" />
+          <div className="order-1 mx-auto min-w-0 w-full max-w-[640px] rounded-2xl border border-[#e2ebf6] bg-white p-3 shadow-[0_18px_45px_rgba(7,26,58,0.07)] sm:p-8 lg:mx-0 lg:max-w-none lg:rounded-2xl lg:p-8 lg:col-start-2 lg:row-start-1 lg:mt-6 lg:flex lg:items-center lg:justify-center">
+            <div className="flex justify-center">
+              <HeroMotionVideo className="h-auto max-h-[220px] w-full max-w-[560px] object-contain lg:max-h-[min(400px,30vw)] lg:max-w-full" />
             </div>
+          </div>
+          <div className="order-3 grid w-full max-w-[720px] grid-cols-2 gap-4 text-[13px] font-bold text-[#09224a] min-[560px]:grid-cols-3 sm:gap-5 lg:col-start-2 lg:row-start-2 lg:max-w-none lg:rounded-2xl lg:border lg:border-[#e2ebf6] lg:bg-white lg:p-6 xl:grid-cols-4">
+            <Feature icon={Bot} title="Business" detail="DNA" />
+            <Feature icon={Search} title="AI Grant" detail="Discovery" />
+            <Feature icon={Target} title="Eligibility" detail="Scoring" />
+            <Feature icon={Sparkles} title="AI Match" detail="Insights" />
+            <Feature
+              icon={FileCheck2}
+              title="Application"
+              detail="Preparation"
+            />
+            <Feature icon={Send} title="Daily Email" detail="& WhatsApp" />
+            <Feature icon={Bell} title="Deadline" detail="Reminders" />
           </div>
         </section>
 
