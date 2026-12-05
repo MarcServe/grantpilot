@@ -14,7 +14,10 @@ import { Loader2 } from "lucide-react";
 export function SignInForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirect = searchParams?.get("redirect") ?? "/dashboard";
+  // Only same-site paths are followed after sign-in.
+  const requested = searchParams?.get("redirect") ?? "";
+  const hasRedirect = requested.startsWith("/") && !requested.startsWith("//");
+  const redirect = hasRedirect ? requested : "/dashboard";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -100,7 +103,7 @@ export function SignInForm() {
             </Button>
             <p className="text-sm text-muted-foreground">
               Don&apos;t have an account?{" "}
-              <Link href="/sign-up" className="font-medium text-primary hover:underline">
+              <Link href={hasRedirect ? `/sign-up?redirect=${encodeURIComponent(redirect)}` : "/sign-up"} className="font-medium text-primary hover:underline">
                 Sign up
               </Link>
             </p>

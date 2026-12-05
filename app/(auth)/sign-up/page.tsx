@@ -34,6 +34,7 @@ function SignUpForm() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [alreadyRegistered, setAlreadyRegistered] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -41,7 +42,7 @@ function SignUpForm() {
     setLoading(true);
 
     const supabase = createClient();
-    const { error: signUpError } = await supabase.auth.signUp({
+    const { data, error: signUpError } = await supabase.auth.signUp({
       email,
       password,
       options: {
@@ -58,8 +59,57 @@ function SignUpForm() {
       return;
     }
 
+    // For an email that already has an account, the sign-up call reports success but creates
+    // nothing and sends no email: the returned user has no identities. Saying "check your
+    // email" there leaves the person waiting for a message that never comes.
+    if (data.user && (data.user.identities?.length ?? 0) === 0) {
+      setAlreadyRegistered(true);
+      setLoading(false);
+      return;
+    }
+    // When email confirmation is off the account is signed in straight away.
+    if (data.session) {
+      router.push(claimPath);
+      router.refresh();
+      return;
+    }
+
     setSuccess(true);
     setLoading(false);
+  }
+
+  if (alreadyRegistered) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background px-4">
+        <Card className="w-full max-w-md">
+          <CardHeader className="space-y-2 text-center">
+            <div className="mx-auto mb-2 flex justify-center">
+              <Image src="/logogc.png" alt="GrantsCopilot Logo" width={480} height={120} className="h-40 w-auto object-contain" priority />
+            </div>
+            <CardTitle className="text-2xl">You already have an account</CardTitle>
+            <CardDescription>
+              <strong>{email}</strong> is already registered. Sign in to carry on where you left off.
+            </CardDescription>
+          </CardHeader>
+          <CardFooter className="flex flex-col gap-3">
+            <Button className="w-full" onClick={() => router.push(signInHref)}>
+              Sign in
+            </Button>
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={() => {
+                setAlreadyRegistered(false);
+                setEmail("");
+                setPassword("");
+              }}
+            >
+              Use a different email
+            </Button>
+          </CardFooter>
+        </Card>
+      </div>
+    );
   }
 
   if (success) {
@@ -86,7 +136,7 @@ function SignUpForm() {
             </CardDescription>
           </CardHeader>
           <CardFooter>
-            <Button variant="outline" className="w-full" onClick={() => router.push("/sign-in")}>
+            <Button variant="outline" className="w-full" onClick={() => router.push(signInHref)}>
               Back to Sign In
             </Button>
           </CardFooter>
