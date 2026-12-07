@@ -263,19 +263,13 @@ export default async function LandingPage() {
               <HeroMotionVideo className="h-auto max-h-[220px] w-full max-w-[560px] object-contain lg:max-h-[min(400px,30vw)] lg:max-w-full" />
             </div>
           </div>
-          <div className="order-3 grid w-full max-w-[720px] grid-cols-2 gap-4 text-[13px] font-bold text-[#09224a] min-[560px]:grid-cols-3 sm:gap-5 lg:col-start-2 lg:row-start-2 lg:max-w-none lg:rounded-2xl lg:border lg:border-[#e2ebf6] lg:bg-white lg:p-6 xl:grid-cols-4">
-            <Feature icon={Bot} title="Business" detail="DNA" />
-            <Feature icon={Search} title="AI Grant" detail="Discovery" />
-            <Feature icon={Target} title="Eligibility" detail="Scoring" />
-            <Feature icon={Sparkles} title="AI Match" detail="Insights" />
-            <Feature
-              icon={FileCheck2}
-              title="Application"
-              detail="Preparation"
-            />
-            <Feature icon={Send} title="Daily Email" detail="& WhatsApp" />
-            <Feature icon={Bell} title="Deadline" detail="Reminders" />
-          </div>
+          {/* What a business gets, in numbers, in place of a list of features. */}
+          <dl className="order-3 grid w-full max-w-[720px] grid-cols-2 gap-3 lg:col-start-2 lg:row-start-2 lg:max-w-none xl:grid-cols-4">
+            <Proof figure="30 mins" label="From funding to a prepared application" />
+            <Proof figure="4,000+" label="Funding options matched in one click" />
+            <Proof figure="Top 3" label="Your quickest matches, not a list of hundreds" />
+            <Proof figure="12 checks" label="Company, money and terms screened before you apply" />
+          </dl>
         </section>
 
         <section id="get-started" className="mx-auto max-w-[1480px] px-4 py-8 sm:px-6 sm:py-10 lg:px-10" aria-labelledby="thirty-mins-title">
@@ -844,22 +838,11 @@ function DashboardPreview() {
   );
 }
 
-function Feature({
-  icon: Icon,
-  title,
-  detail,
-}: {
-  icon: typeof Sparkles;
-  title: string;
-  detail: string;
-}) {
+function Proof({ figure, label }: { figure: string; label: string }) {
   return (
-    <div className="flex items-center gap-3">
-      <Icon className="h-6 w-6 shrink-0 text-[#2167e8]" />
-      <div className="leading-tight">
-        <div>{title}</div>
-        <div>{detail}</div>
-      </div>
+    <div className="flex min-w-0 flex-col-reverse justify-end rounded-2xl border border-[#e2ebf6] bg-white p-4 shadow-[0_12px_30px_rgba(7,26,58,0.05)]">
+      <dt className="mt-1 text-[13px] font-semibold leading-snug text-[#51627d]">{label}</dt>
+      <dd className="whitespace-nowrap text-[clamp(1.35rem,1.9vw,1.85rem)] font-black leading-none tracking-tight text-[#2167e8]">{figure}</dd>
     </div>
   );
 }

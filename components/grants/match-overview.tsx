@@ -69,8 +69,8 @@ export const PICK_COPY: Record<TopPickKind, { label: string; help: string }> = {
     help: "Closest purpose fit: your business and the grant's aims.",
   },
   also: {
-    label: "Strong match",
-    help: "Another close purpose fit worth a look.",
+    label: "Next best fit",
+    help: "The next-highest fit score after your other picks.",
   },
 };
 

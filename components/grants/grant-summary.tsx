@@ -117,7 +117,7 @@ export function GrantSummary({ name, funder, funding, time, deadline, score, che
         </div>
       )}
 
-      <div className="mt-5 flex flex-col gap-2 border-t pt-4 sm:flex-row sm:flex-wrap sm:items-center">{actions}</div>
+      <div className="mt-5 flex flex-col gap-2 border-t pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">{actions}</div>
     </section>
   );
 }

@@ -33,7 +33,14 @@ const PICK_LABEL: Record<OnboardingMatch["kind"], string> = {
   quickest: "Quickest application",
   local: "Best local match",
   fit: "Best fit",
-  also: "Strong match",
+  also: "Next best fit",
+};
+/** Why a grant earned its label, so no label is a mystery. */
+const PICK_WHY: Record<OnboardingMatch["kind"], string> = {
+  quickest: "Least preparation time of your matches",
+  local: "Tied to your own area",
+  fit: "Highest fit score for what you want funding for",
+  also: "Second-highest fit score",
 };
 
 /** Asked for by hand when the website says too little (or there is no website). */
@@ -440,9 +447,23 @@ export function StartWizard({ existingWebsite, guest = false }: { existingWebsit
 
       {stage === "review" && (
         <section className="rounded-2xl border bg-card p-5 shadow-sm sm:p-7">
-          <h1 className="text-2xl font-bold tracking-tight text-[#071a3a] sm:text-3xl">
-            {manual ? "Tell us about your business" : "Here's what we found"}
-          </h1>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <h1 className="text-2xl font-bold tracking-tight text-[#071a3a] sm:text-3xl">
+              {manual ? "Tell us about your business" : "Here's what we found"}
+            </h1>
+            {/* The details below are already filled in, so the way forward sits at the top. */}
+            {!manual && (
+              <button
+                type="button"
+                onClick={saveDna}
+                disabled={saving}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#2167e8] px-5 text-sm font-bold text-white hover:bg-[#1a56c9] disabled:opacity-60"
+              >
+                {saving ? <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <ArrowRight className="h-5 w-5" aria-hidden="true" />}
+                {saving ? "Saving" : guest ? "Show my matches" : "Find my funding"}
+              </button>
+            )}
+          </div>
           <p className="mt-1 text-muted-foreground">
             {manual
               ? website.trim()
@@ -581,6 +602,7 @@ export function StartWizard({ existingWebsite, guest = false }: { existingWebsit
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <span className="text-xs font-bold text-[#2167e8]">{PICK_LABEL[match.kind]}</span>
+                          <span className="ml-1.5 text-xs text-muted-foreground">{PICK_WHY[match.kind]}</span>
                           <h2 className="text-base font-bold leading-snug text-[#071a3a] [overflow-wrap:anywhere]">{match.name}</h2>
                           <p className="text-sm text-muted-foreground">{match.funder}</p>
                         </div>
