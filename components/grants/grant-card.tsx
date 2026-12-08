@@ -18,6 +18,8 @@ interface GrantCardProps {
   openAllYear?: boolean;
   /** No closing date found yet: the card asks the reader to check it with the funder. */
   dateUnconfirmed?: boolean;
+  /** Closed before its stored deadline (or its page removed): show "Closed", not the date. */
+  closedEarly?: boolean;
   sectors: string[];
   regions: string[];
   applicantTypes?: string[];
@@ -58,6 +60,21 @@ function stateLabel(status?: GrantUserState | null, isSaved?: boolean): string |
   return null;
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * "30 Jun 2027". Built by hand rather than with toLocaleDateString, whose output differs between
+ * the server and the browser ("30 Jun 27" vs "30 Jun ’27") and breaks hydration.
+ */
+function cardDate(value: string): string | null {
+  // Read the calendar date as stored ("2027-06-30T00:00:00"): converting through a Date would
+  // shift it by the time zone and show the day before.
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  if (!match) return null;
+  const [, year, month, day] = match;
+  return `${Number(day)} ${MONTHS[Number(month) - 1] ?? ""} ${year}`.replace("  ", " ");
+}
+
 export function GrantCard({
   id,
   name,
@@ -66,6 +83,8 @@ export function GrantCard({
   deadline,
   openAllYear,
   dateUnconfirmed,
+  closedEarly,
+  urlStatus,
   sectors,
   regions,
   applicantTypes,
@@ -85,12 +104,14 @@ export function GrantCard({
     .replace(/ · verify terms$/, "")
     .replace(/^Listed /, "")
     .replace(/GBP\s?/, "£");
-  const deadlineText = deadline
-    ? new Date(deadline).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "2-digit" })
+  const deadlineText = closedEarly
+    ? "Closed"
+    : deadline
+    ? cardDate(deadline)
     : openAllYear
       ? "Open all year"
       : dateUnconfirmed
-        ? "Not confirmed"
+        ? "Set by funder"
         : null;
   const urgent = urgencyLevel === "HIGH" || urgencyLevel === "MEDIUM";
   const href = `/grants/${id}?from=grants`;
@@ -144,14 +165,14 @@ export function GrantCard({
         {[
           { label: "Funding", value: funding || null },
           { label: "Time to apply", value: effort?.estimatedTimeLabel ? `~${effort.estimatedTimeLabel}` : null },
-          { label: "Deadline", value: deadlineText, note: urgent ? urgencyLabel : dateUnconfirmed && !deadline ? "Check with the funder" : null },
+          { label: "Deadline", value: deadlineText, note: urgent ? urgencyLabel : closedEarly ? (urlStatus === "dead" ? "Funder page removed" : "Closed by the funder") : dateUnconfirmed && !deadline ? "See their website" : null },
         ].filter((fact) => fact.value).map((fact) => (
-          <div key={fact.label} className={`min-w-0 rounded-lg px-2.5 py-2 ${fact.label === "Deadline" && (urgent || (dateUnconfirmed && !deadline)) ? "bg-amber-50" : "bg-[#f4f8ff]"}`}>
+          <div key={fact.label} className={`min-w-0 rounded-lg px-2.5 py-2 ${fact.label === "Deadline" && urgent ? "bg-amber-50" : "bg-[#f4f8ff]"}`}>
             <dt className="text-[11px] font-medium text-muted-foreground">{fact.label}</dt>
             <dd className="truncate font-bold text-[#071a3a]" title={fact.value ?? undefined}>
               {fact.value ?? ""}
             </dd>
-            {fact.note && <dd className="truncate text-[11px] font-semibold text-amber-800">{fact.note}</dd>}
+            {fact.note && <dd className={`truncate text-[11px] font-semibold ${urgent ? "text-amber-800" : "text-blue-700"}`}>{fact.note}</dd>}
           </div>
         ))}
       </dl>

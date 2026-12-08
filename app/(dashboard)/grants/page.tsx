@@ -65,14 +65,6 @@ type GrantListRow = {
   fundingValueEvidence?: string | null;
 };
 
-function latestDate(values: (string | null)[]): string | null {
-  return values.reduce<string | null>((latest, value) => {
-    if (!value) return latest;
-    if (!latest) return value;
-    return new Date(value).getTime() > new Date(latest).getTime() ? value : latest;
-  }, null);
-}
-
 function firstParam(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
@@ -120,8 +112,6 @@ export default async function GrantsPage({
 
   const startOfToday = new Date();
   startOfToday.setHours(0, 0, 0, 0);
-  const startOfWeek = new Date();
-  startOfWeek.setDate(startOfWeek.getDate() - 7);
 
   const profile = org.profiles?.[0];
   const hasProfile = !!profile;
@@ -150,23 +140,11 @@ export default async function GrantsPage({
     }
   }
 
-  const grantsOverviewCacheKey = "grants-overview:v1";
-  const [
-    latestCreatedResult,
-    latestUpdatedResult,
-    newTodayResult,
-    newThisWeekResult,
-    funderOptionsResult,
-  ] = await getServerCache(
-    grantsOverviewCacheKey,
+  // Library totals (new this week, archive size) are admin information, not shown here.
+  const funderOptionsResult = await getServerCache(
+    "grants-funder-options:v1",
     { ttlMs: GRANTS_PUBLIC_CACHE_TTL_MS, maxEntries: 10 },
-    () => Promise.all([
-      supabase.from("Grant").select("createdAt").order("createdAt", { ascending: false }).limit(1).maybeSingle(),
-      supabase.from("Grant").select("updatedAt, createdAt").order("updatedAt", { ascending: false }).limit(1).maybeSingle(),
-      supabase.from("Grant").select("id", { count: "exact", head: true }).gte("createdAt", startOfToday.toISOString()),
-      supabase.from("Grant").select("id", { count: "exact", head: true }).gte("createdAt", startOfWeek.toISOString()),
-      supabase.from("Grant").select("funder").order("funder", { ascending: true }).limit(500),
-    ])
+    async () => supabase.from("Grant").select("funder").order("funder", { ascending: true }).limit(500),
   );
 
   // deadlineType: "rolling" marks a grant checked as open all year, which isOpenAllYear reads.
@@ -285,20 +263,6 @@ export default async function GrantsPage({
     ? unconfirmedAll.slice(offset, offset + pageSize)
     : collapseDuplicates(candidateShelf).slice(0, pageSize);
 
-  const latestCreatedAt = latestDate([
-    (latestCreatedResult.data as { createdAt?: string; created_at?: string } | null)?.createdAt ??
-      (latestCreatedResult.data as { created_at?: string } | null)?.created_at ??
-      null,
-  ]);
-  const latestRefreshAt = latestDate([
-    (latestUpdatedResult.data as { updatedAt?: string; updated_at?: string; createdAt?: string; created_at?: string } | null)?.updatedAt ??
-      (latestUpdatedResult.data as { updated_at?: string; createdAt?: string; created_at?: string } | null)?.updated_at ??
-      (latestUpdatedResult.data as { createdAt?: string; created_at?: string } | null)?.createdAt ??
-      (latestUpdatedResult.data as { created_at?: string } | null)?.created_at ??
-      null,
-  ]);
-  const newTodayCount = newTodayResult.count ?? 0;
-  const newThisWeekCount = newThisWeekResult.count ?? 0;
   const totalItems = shelf === "unconfirmed" ? unconfirmedAll.length : totalGrantCount ?? grants.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   const funderOptions = Array.from(
@@ -336,9 +300,9 @@ export default async function GrantsPage({
           <h1 className="text-2xl font-bold tracking-tight text-[#071a3a]">Grant Library</h1>
           <p className="mt-1 text-muted-foreground">
             {shelf === "expired"
-              ? "Closed and unavailable opportunities."
+              ? "Past opportunities, kept for reference."
               : shelf === "unconfirmed"
-                ? "Grants whose closing date we could not confirm. They may still be open: check the date with the funder before you apply."
+                ? "Opportunities where the funder sets or updates the closing date on their own website. Check it there before you apply."
                 : "Every open grant we hold, with a closing date still ahead."}
           </p>
         </div>
@@ -350,19 +314,6 @@ export default async function GrantsPage({
             Apply by link
           </Link>
         </div>
-      </div>
-
-      <div className="mb-5 grid grid-cols-3 gap-2 sm:gap-3">
-        {[
-          { label: shelf === "expired" ? "In the archive" : shelf === "unconfirmed" ? "Date not confirmed" : "Open grants", value: totalItems.toLocaleString("en-GB") },
-          { label: "New this week", value: newThisWeekCount.toLocaleString("en-GB") },
-          { label: "New today", value: newTodayCount.toLocaleString("en-GB") },
-        ].map((stat) => (
-          <div key={stat.label} className="min-w-0 rounded-2xl border bg-card p-3 sm:p-4">
-            <div className="truncate text-xs font-medium text-muted-foreground sm:text-sm">{stat.label}</div>
-            <div className="text-xl font-bold tracking-tight text-[#071a3a] sm:text-2xl">{stat.value}</div>
-          </div>
-        ))}
       </div>
 
       <div className="mb-4 inline-flex rounded-xl border bg-card p-1 text-sm font-semibold" role="tablist" aria-label="Which grants to show">
@@ -388,7 +339,7 @@ export default async function GrantsPage({
           aria-selected={shelf === "unconfirmed"}
           className={`rounded-lg px-4 py-1.5 ${shelf === "unconfirmed" ? "bg-blue-600 text-white" : "text-[#243a5a] hover:bg-muted"}`}
         >
-          Date not confirmed
+          Funder-set dates
         </Link>
       </div>
 
@@ -405,6 +356,9 @@ export default async function GrantsPage({
             deadline: g.deadline ?? null,
             openAllYear: shelf === "active" && isOpenAllYear(g),
             dateUnconfirmed: shelf === "unconfirmed",
+            // A grant on the Closed shelf whose stored deadline is still ahead was closed early by
+            // the funder (or its page removed): show that, not a future date that reads as open.
+            closedEarly: shelf === "expired" && Boolean(g.deadline) && new Date(g.deadline as string) >= startOfToday,
             sectors: g.sectors ?? [],
             regions: g.regions ?? [],
             applicantTypes: g.applicantTypes ?? [],
