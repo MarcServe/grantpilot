@@ -135,6 +135,8 @@ function valueBackedByQuote(value: string, quote: string): boolean {
   return numbers.every((number) => quoteText.includes(number.replace(/,/g, "").replace(/\.$/, "")));
 }
 
+const NO_MATCH = /\b(?:cost sharing or matching requirement|match(?:ing)? funding(?: requirement)?)\s*:\s*no\b|\bno (?:cost sharing|match(?:ing)? funding)\b/i;
+
 const SUMMARY_STOP = new Set(["must", "will", "the", "and", "for", "are", "not", "can", "you", "your", "this", "that", "with", "from", "have", "been", "applicant", "applicants", "project", "projects", "grant", "funding", "fund", "eligible", "apply"]);
 
 /** A rule's short summary must be about what its quote says: most of its words are in the quote. */
@@ -181,7 +183,9 @@ export function verifyFitReading(
     const quote = clean(entry.quote, 400);
     if (!value) continue;
     if (!onPage(quote, pageText)) { dropped.push({ what: `${key}: ${value}`, why: "quote not on the page" }); continue; }
-    if (!valueBackedByQuote(value, quote)) { dropped.push({ what: `${key}: ${value}`, why: "value not shown in the quote" }); continue; }
+    // "Cost sharing or matching requirement: No" (Grants.gov) states a 0% share without the digit.
+    const noMatchStated = key === "matchFunding" && Number(entry.percent) === 0 && NO_MATCH.test(quote);
+    if (!noMatchStated && !valueBackedByQuote(value, quote)) { dropped.push({ what: `${key}: ${value}`, why: "value not shown in the quote" }); continue; }
     const term: FitTerm = { value, quote };
     const allowed = KINDS[key];
     if (allowed) {

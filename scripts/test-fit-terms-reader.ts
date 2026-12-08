@@ -43,4 +43,19 @@ if (!("rejected" in reading)) {
 }
 assert.ok("rejected" in verifyFitReading({ rules: [] }, page, { name: "Creative Export Voucher" }, "u"));
 assert.equal(parseFitReading({ version: 99, rules: [], terms: {} }), null);
+
+// A Grants.gov record's "Cost sharing or matching requirement: No." is a stated 0% share.
+const record = "Opportunity title: Small Business Innovation Research.\nCost sharing or matching requirement: No.\nAward ceiling: $305,000.";
+const noMatch = verifyFitReading(
+  { terms: { matchFunding: { value: "No", percent: 0, quote: "Cost sharing or matching requirement: No." }, fees: { value: "2% fee", quote: "Award ceiling: $305,000." } } },
+  record,
+  { name: "Small Business Innovation Research" },
+  "u",
+);
+assert.ok(!("rejected" in noMatch));
+if (!("rejected" in noMatch)) {
+  assert.equal(noMatch.terms.matchFunding?.percent, 0);
+  // Only the no-match wording is excused: other values still need their numbers in the quote.
+  assert.equal(noMatch.terms.fees, undefined);
+}
 console.log("fit terms reader: ok");
