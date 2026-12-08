@@ -1,4 +1,5 @@
 import type { FitChecks, FitStatus } from "@/lib/fit-checks";
+import type { FitReading } from "@/lib/fit-terms-reader";
 
 /**
  * The twelve fit areas a funding option is screened against, in three groups: does the company
@@ -60,12 +61,16 @@ export type FitAreaItem = {
   profileField?: string;
   /** What to do, when the check itself says it better than the area's general prompt. */
   advice?: string;
+  /** Information from the funder's page (a date, an amount, a document list): shown, never judged. */
+  info?: boolean;
 };
 
 export type FitItemResolve = "answer" | "profile" | "none";
 
 export type FitNextAction = {
   text: string;
+  /** The area it belongs to, so the question can be worded for it. */
+  area?: FitAreaId;
   how: FitItemResolve;
   key?: string;
   exclusion?: boolean;
@@ -151,7 +156,22 @@ export type FitAreasInput = {
   profile?: Record<string, unknown> | null;
   /** The grant's closing date and text, for the business's own terms (timing, guarantees, cash). */
   grant?: { deadline?: string | Date | null; text?: string | null; openAllYear?: boolean } | null;
+  /** Rules and terms read from the funder's own page, with the sentence each came from. */
+  reading?: FitReading | null;
 };
+
+/** Areas whose funder rules are information to read, not questions about the business. */
+const INFO_AREAS = new Set<FitAreaId>(["G05", "G08", "G10", "G11", "G12"]);
+
+/** The most a business said it can put in itself, as a share of costs, or null when unknown. */
+function coFundingCeiling(capacity: unknown): number | null {
+  const text = String(capacity ?? "").toLowerCase();
+  if (!text || /not sure|in-kind/.test(text)) return null;
+  if (/none/.test(text)) return 0;
+  if (/50%\+/.test(text)) return 100;
+  const numbers = text.match(/\d+/g)?.map(Number) ?? [];
+  return numbers.length ? Math.max(...numbers) : null;
+}
 
 const DAY = 86_400_000;
 /** Decisions and payment commonly take this long after a call closes. */
@@ -177,25 +197,43 @@ const NO_GUARANTEE = /\b(?:no|without(?: a| any)?|not (?:need|require)(?: a| any
  */
 function termItems(input: FitAreasInput): Array<{ area: FitAreaId; item: Omit<FitAreaItem, "how"> & { how: FitItemResolve } }> {
   const profile = input.profile;
-  if (!profile) return [];
+  const terms = input.reading?.terms ?? {};
   const text = String(input.grant?.text ?? "");
   const out: Array<{ area: FitAreaId; item: Omit<FitAreaItem, "how"> & { how: FitItemResolve } }> = [];
+  const info = (area: FitAreaId, label: string, quote: string) => out.push({ area, item: { label: `${label}: ${shortLabel(quote)}`, rule: quote, status: "unknown", how: "none", info: true } });
 
-  // Timing: the money has to arrive by the business's date.
+  // What the funder's page says about the application and its obligations: shown as written.
+  if (terms.documents) info("G10", "Documents", terms.documents.quote);
+  if (terms.fees) info("G11", "Fees", terms.fees.quote);
+  if (terms.reporting) info("G11", "Reporting", terms.reporting.quote);
+  if (terms.clawback) info("G11", "Clawback", terms.clawback.quote);
+  if (terms.interestRate) info("G09", "Interest", terms.interestRate.quote);
+  if (terms.repaymentTerm) info("G09", "Repayment", terms.repaymentTerm.quote);
+  if (!profile) return out;
+
+  // Timing: the money has to arrive by the business's date. The funder's own decision and
+  // payment times are used when its page states them.
   const neededBy = asDate(profile.fundingNeededBy);
   const closes = asDate(input.grant?.deadline);
+  const decisionDays = terms.decisionTime?.days;
+  const paymentDays = terms.paymentTime?.days;
+  const statedLead = decisionDays != null || paymentDays != null;
+  const leadDays = statedLead ? (decisionDays ?? 30) + (paymentDays ?? 30) : PAYMENT_LEAD_DAYS;
+  const leadSource = statedLead
+    ? [terms.decisionTime && `decisions take ${terms.decisionTime.value}`, terms.paymentTime && `payment ${terms.paymentTime.value}`].filter(Boolean).join(", ")
+    : "decisions and payment often take 2 to 4 months";
   if (!neededBy) {
     out.push({ area: "G08", item: { label: "When you need the money", status: "unknown", how: "profile", profileStep: 4, profileField: "fundingNeededBy" } });
   } else if (closes && closes.getTime() > neededBy.getTime()) {
     out.push({ area: "G08", item: { label: `Closes ${shortDate(closes)}, after the ${shortDate(neededBy)} you need the money by`, status: "fail", how: "none" } });
-  } else if (closes && (neededBy.getTime() - closes.getTime()) / DAY >= PAYMENT_LEAD_DAYS) {
-    out.push({ area: "G08", item: { label: `Closes ${shortDate(closes)}, leaving time for a decision and payment before ${shortDate(neededBy)}`, status: "pass", how: "none" } });
+  } else if (closes && (neededBy.getTime() - closes.getTime()) / DAY >= leadDays) {
+    out.push({ area: "G08", item: { label: `Closes ${shortDate(closes)}, leaving time before ${shortDate(neededBy)} (${leadSource})`, status: "pass", how: "none" } });
   } else {
     out.push({
       area: "G08",
       item: {
         label: closes
-          ? `Closes ${shortDate(closes)}. Decisions and payment often take 2 to 4 months, so the money may arrive after ${shortDate(neededBy)}. Ask the funder when awards are paid.`
+          ? `Closes ${shortDate(closes)}, and ${leadSource}, so the money may arrive after ${shortDate(neededBy)}. Ask the funder when awards are paid.`
           : `Ask the funder how long decisions and payment take: you need the money by ${shortDate(neededBy)}.`,
         status: "unknown",
         how: "none",
@@ -203,18 +241,21 @@ function termItems(input: FitAreasInput): Array<{ area: FitAreaId; item: Omit<Fi
     });
   }
 
-  // Guarantees: only where the funding is repayable or the listing raises it.
-  if (input.repayable || ASKS_GUARANTEE.test(text)) {
+  // Guarantees: only where the funding is repayable or the funder raises them.
+  const pg = terms.personalGuarantee?.kind;
+  const asksGuarantee = pg === "required" || (pg == null && ASKS_GUARANTEE.test(text) && !NO_GUARANTEE.test(text));
+  const noGuarantee = pg === "not_required" || (pg == null && NO_GUARANTEE.test(text));
+  if (input.repayable || pg != null || ASKS_GUARANTEE.test(text)) {
     const choice = String(profile.personalGuarantee ?? "").trim();
-    if (!choice) {
+    if (noGuarantee) {
+      out.push({ area: "G06", item: { label: "No personal guarantee is needed", rule: terms.personalGuarantee?.quote, status: "pass", how: "none" } });
+    } else if (!choice) {
       out.push({ area: "G06", item: { label: "Whether you would give a personal guarantee", status: "unknown", how: "profile", profileStep: 4, profileField: "personalGuarantee" } });
-    } else if (NO_GUARANTEE.test(text)) {
-      out.push({ area: "G06", item: { label: "The listing says no personal guarantee is needed", status: "pass", how: "none" } });
     } else if (/^no personal guarantee/i.test(choice)) {
       out.push({
         area: "G06",
-        item: ASKS_GUARANTEE.test(text)
-          ? { label: "The listing asks for a personal guarantee, which you said you won't give", status: "fail", how: "none" }
+        item: asksGuarantee
+          ? { label: "The funder asks for a personal guarantee, which you said you won't give", rule: terms.personalGuarantee?.quote, status: "fail", how: "none" }
           : { label: "Ask the lender whether a personal guarantee is needed: you said you won't give one", status: "unknown", how: "none" },
       });
     } else if (/consider/i.test(choice)) {
@@ -223,23 +264,50 @@ function termItems(input: FitAreasInput): Array<{ area: FitAreaId; item: Omit<Fi
       out.push({ area: "G06", item: { label: "Decide whether you would give a personal guarantee", status: "unknown", how: "profile", profileStep: 4, profileField: "personalGuarantee" } });
     }
   }
+  if (terms.security?.kind === "required") {
+    out.push({ area: "G06", item: { label: "You can offer the security this funder asks for", rule: terms.security.quote, status: "unknown", how: "answer", key: fitItemKey(terms.security.quote) } });
+  }
+
+  // Match funding: the funder's stated share against what the business can put in.
+  const share = terms.matchFunding?.percent;
+  if (share != null) {
+    const ceiling = coFundingCeiling(profile.coFundingCapacity);
+    const quote = terms.matchFunding!.quote;
+    out.push({
+      area: "G07",
+      item:
+        share === 0
+          ? { label: "The grant covers all eligible costs", rule: quote, status: "pass", how: "none" }
+          : ceiling == null
+            ? String(profile.coFundingCapacity ?? "").trim()
+              ? { label: `You must fund ${share}% of costs yourself: check you can`, rule: quote, status: "unknown", how: "none", advice: `You must fund ${share}% of costs yourself: check you can.` }
+              : { label: `You must fund ${share}% of costs yourself`, rule: quote, status: "unknown", how: "profile", profileStep: 4, profileField: "coFundingCapacity" }
+            : ceiling >= share
+              ? { label: `You fund ${share}% of costs, within the up to ${ceiling}% you said you can`, rule: quote, status: "pass", how: "none" }
+              : { label: `You must fund ${share}% of costs, more than the ${ceiling}% you said you can`, rule: quote, status: "fail", how: "none" },
+    });
+  }
 
   // Cash: a grant paid after you spend needs money up front.
-  if (PAID_IN_ARREARS.test(text)) {
+  const timing = terms.paymentTiming?.kind;
+  if (timing === "upfront") {
+    out.push({ area: "G07", item: { label: "Paid up front", rule: terms.paymentTiming!.quote, status: "pass", how: "none" } });
+  } else if (timing === "in_arrears" || (timing == null && PAID_IN_ARREARS.test(text))) {
     const readiness = String(profile.reimbursementReadiness ?? "").trim();
+    const rule = terms.paymentTiming?.quote;
     out.push({
       area: "G07",
       item: !readiness || /not sure/i.test(readiness)
-        ? { label: "This grant pays after you spend: can you pay first?", status: "unknown", how: "profile", profileStep: 4, profileField: "reimbursementReadiness" }
+        ? { label: "This grant pays after you spend: can you pay first?", rule, status: "unknown", how: "profile", profileStep: 4, profileField: "reimbursementReadiness" }
         : /can pay upfront/i.test(readiness)
-          ? { label: "Paid after you spend, and you can pay first and claim back", status: "pass", how: "none" }
+          ? { label: "Paid after you spend, and you can pay first and claim back", rule, status: "pass", how: "none" }
           : /advance/i.test(readiness)
-            ? { label: "Paid after you spend, but you need the money in advance", status: "fail", how: "none" }
-            : { label: "Paid after you spend, and you have limited cash up front: check you can cover costs until the claim is paid", status: "unknown", how: "none" },
+            ? { label: "Paid after you spend, but you need the money in advance", rule, status: "fail", how: "none" }
+            : { label: "Paid after you spend, and you have limited cash up front: check you can cover costs until the claim is paid", rule, status: "unknown", how: "none" },
     });
   }
   // A term check that stays unresolved already says what to do.
-  for (const { item } of out) if (item.status === "unknown" && item.how === "none") item.advice = item.label;
+  for (const { item } of out) if (item.status === "unknown" && item.how === "none" && !item.info && !item.advice) item.advice = item.label;
   return out;
 }
 
@@ -328,8 +396,10 @@ const fromFitStatus = (status: FitStatus): AreaStatus => (status === "met" ? "pa
  */
 export function rollUp(items: FitAreaItem[], applicable = true): AreaStatus {
   if (!applicable) return "na";
-  const live = items.filter((item) => item.status !== "na");
-  if (items.length > 0 && live.length === 0) return "na";
+  // Information items are shown, never judged.
+  const judged = items.filter((item) => !item.info);
+  const live = judged.filter((item) => item.status !== "na");
+  if (judged.length > 0 && live.length === 0) return "na";
   if (live.length === 0) return "unknown";
   if (live.some((item) => item.status === "fail")) return "fail";
   if (live.some((item) => item.status === "unknown")) return "unknown";
@@ -349,6 +419,8 @@ export function deriveFitAreas(input: FitAreasInput): FitAreasResult {
   const items = new Map<FitAreaId, FitAreaItem[]>(FIT_AREAS.map((area) => [area.id, []]));
   const answers = input.answers ?? {};
   const add = (area: FitAreaId, item: Omit<FitAreaItem, "how"> & { how?: FitItemResolve }) => {
+    // The same sentence from the funder's page is shown once, wherever it was first placed.
+    if (item.info && item.rule && [...items.values()].flat().some((other) => other.rule && sameRule(other.rule, item.rule!))) return;
     const how = item.how ?? (item.rule ? "answer" : "profile");
     const key = how === "answer" ? item.key ?? fitItemKey(item.rule ?? item.label) : undefined;
     const answer = key != null ? answers[key] : undefined;
@@ -372,7 +444,8 @@ export function deriveFitAreas(input: FitAreasInput): FitAreasResult {
     if (/area( served)?$/i.test(item.label) || item.label === "Organisation type") add("G01", { label: item.label, status, ...settle });
     else if (item.label === "Trading history" || item.label === "Size and revenue") add("G02", { label: item.label, status, ...settle });
     else if (item.label === "Permitted spending") add("G04", { label: item.label, status, ...settle });
-    else if (item.label === "No match funding") add("G07", { label: item.label, status, ...settle });
+    // The funder's own page, when it states a share, replaces this guess from the listing.
+    else if (item.label === "No match funding") { if (!input.reading?.terms.matchFunding) add("G07", { label: item.label, status, ...settle }); }
     else if (item.label === "Deadline open" || item.label === "Open all year") add("G08", { label: item.label, status, how: "none" });
     else if (item.label === "Not repayable") {
       // Repayable finance is screened in the security and affordability areas below.
@@ -388,6 +461,28 @@ export function deriveFitAreas(input: FitAreasInput): FitAreasResult {
   // The funder's own rules. A rule is supported only when the scoring found the business meets
   // it. Anything else stays unresolved: a specific rule is never assumed to be met.
   const kept: string[] = [];
+  // Rules read from the funder's own page come first: they carry the sentence they came from.
+  for (const rule of input.reading?.rules ?? []) {
+    if (kept.some((other) => sameRule(rule.text, other) || sameRule(rule.quote, other))) continue;
+    kept.push(rule.text, rule.quote);
+    if (INFO_AREAS.has(rule.area) && !rule.exclusion) {
+      add(rule.area, { label: shortLabel(rule.quote), rule: rule.quote, status: "unknown", how: "none", info: true });
+      continue;
+    }
+    const supported = input.met.some((criterion) => sameCriterion(rule.text, criterion)) && !input.missing.some((criterion) => sameCriterion(rule.text, criterion));
+    // A rule about project length or dates is timing information, whatever area it was filed in.
+    if (!rule.exclusion && /\b(months?|weeks?|years?|start date|end date|duration|run for|last for|complete(?:d)? by)\b/i.test(rule.quote) && ["G01", "G02"].includes(rule.area)) {
+      add("G08", { label: shortLabel(rule.quote), rule: rule.quote, status: "unknown", how: "none", info: true });
+      continue;
+    }
+    const area: FitAreaId = rule.exclusion ? "G03" : rule.area;
+    add(area, {
+      label: rule.exclusion ? `Not open to: ${shortLabel(rule.quote)}` : shortLabel(rule.quote),
+      status: supported && !rule.exclusion ? "pass" : "unknown",
+      rule: rule.quote,
+      exclusion: rule.exclusion,
+    });
+  }
   const published = [
     ...input.rules.map((rule) => ({ rule, exclusion: false })),
     ...input.exclusions.map((rule) => ({ rule, exclusion: true })),
@@ -430,9 +525,10 @@ export function deriveFitAreas(input: FitAreasInput): FitAreasResult {
     // Security and affordability only apply to repayable finance, unless a rule mentions them.
     const applicable = !(["G06", "G09"].includes(area.id) && !input.repayable && areaItems.length === 0);
     const status = rollUp(areaItems, applicable);
-    const failed = areaItems.find((item) => item.status === "fail");
+    const failed = areaItems.find((item) => item.status === "fail" && !item.info);
     // Lead with a published rule when there is one: it is more useful than a general prompt.
-    const open = areaItems.find((item) => item.status === "unknown" && item.rule) ?? areaItems.find((item) => item.status === "unknown");
+    const judged = areaItems.filter((item) => !item.info);
+    const open = judged.find((item) => item.status === "unknown" && item.rule) ?? judged.find((item) => item.status === "unknown");
     const action: FitNextAction | null =
       status === "fail"
         ? { text: `Stops here: ${failed?.rule ?? failed?.question ?? failed?.label ?? area.name}`, how: failed?.answered ? "answer" : "none", key: failed?.answered ? failed.key : undefined, exclusion: failed?.exclusion }
@@ -443,7 +539,7 @@ export function deriveFitAreas(input: FitAreasInput): FitAreasResult {
               ? { text: `${open.label}: add this to your Business DNA so we can check it.`, how: "profile", profileStep: open.profileStep, profileField: open.profileField }
               : { text: open?.advice ?? area.unresolved, how: "none" }
           : null;
-    return { id: area.id, name: area.name, group: area.group, status, items: areaItems, action };
+    return { id: area.id, name: area.name, group: area.group, status, items: areaItems, action: action ? { ...action, area: area.id } : null };
   });
 
   const counts: Record<AreaStatus, number> = { pass: 0, unknown: 0, fail: 0, na: 0 };
@@ -461,7 +557,7 @@ export function deriveFitAreas(input: FitAreasInput): FitAreasResult {
 
   const ordered = [...failedAreas, ...openBeforeApplying, ...areas.filter((area) => area.status === "unknown" && area.group === "application")];
   const nextActions = ordered.map((area) => area.action).filter((action): action is FitNextAction => action != null).slice(0, 3);
-  const open = areas.flatMap((area) => area.items).filter((item) => item.status === "unknown");
+  const open = areas.flatMap((area) => area.items).filter((item) => item.status === "unknown" && !item.info);
 
   return {
     areas,

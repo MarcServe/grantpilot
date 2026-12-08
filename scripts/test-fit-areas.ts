@@ -193,4 +193,40 @@ assert.equal(g07cash(terms({ reimbursementReadiness: "Needs advance payment" }, 
 assert.equal(g07cash(terms({ reimbursementReadiness: "Can pay upfront and reclaim" }, { text: "You claim back eligible costs." }))?.status, "pass");
 assert.equal(g07cash(terms({ reimbursementReadiness: "" }, { text: "Grants are paid in arrears." }))?.profileField, "reimbursementReadiness");
 assert.equal(g07cash(terms({ reimbursementReadiness: "Needs advance payment" }, { text: "Grants paid up front." })), undefined, "only grants paid after spend are screened");
+// Phase 3: a reading of the funder's page.
+const reading = {
+  version: 1, sourceUrl: "https://example.org", readAt: "2026-12-08T00:00:00Z",
+  rules: [
+    { area: "G01" as const, text: "Must be a UK research organisation", quote: "You must be based at a UK research organisation eligible for UKRI funding." },
+    { area: "G08" as const, text: "Closes 9 December", quote: "Closing date : 9 December 2026, 4:00pm" },
+    { area: "G10" as const, text: "Intent to Submit first", quote: "You must complete an Intent to Submit to be eligible to apply." },
+    { area: "G04" as const, text: "No conference costs", quote: "We will not fund costs of attending international conferences.", exclusion: true },
+  ],
+  terms: {
+    matchFunding: { value: "30%", percent: 30, quote: "You must contribute 30% of eligible project costs." },
+    paymentTiming: { value: "In arrears", kind: "in_arrears", quote: "Grants are paid quarterly in arrears." },
+    decisionTime: { value: "6 weeks", days: 42, quote: "We aim to make decisions within 6 weeks." },
+    documents: { value: "Business plan", quote: "You will need a business plan and last year's accounts." },
+  },
+};
+const withReading = deriveFitAreas({ checks: checks(), rules: [], exclusions: [], met: [], missing: [], repayable: false, profile: { ...full, coFundingCapacity: "Can contribute 10-25%", reimbursementReadiness: "Can pay upfront and reclaim", fundingNeededBy: "2027-03-01" }, grant: { deadline: "2026-12-09" }, reading });
+// A rule about who can apply becomes a question; dates and application steps are information.
+assert.equal(area(withReading, "G01").items.find((item) => item.rule?.startsWith("You must be based"))?.how, "answer");
+assert.ok(area(withReading, "G08").items.some((item) => item.info && /Closing date/.test(item.rule ?? "")));
+assert.ok(area(withReading, "G10").items.some((item) => item.info && /Intent to Submit/.test(item.rule ?? "")));
+assert.ok(area(withReading, "G10").items.some((item) => item.info && /^Documents:/.test(item.label)));
+// An exclusion is screened in checks and exclusions.
+assert.ok(area(withReading, "G03").items.some((item) => item.exclusion && /conferences/.test(item.rule ?? "")));
+// Match funding: 30% needed, the business can put in up to 25%.
+assert.equal(area(withReading, "G07").items.find((item) => /30%/.test(item.label))?.status, "fail");
+assert.equal(withReading.decision, "stop");
+// The page's stated share replaces the listing-based "No match funding" check.
+assert.ok(!area(withReading, "G07").items.some((item) => item.label === "No match funding"));
+// Paid in arrears from the page, and the business can pay first.
+assert.equal(area(withReading, "G07").items.find((item) => /after you spend/.test(item.label))?.status, "pass");
+// The funder's 6-week decision time is used: closes 9 Dec, money needed 1 Mar (82 days) > 42 + 30.
+assert.equal(area(withReading, "G08").items.find((item) => /Closes/.test(item.label))?.status, "pass");
+// Information never changes an area's status on its own.
+assert.equal(rollUp([{ label: "Closing date", status: "unknown", how: "none", info: true }, { label: "Deadline open", status: "pass", how: "none" }]), "pass");
+assert.equal(rollUp([{ label: "Documents", status: "unknown", how: "none", info: true }]), "unknown");
 console.log("fit areas: ok");

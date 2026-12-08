@@ -1,3 +1,4 @@
+import { parseFitReading } from "@/lib/fit-terms-reader";
 import { restoreReadinessMetadata } from "@/lib/profile-readiness-compat";
 import { loadGrantApplicationPriority } from "@/lib/application-priority-store";
 import { ApplicationPriorityPanel } from "@/components/grants/application-priority-panel";
@@ -385,7 +386,7 @@ export default async function GrantDetailPage({
   if (summaryChecks && initialEligibilityResult) {
     const { data: intelligenceRow } = await supabase
       .from("grant_ai_intelligence")
-      .select("status, eligibility_criteria, hard_gates, exclusions")
+      .select("status, eligibility_criteria, hard_gates, exclusions, fitReading:extracted_criteria->fitReading")
       .eq("grant_id", grant.id)
       .maybeSingle();
     // The business's own answers to checks the listing could not settle.
@@ -413,6 +414,7 @@ export default async function GrantDetailPage({
       missing: initialEligibilityResult.missing ?? [],
       repayable: summaryChecks.repayable,
       answers: fitAnswers,
+      reading: parseFitReading((intelligenceRow as { fitReading?: unknown } | null)?.fitReading),
       // Terms saved before migration 074 live in the readiness metadata; restore them first.
       profile: restoreReadinessMetadata(profile as Record<string, unknown>),
       grant: {

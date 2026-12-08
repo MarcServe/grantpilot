@@ -1,3 +1,4 @@
+import { keepFitReading } from "@/lib/fit-terms-reader";
 import { cleanJsonResponse, completeJson } from "@/lib/openai-client";
 import { grantContentHashForEligibility } from "@/lib/eligibility-ai-cache";
 import {
@@ -197,10 +198,13 @@ export async function upsertGrantIntelligence(
   intelligence: GrantIntelligence
 ): Promise<void> {
   const now = new Date().toISOString();
+  const row = grantIntelligenceToDb(intelligence);
+  // Keep the funder-page reading, which this rewrite would otherwise drop.
+  row.extracted_criteria = await keepFitReading(supabase, grant.id, row.extracted_criteria);
   const { error } = await supabase.from("grant_ai_intelligence").upsert({
     grant_id: grant.id,
     content_hash: grantContentHashForEligibility(grant),
-    ...grantIntelligenceToDb(intelligence),
+    ...row,
     extracted_at: intelligence.status === "ready" ? now : null,
     updated_at: now,
   }, { onConflict: "grant_id" });

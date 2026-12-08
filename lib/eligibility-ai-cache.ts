@@ -1,3 +1,4 @@
+import { keepFitReading } from "@/lib/fit-terms-reader";
 import { profileProjectEvidence } from "@/lib/profile-project-evidence";
 import { createHash } from "crypto";
 import type { EligibilityResult } from "@/lib/claude";
@@ -150,7 +151,8 @@ export async function touchEligibilityAiCaches(profile: ProfileLike, grant: Gran
             [grant.name, grant.funder, grant.eligibility, grant.description, grant.objectives].filter(Boolean).join(" | "),
             4000
           ),
-          extracted_criteria: normalizedGrant(grant),
+          // Keep the funder-page reading, which this rewrite would otherwise drop.
+          extracted_criteria: await keepFitReading(supabase, grantId, normalizedGrant(grant) as Record<string, unknown>),
           updated_at: now,
         },
         { onConflict: "grant_id" }
