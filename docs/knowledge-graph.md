@@ -1,10 +1,17 @@
-# A knowledge graph of the GrantsCopilot codebase
+# A knowledge graph of GrantsCopilot
 
-This repo can describe itself as a graph in Neo4j: every page, API route, function, background job, database table and outside service, and how they connect. This doc explains the ideas behind it, how it is built, the queries to explore it, and how the same ideas apply to GrantsCopilot's own grant matching.
+GrantsCopilot can describe itself as one graph in Neo4j, in two parts:
+
+* **The code**: every page, API route, function, background job, database table and outside service, and how they connect.
+* **The data**: the rows in Supabase. That means grants, funders, criteria, regions, sectors, business profiles and eligibility scores, linked to each other and to the code that handles them.
+
+This doc explains the ideas behind it, how it's built, the queries to explore it, and how the same ideas apply to GrantsCopilot's own grant matching.
 
 ```bash
-npm run graph:extract    # read the code, write scripts/neo4j/out/repo-graph.json
-npm run graph:load       # load that JSON into Neo4j (needs NEO4J_* in .env.local)
+npm run graph:extract                 # read the code  -> scripts/neo4j/out/repo-graph.json
+npm run graph:extract-data            # read Supabase  -> scripts/neo4j/out/data-graph.json (read-only)
+npm run graph:load                    # load the code graph into Neo4j (needs NEO4J_* in .env.local)
+npm run graph:load -- --graph data    # then load the data graph on top of it
 ```
 
 ## 1. The basic ideas
@@ -248,13 +255,108 @@ In the Aura console, open your instance. Then:
 * **Query** (Neo4j Browser) runs the Cypher above. Click a node to see its properties, and double-click it to expand its neighbours.
 * **Explore** (Bloom) lets you browse without Cypher. Type something like `Concept` or `Table Grant` in the search bar.
 
-## 5. Interview talking points
+## 5. The Supabase data layer
+
+The code layer says a `Grant` table exists. The data layer holds the grants themselves: one node per row, linked by meaning. It's built by [`scripts/neo4j/extract-supabase-data.ts`](../scripts/neo4j/extract-supabase-data.ts), with the mapping in [`scripts/neo4j/data-ontology.ts`](../scripts/neo4j/data-ontology.ts). The extract only runs `SELECT`s, using the service key in `.env.local`.
+
+### From rows to nodes
+
+1. **Rows become nodes.** Each loaded table gets a label: `Grant`, `BusinessProfile`, `Organisation`, `EligibilityAssessment`, `Application`, `GrantSource`, `GrantIntelligence` and so on. The row's `id` is the key and its columns are properties. JSON columns are stored as text, because Neo4j properties can't be nested maps.
+2. **Id columns become relationships.** A column like `grant_id` or `profileId` points at another row. The links that carry the domain's meaning get the same names as the concept layer:
+   * `(EligibilityAssessment)-[:ASSESSES]->(Grant)` and `-[:FOR_PROFILE]->(BusinessProfile)`
+   * `(Organisation)-[:HAS_PROFILE]->(BusinessProfile)`
+   * `(Organisation)-[:SUBMITS]->(Application)-[:APPLIES_TO]->(Grant)`
+
+   The others are called `FOR_<TARGET>`, such as `FOR_GRANT`. So the real data follows the ontology you can see in `MATCH (a:Concept)-[r]->(b:Concept)`.
+3. **Shared values become shared nodes.** A grant's `regions`, `sectors`, `applicantTypes` and `funder` are lists of words in Postgres. In the graph, each distinct value is one `Region`, `Sector`, `ApplicantType` or `Funder` node, and every grant and business that has it links to it. "Grants that share a region and a sector with this business" is then a two-hop walk.
+4. **Canonical names and a hierarchy.** The data spells the same place several ways. 1,649 grants say "UK" and 152 say "United Kingdom". A synonym table maps both to one `United Kingdom` node, and the original wording stays on the relationship as `as`. `PART_OF` links (London → England → United Kingdom → Europe) let a query follow a place up to its parents. Both are classic ontology work: agreeing what a word means, and how terms relate.
+5. **Criteria become knowledge.**
+   * The AI reading of each grant (`grant_ai_intelligence`) lists its eligibility rules, hard gates and exclusions. Each rule is a `Criterion` node, shared when grants use the same words: 1,598 of the 10,449 criteria are shared, one of them by 610 grants.
+   * Each criterion is filed under one of the twelve `FitArea` nodes by the app's own `classifyRule()` from `lib/fit-areas.ts`. That joins the data layer and the code layer at the same nodes.
+   * Each `EligibilityAssessment`'s `met_criteria` and `missing_criteria` are matched to the grant's criteria with the app's `sameCriterion()`. That gives `MET` and `MISSING` relationships, so a score's explanation becomes a set of paths.
+6. **Facts.** Each item in a profile's `eligibilityFacts` becomes a `Fact` node, linked by `HAS_FACT`.
+7. **The bridge.** Each `(:Table)` node in the code layer gets `rowLabel` and `rowCount`. So you can go from code, to the table it writes, to the rows in it.
+
+### What's loaded and what isn't
+
+* **Loaded:** grants, funders and sources, AI grant readings, profiles, organisations, users and memberships, eligibility assessments, applications, tasks and outcomes, saved grants, documents and founder packs, worker sessions, and notification logs. This is about 98,500 nodes and 205,000 relationships, which fits Aura Free's limits of 200,000 nodes and 400,000 relationships.
+* **Logs and queues** (cron runs, usage counters and job queues, about 75,000 more rows) load only with `npm run graph:extract-data -- --include-logs`. They describe how jobs ran, not what the business knows, and together with everything else they would reach Aura Free's limits.
+* **Never copied:** `PortalCredential`, `vault`, `ai_provider_settings` and `worker_settings`, plus any column or nested JSON key that looks like a secret, token, password, key, code, embedding or screenshot.
+* **This is real customer data.** Profiles are loaded as they are, so the Neo4j instance should be treated like the production database. The JSON file sits in the git-ignored `scripts/neo4j/out/` folder.
+
+### Queries on the data
+
+**One grant and everything around it:**
+```cypher
+MATCH (g:Grant) WHERE g.name CONTAINS 'Innovate'
+WITH g LIMIT 1
+MATCH (g)-[r]-(x) RETURN g, r, x
+```
+
+**Why a business scored what it did** (the explanation as paths):
+```cypher
+MATCH (p:BusinessProfile)<-[:FOR_PROFILE]-(ea:EligibilityAssessment)-[:ASSESSES]->(g:Grant)
+WHERE ea.score >= 80
+WITH p, ea, g LIMIT 1
+MATCH (ea)-[r:MET|MISSING]->(c:Criterion)-[:GROUPED_INTO]->(a:FitArea)
+RETURN p, ea, g, r, c, a
+```
+
+**Each business's best matches:**
+```cypher
+MATCH (o:Organisation)-[:HAS_PROFILE]->(p:BusinessProfile)<-[:FOR_PROFILE]-(ea:EligibilityAssessment)-[:ASSESSES]->(g:Grant)
+WHERE ea.score >= 80
+RETURN p.businessName, count(g) AS strongMatches, collect(g.name)[..5] AS examples
+ORDER BY strongMatches DESC
+```
+
+**Grants open where a business is, including parent regions** (the hierarchy at work):
+```cypher
+MATCH (p:BusinessProfile)-[:LOCATED_IN|SEEKS_FUNDING_IN]->(home:Region)
+MATCH (home)-[:PART_OF*0..3]->(area:Region)<-[:OPEN_IN]-(g:Grant)
+RETURN p.businessName, area.name, count(DISTINCT g) AS grants ORDER BY grants DESC
+```
+
+**The most common eligibility rules, and their fit area:**
+```cypher
+MATCH (g:Grant)-[:HAS_CRITERION]->(c:Criterion)-[:GROUPED_INTO]->(a:FitArea)
+RETURN c.text, a.id, a.name, count(g) AS grants ORDER BY grants DESC LIMIT 20
+```
+
+**Which fit areas most often block a match:**
+```cypher
+MATCH (:EligibilityAssessment)-[:MISSING]->(:Criterion)-[:GROUPED_INTO]->(a:FitArea)
+RETURN a.id, a.name, count(*) AS timesMissing ORDER BY timesMissing DESC
+```
+
+**Funders with the most grants, and the sectors they fund:**
+```cypher
+MATCH (f:Funder)<-[:OFFERED_BY]-(g:Grant)
+OPTIONAL MATCH (g)-[:TARGETS_SECTOR]->(s:Sector)
+RETURN f.name, count(DISTINCT g) AS grants, collect(DISTINCT s.name)[..5] AS sectors
+ORDER BY grants DESC LIMIT 15
+```
+
+**From code to data:** the job that writes assessments, the table, and how many rows it holds:
+```cypher
+MATCH (f)-[:WRITES_TABLE]->(t:Table {name: 'EligibilityAssessment'})
+RETURN coalesce(f.id, f.path) AS writer, t.name, t.rowLabel, t.rowCount
+```
+
+**Data quality: one sector spelled many ways:**
+```cypher
+MATCH (s:Sector)<-[:TARGETS_SECTOR]-(g:Grant)
+WHERE toLower(s.name) CONTAINS 'manufactur'
+RETURN s.name, count(g) AS grants ORDER BY grants DESC
+```
+
+## 6. Interview talking points
 
 **What I built.** I built a repeatable pipeline that turns the GrantsCopilot codebase into a knowledge graph. It has a hand-written ontology, a static-analysis extractor using the TypeScript compiler API, and an idempotent loader built on `MERGE`. The graph answers architecture questions that would otherwise mean reading hundreds of files. For example, which jobs write match scores, the path from a page to the database, or everything that reaches OpenAI.
 
 **Ontology and knowledge graph.** The ontology is the schema, meaning the kinds of things and relationships (TBox). The knowledge graph is the ontology plus the facts that fill it in (ABox). Here the ontology is ten labels and about thirty relationship types. The facts are the roughly 1,800 functions, 470 files and 47 tables. Keeping a separate hand-written domain layer (Grant, Criterion, BusinessProfile) and linking code to it is what turns a dependency graph into a *knowledge* graph: it records what the code is *for*.
 
-**How this maps onto GrantsCopilot's own matching.** Grant matching is a graph problem at heart:
+**How this maps onto GrantsCopilot's own matching.** Grant matching is a graph problem at heart, and the data layer shows it with the real data:
 
 ```
 (Grant)-[:HAS_CRITERION]->(Criterion)-[:GROUPED_INTO]->(FitArea)
@@ -264,10 +366,10 @@ In the Aura console, open your instance. Then:
 
 Today the app stores this relationally and scores it with rules, embeddings and LLM calls. Criteria are kept per grant, eligibility facts are a list on the profile, and the outcome is an `EligibilityAssessment` row with `met_criteria` and `missing_criteria` lists. A graph model would add three things:
 
-* **Explainability as paths.** "Why 82%?" becomes the set of `SATISFIES` and `FAILS` paths. That's the "Why you scored X%" view, read straight from the data.
-* **Reuse.** "Must be a UK-registered SME" is one shared `Criterion` node across hundreds of grants. Settle it once per business, and every grant that has it updates.
-* **Ontologies for location and sector.** A hierarchy such as `London -PART_OF-> England -PART_OF-> United Kingdom` makes "grant open to the UK" match a London business by traversal. Without it, the code has to compare strings. That's the class of bug fixed in "Stop tagging US grants as England". The same applies to SIC sector codes and company size bands.
+* **Explainability as paths.** "Why 82%?" becomes the set of paths from the assessment to its criteria. The data graph already does this with `MET` and `MISSING`, which come from the app's own `sameCriterion()`. That's the "Why you scored X%" view, read straight from the data.
+* **Reuse.** A rule stated in the same words is one shared `Criterion` node. In the current data, 1,598 criteria are shared and one is shared by 610 grants. Settle it once per business, and every grant that has it updates.
+* **Ontologies for location and sector.** A hierarchy such as `London -PART_OF-> England -PART_OF-> United Kingdom` makes "grant open to the UK" match a London business by traversal. Without it, the code has to compare strings. That's the class of bug fixed in "Stop tagging US grants as England". The data graph also shows why synonyms matter: "UK" and "United Kingdom" were separate values until the synonym table joined them. Sectors still have the problem, with about 1,770 distinct free-text sector names, and a SIC-code ontology would fix that.
 
 **Where AI fits.** An LLM is good at reading a funder's page and *proposing* criteria and facts. A graph is good at *keeping* them consistent, connected and explainable. Together they make GraphRAG: retrieve the relevant subgraph (grant, criteria, the profile's facts) and give it to the model as grounded context.
 
-**Trade-offs to mention.** A graph doesn't replace Postgres for transactions. Here it's a read model rebuilt from source, so it can't drift silently: re-run the extractor and it matches the code again. Static analysis misses dynamic calls, and the doc lists those limits.
+**Trade-offs to mention.** A graph doesn't replace Postgres for transactions. Here it's a read model rebuilt from source and from the database, so it can't drift silently: re-run the extractors and it matches again. Static analysis misses dynamic calls, and the doc lists those limits.

@@ -33,6 +33,7 @@
     "report:grant-data-quality": "tsx scripts/report-grant-data-quality.ts",
     "simulate:grant-scale": "tsx scripts/simulate-grant-scale-capacity.ts",
     "graph:extract": "tsx scripts/neo4j/extract-repo-graph.ts",
+    "graph:extract-data": "tsx scripts/neo4j/extract-supabase-data.ts",
     "graph:load": "tsx scripts/neo4j/load-repo-graph.ts",
     "video:studio": "remotion studio",
     "video:render": "remotion render GrantsCopilotLaunch out/grantscopilot-launch.mp4 --concurrency=1",
