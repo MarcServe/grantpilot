@@ -608,7 +608,7 @@ export default async function GrantDetailPage({
           }
         />
 
-        {fitAreas && <FitAreaGrid result={fitAreas} grantId={grant.id} />}
+        {fitAreas && <FitAreaGrid result={fitAreas} grantId={grant.id} grantName={grant.name} sourceUrl={detailUrl || null} />}
 
         {(fitPreview?.targetSummary || grant.description || grant.objectives) && (
           <GrantSection title="What it funds" defaultOpen>
