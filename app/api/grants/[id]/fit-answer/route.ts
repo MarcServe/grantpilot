@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getActiveOrg } from "@/lib/auth";
+import { signInErrorResponse } from "@/lib/api-auth-errors";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -47,6 +48,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     }
     return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
+    const signIn = signInErrorResponse(error, "save your answer");
+    if (signIn) return signIn;
     console.error("[FIT_ANSWER]", error);
     return NextResponse.json({ error: "We could not save your answer. Please try again." }, { status: 500 });
   }

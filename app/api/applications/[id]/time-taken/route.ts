@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getActiveOrg } from "@/lib/auth";
+import { signInErrorResponse } from "@/lib/api-auth-errors";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { isMissingTimeReportTable, isTimeBand } from "@/lib/application-time";
 import { GRANT_FIT_PREVIEW_SELECT_WITH_DECISION, getGrantFitPreviews, type GrantFitPreviewGrant } from "@/lib/grant-fit-preview";
@@ -63,6 +64,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     }
     return NextResponse.json({ ok: true, band: parsed.data.band, estimate: estimate.label });
   } catch (error) {
+    const signIn = signInErrorResponse(error, "record how long it took");
+    if (signIn) return signIn;
     console.error("[application-time-taken]", error instanceof Error ? error.message : error);
     return NextResponse.json({ error: "Could not save your answer." }, { status: 500 });
   }
