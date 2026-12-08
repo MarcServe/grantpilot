@@ -140,13 +140,14 @@ const passed = deriveFitAreas({ checks: checks(), rules: ["Applicant must be bas
 assert.equal(area(passed, "G01").status, "pass");
 // A missing profile detail is a profile gap that points at the exact step and field.
 const gap = deriveFitAreas({ checks: checks({ "Trading history": "check" }), rules: [], exclusions: [], met: [], missing: [], repayable: false, profile: { location: "Oxford" } });
-assert.equal(gap.profileGaps, 1);
+// Two gaps: trading history, and the date the money is needed by (phase 2).
+assert.equal(gap.profileGaps, 2);
 assert.equal(gap.nextActions[0].how, "profile");
 assert.equal(gap.nextActions[0].profileStep, 1);
 assert.equal(gap.nextActions[0].profileField, "tradingStartDate");
 assert.equal(profileHref(1, "tradingStartDate", "g1"), "/profile?step=1&field=tradingStartDate&grantId=g1");
 // When the profile already holds the detail, the business is asked instead of being sent back.
-const full = { location: "Oxford", localAuthority: "Oxford City Council", legalStructure: "Limited company", tradingStartDate: "2024-01-05", employeeCount: 3, fundingPurposes: ["R&D"], coFundingCapacity: "Up to £10k" };
+const full = { location: "Oxford", localAuthority: "Oxford City Council", legalStructure: "Limited company", tradingStartDate: "2024-01-05", employeeCount: 3, fundingPurposes: ["R&D"], coFundingCapacity: "Up to £10k", fundingNeededBy: "2027-12-31", personalGuarantee: "Would consider one", reimbursementReadiness: "Can pay upfront and reclaim" };
 const asked = deriveFitAreas({ checks: checks({ "Area served": "check", "Organisation type": "check", "Trading history": "check" }), rules: [], exclusions: [], met: [], missing: [], repayable: false, profile: full });
 assert.equal(asked.profileGaps, 0);
 assert.equal(asked.toAnswer, 3);
@@ -159,4 +160,37 @@ assert.equal(area(answered, "G01").status, "pass");
 // A check that failed on the evidence cannot be answered away.
 const failedType = deriveFitAreas({ checks: checks({ "Organisation type": "fail" }), rules: [], exclusions: [], met: [], missing: [], repayable: false, profile: full, answers: { [fitItemKey("Your type of organisation is one this grant accepts")]: true } });
 assert.equal(area(failedType, "G01").status, "fail");
+// Phase 2: the business's own terms screen the money areas.
+const terms = (profile: Record<string, unknown>, grant: { deadline?: string; text?: string }, repayable = false) =>
+  deriveFitAreas({ checks: checks(), rules: [], exclusions: [], met: [], missing: [], repayable, profile: { ...full, ...profile }, grant });
+const g08 = (r: ReturnType<typeof deriveFitAreas>) => area(r, "G08").items.find((item) => /money|Closes|Ask the funder/.test(item.label))!;
+// No date yet: a profile gap pointing at the field.
+const noDate = terms({ fundingNeededBy: "" }, { deadline: "2027-01-20" });
+assert.equal(g08(noDate).how, "profile");
+assert.equal(g08(noDate).profileField, "fundingNeededBy");
+// Closes after the date the money is needed: fails.
+assert.equal(g08(terms({ fundingNeededBy: "2026-12-25" }, { deadline: "2027-01-20" })).status, "fail");
+assert.equal(terms({ fundingNeededBy: "2026-12-25" }, { deadline: "2027-01-20" }).decision, "stop");
+// Closes long before: time for a decision and payment.
+assert.equal(g08(terms({ fundingNeededBy: "2027-09-01" }, { deadline: "2027-01-20" })).status, "pass");
+// Closes shortly before: payment may come too late, so it stays to check.
+assert.equal(g08(terms({ fundingNeededBy: "2027-02-10" }, { deadline: "2027-01-20" })).status, "unknown");
+
+const g06 = (r: ReturnType<typeof deriveFitAreas>) => area(r, "G06");
+// A grant (not repayable, no mention of a guarantee): the area does not apply.
+assert.equal(g06(terms({ personalGuarantee: "No personal guarantee" }, { text: "Grants for SMEs." })).status, "na");
+// A loan that asks for a guarantee, from a business that won't give one: fails.
+assert.equal(g06(terms({ personalGuarantee: "No personal guarantee" }, { text: "Loans require a personal guarantee from directors." }, true)).status, "fail");
+// The listing says none is needed: passes.
+assert.equal(g06(terms({ personalGuarantee: "No personal guarantee" }, { text: "Unsecured loans with no personal guarantee." }, true)).items.some((item) => item.status === "pass"), true);
+// Willing to consider one: passes.
+assert.equal(g06(terms({ personalGuarantee: "Would consider one" }, { text: "Loans require a personal guarantee." }, true)).items[0].status, "pass");
+// Not answered yet: a profile gap.
+assert.equal(g06(terms({ personalGuarantee: "" }, { text: "Business loans of up to £25,000." }, true)).items[0].profileField, "personalGuarantee");
+
+const g07cash = (r: ReturnType<typeof deriveFitAreas>) => area(r, "G07").items.find((item) => /after you spend/.test(item.label));
+assert.equal(g07cash(terms({ reimbursementReadiness: "Needs advance payment" }, { text: "Grants are paid in arrears." }))?.status, "fail");
+assert.equal(g07cash(terms({ reimbursementReadiness: "Can pay upfront and reclaim" }, { text: "You claim back eligible costs." }))?.status, "pass");
+assert.equal(g07cash(terms({ reimbursementReadiness: "" }, { text: "Grants are paid in arrears." }))?.profileField, "reimbursementReadiness");
+assert.equal(g07cash(terms({ reimbursementReadiness: "Needs advance payment" }, { text: "Grants paid up front." })), undefined, "only grants paid after spend are screened");
 console.log("fit areas: ok");

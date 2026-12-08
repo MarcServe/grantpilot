@@ -71,7 +71,7 @@ function AreaTile({ area, grantId }: { area: FitArea; grantId: string }) {
               })}
             </ul>
           )}
-          {area.action && area.action.how === "none" && <p className="mt-2 text-xs font-semibold text-[#071a3a] [overflow-wrap:anywhere]">{area.action.text}</p>}
+          {area.action && area.action.how === "none" && area.status !== "fail" && !area.items.some((item) => item.label === area.action?.text) && <p className="mt-2 text-xs font-semibold text-[#071a3a] [overflow-wrap:anywhere]">{area.action.text}</p>}
         </div>
       </details>
     </li>

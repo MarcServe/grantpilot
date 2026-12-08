@@ -1,3 +1,4 @@
+import { restoreReadinessMetadata } from "@/lib/profile-readiness-compat";
 import { loadGrantApplicationPriority } from "@/lib/application-priority-store";
 import { ApplicationPriorityPanel } from "@/components/grants/application-priority-panel";
 import { resolveGrantSourceLinks } from "@/lib/grant-source-links";
@@ -412,7 +413,13 @@ export default async function GrantDetailPage({
       missing: initialEligibilityResult.missing ?? [],
       repayable: summaryChecks.repayable,
       answers: fitAnswers,
-      profile: profile as Record<string, unknown>,
+      // Terms saved before migration 074 live in the readiness metadata; restore them first.
+      profile: restoreReadinessMetadata(profile as Record<string, unknown>),
+      grant: {
+        deadline: grant.deadline ?? null,
+        text: [grant.eligibility, grant.description, grant.objectives].filter(Boolean).join(" "),
+        openAllYear: grantOpenAllYear,
+      },
     });
   }
 

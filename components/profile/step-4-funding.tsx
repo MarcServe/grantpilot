@@ -4,6 +4,7 @@ import { useState, useCallback } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { Input } from "@/components/ui/input";
 import {
   CO_FUNDING_CAPACITY,
   DOCUMENT_READINESS,
@@ -14,6 +15,7 @@ import {
   FUNDING_PURPOSES,
   PREFERRED_OPPORTUNITY_TYPES,
   REIMBURSEMENT_READINESS,
+  PERSONAL_GUARANTEE,
 } from "@/lib/validations/profile";
 import {
   Form,
@@ -137,6 +139,8 @@ export function Step4Funding({
       reimbursementReadiness: defaultValues.reimbursementReadiness ?? "",
       coFundingAvailable: defaultValues.coFundingAvailable ?? "",
       matchFundingDetails: defaultValues.matchFundingDetails ?? "",
+      fundingNeededBy: defaultValues.fundingNeededBy ?? "",
+      personalGuarantee: defaultValues.personalGuarantee ?? "",
     },
   });
 
@@ -347,6 +351,55 @@ export function Step4Funding({
               )}
             />
           </div>
+        </div>
+
+        {/* Your terms: used to screen every grant's money areas (amount, timing, guarantees, cash). */}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField
+            control={form.control}
+            name="fundingNeededBy"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Money needed in the bank by</FormLabel>
+                <FormControl>
+                  <Input type="date" name={field.name} value={field.value ?? ""} onChange={field.onChange} onBlur={field.onBlur} />
+                </FormControl>
+                <p className="text-muted-foreground text-xs">
+                  Grants that close or pay out after this date are flagged.
+                </p>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="personalGuarantee"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Personal guarantee</FormLabel>
+                <FormControl>
+                  <select
+                    name={field.name}
+                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                    value={field.value ?? ""}
+                    onChange={field.onChange}
+                    aria-label="Personal guarantee"
+                  >
+                    <option value="">— Select —</option>
+                    {PERSONAL_GUARANTEE.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </select>
+                </FormControl>
+                <p className="text-muted-foreground text-xs">
+                  Loans and finance often ask a director to guarantee repayment personally.
+                </p>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
         </div>
 
         <div className="grid gap-4 sm:grid-cols-3">

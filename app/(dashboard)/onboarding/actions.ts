@@ -1,5 +1,7 @@
 "use server";
 
+import { missingReadinessColumn, preserveReadinessMetadata } from "@/lib/profile-readiness-compat";
+import { PERSONAL_GUARANTEE, REIMBURSEMENT_READINESS } from "@/lib/validations/profile";
 import { revalidatePath } from "next/cache";
 import { getActiveOrg } from "@/lib/auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -81,6 +83,44 @@ export async function saveOnboardingBusinessName(name: string) {
   if (error) return { error: "We could not save your business name. Please try again." };
   revalidatePath("/profile");
   return { ok: true };
+}
+
+/**
+ * The business's funding terms from the wizard (all optional): the amount needed, the date it
+ * must arrive by, whether a personal guarantee is acceptable, and whether they can pay first and
+ * claim back. Existing answers are only filled, never overwritten.
+ */
+export async function saveOnboardingTerms(input: { amount?: number | null; neededBy?: string; guarantee?: string; upfront?: string }) {
+  const { orgId } = await getActiveOrg();
+  const profile = (await getProfile()) as Record<string, unknown> & { id: string };
+  const updates: Record<string, unknown> = {};
+  const amount = Number(input.amount);
+  if (Number.isFinite(amount) && amount >= 1 && amount <= 1_000_000_000) {
+    if (!(Number(profile.fundingMax) > 0)) updates.fundingMax = Math.round(amount);
+    if (!(Number(profile.fundingMin) > 0)) updates.fundingMin = Math.round(amount);
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(input.neededBy ?? "")) && !String(profile.fundingNeededBy ?? "").trim()) updates.fundingNeededBy = input.neededBy;
+  if (input.guarantee && (PERSONAL_GUARANTEE as readonly string[]).includes(input.guarantee) && !String(profile.personalGuarantee ?? "").trim()) updates.personalGuarantee = input.guarantee;
+  if (input.upfront && (REIMBURSEMENT_READINESS as readonly string[]).includes(input.upfront) && !String(profile.reimbursementReadiness ?? "").trim()) updates.reimbursementReadiness = input.upfront;
+  if (Object.keys(updates).length === 0) return { ok: true };
+
+  // Columns from migration 074 may not exist yet: keep those answers in the readiness metadata.
+  const supabase = getSupabaseAdmin();
+  const details = typeof profile.fundingDetails === "string" ? profile.fundingDetails : null;
+  // Everything the business answered, so each retry keeps the values already moved to metadata.
+  const intended = { ...updates };
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const { error } = await supabase.from("BusinessProfile").update(updates).eq("id", profile.id).eq("organisationId", orgId);
+    if (!error) {
+      revalidatePath("/profile");
+      return { ok: true };
+    }
+    const missing = missingReadinessColumn(error);
+    if (!missing || !(missing in updates)) return { error: "We could not save your funding terms. You can add them in your Business DNA." };
+    delete updates[missing];
+    updates.fundingDetails = preserveReadinessMetadata(details, { ...profile, ...intended });
+  }
+  return { error: "We could not save your funding terms. You can add them in your Business DNA." };
 }
 
 export type OnboardingMatch = {

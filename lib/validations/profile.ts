@@ -100,6 +100,13 @@ export const CO_FUNDING_CAPACITY = [
   "Not sure",
 ] as const;
 
+/** Whether the business would personally guarantee a loan or finance agreement. */
+export const PERSONAL_GUARANTEE = [
+  "No personal guarantee",
+  "Would consider one",
+  "Not sure",
+] as const;
+
 export const REIMBURSEMENT_READINESS = [
   "Can pay upfront and reclaim",
   "Limited upfront cash",
@@ -199,6 +206,9 @@ export const step4Schema = z.object({
   reimbursementReadiness: z.string().optional(),
   coFundingAvailable: z.string().optional(),
   matchFundingDetails: z.string().optional(),
+  /** The date the money must be in the bank, as YYYY-MM-DD. */
+  fundingNeededBy: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/, "Use a full date").optional(),
+  personalGuarantee: z.string().optional(),
 }).refine((data) => data.fundingMax >= data.fundingMin, {
   message: "Maximum must be greater than or equal to minimum",
   path: ["fundingMax"],

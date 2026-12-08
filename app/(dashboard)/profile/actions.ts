@@ -457,6 +457,8 @@ export async function saveStep4(data: Step4Data) {
     reimbursementReadiness: parsed.data.reimbursementReadiness || null,
     coFundingAvailable: parsed.data.coFundingAvailable || null,
     matchFundingDetails: parsed.data.matchFundingDetails || null,
+    fundingNeededBy: parsed.data.fundingNeededBy || null,
+    personalGuarantee: parsed.data.personalGuarantee || null,
   };
   const { data: updated, error: updateError } = await saveProfileWithReadinessCompat(orgId, profile, updates);
   if (updateError || !updated) return { error: updateError?.message ?? "Update failed" };
