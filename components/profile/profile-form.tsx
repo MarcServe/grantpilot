@@ -92,6 +92,8 @@ interface ProfileData {
   documentReadiness?: string | null;
   coFundingCapacity?: string | null;
   reimbursementReadiness?: string | null;
+  fundingNeededBy?: string | null;
+  personalGuarantee?: string | null;
   coFundingAvailable?: string | null;
   matchFundingDetails?: string | null;
   directorNames: string | null;
@@ -505,6 +507,8 @@ export function ProfileForm({
                 documentReadiness: profile.documentReadiness ?? "",
                 coFundingCapacity: profile.coFundingCapacity ?? "",
                 reimbursementReadiness: profile.reimbursementReadiness ?? "",
+                fundingNeededBy: profile.fundingNeededBy ?? "",
+                personalGuarantee: profile.personalGuarantee ?? "",
                 coFundingAvailable: profile.coFundingAvailable ?? "",
                 matchFundingDetails: profile.matchFundingDetails ?? "",
               }}

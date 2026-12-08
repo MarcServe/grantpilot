@@ -58,6 +58,8 @@ export type FitAreaItem = {
   /** For a profile gap: the Business DNA step and field that answer it. */
   profileStep?: number;
   profileField?: string;
+  /** What to do, when the check itself says it better than the area's general prompt. */
+  advice?: string;
 };
 
 export type FitItemResolve = "answer" | "profile" | "none";
@@ -147,7 +149,99 @@ export type FitAreasInput = {
   answers?: Record<string, boolean>;
   /** The Business DNA, to tell a missing detail from one the listing cannot judge. */
   profile?: Record<string, unknown> | null;
+  /** The grant's closing date and text, for the business's own terms (timing, guarantees, cash). */
+  grant?: { deadline?: string | Date | null; text?: string | null; openAllYear?: boolean } | null;
 };
+
+const DAY = 86_400_000;
+/** Decisions and payment commonly take this long after a call closes. */
+const PAYMENT_LEAD_DAYS = 120;
+
+function asDate(value: unknown): Date | null {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(String(value));
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function shortDate(date: Date): string {
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+}
+
+const PAID_IN_ARREARS = /paid in arrears|in arrears|reimburs|claim (?:it )?back|retrospective(?:ly)? claim|pay(?:s|ment)? (?:is )?(?:made )?(?:on|after) (?:evidence of )?(?:defrayed |actual )?spend/i;
+const ASKS_GUARANTEE = /personal guarantee|personally guarantee|director'?s? guarantee/i;
+const NO_GUARANTEE = /\b(?:no|without(?: a| any)?|not (?:need|require)(?: a| any)?|doesn'?t (?:need|require)(?: a| any)?)\s+personal guarantees?/i;
+
+/**
+ * The business's own terms against the grant: when the money is needed, whether a personal
+ * guarantee is acceptable, and whether they can pay first and claim back.
+ */
+function termItems(input: FitAreasInput): Array<{ area: FitAreaId; item: Omit<FitAreaItem, "how"> & { how: FitItemResolve } }> {
+  const profile = input.profile;
+  if (!profile) return [];
+  const text = String(input.grant?.text ?? "");
+  const out: Array<{ area: FitAreaId; item: Omit<FitAreaItem, "how"> & { how: FitItemResolve } }> = [];
+
+  // Timing: the money has to arrive by the business's date.
+  const neededBy = asDate(profile.fundingNeededBy);
+  const closes = asDate(input.grant?.deadline);
+  if (!neededBy) {
+    out.push({ area: "G08", item: { label: "When you need the money", status: "unknown", how: "profile", profileStep: 4, profileField: "fundingNeededBy" } });
+  } else if (closes && closes.getTime() > neededBy.getTime()) {
+    out.push({ area: "G08", item: { label: `Closes ${shortDate(closes)}, after the ${shortDate(neededBy)} you need the money by`, status: "fail", how: "none" } });
+  } else if (closes && (neededBy.getTime() - closes.getTime()) / DAY >= PAYMENT_LEAD_DAYS) {
+    out.push({ area: "G08", item: { label: `Closes ${shortDate(closes)}, leaving time for a decision and payment before ${shortDate(neededBy)}`, status: "pass", how: "none" } });
+  } else {
+    out.push({
+      area: "G08",
+      item: {
+        label: closes
+          ? `Closes ${shortDate(closes)}. Decisions and payment often take 2 to 4 months, so the money may arrive after ${shortDate(neededBy)}. Ask the funder when awards are paid.`
+          : `Ask the funder how long decisions and payment take: you need the money by ${shortDate(neededBy)}.`,
+        status: "unknown",
+        how: "none",
+      },
+    });
+  }
+
+  // Guarantees: only where the funding is repayable or the listing raises it.
+  if (input.repayable || ASKS_GUARANTEE.test(text)) {
+    const choice = String(profile.personalGuarantee ?? "").trim();
+    if (!choice) {
+      out.push({ area: "G06", item: { label: "Whether you would give a personal guarantee", status: "unknown", how: "profile", profileStep: 4, profileField: "personalGuarantee" } });
+    } else if (NO_GUARANTEE.test(text)) {
+      out.push({ area: "G06", item: { label: "The listing says no personal guarantee is needed", status: "pass", how: "none" } });
+    } else if (/^no personal guarantee/i.test(choice)) {
+      out.push({
+        area: "G06",
+        item: ASKS_GUARANTEE.test(text)
+          ? { label: "The listing asks for a personal guarantee, which you said you won't give", status: "fail", how: "none" }
+          : { label: "Ask the lender whether a personal guarantee is needed: you said you won't give one", status: "unknown", how: "none" },
+      });
+    } else if (/consider/i.test(choice)) {
+      out.push({ area: "G06", item: { label: "You would consider a personal guarantee", status: "pass", how: "none" } });
+    } else {
+      out.push({ area: "G06", item: { label: "Decide whether you would give a personal guarantee", status: "unknown", how: "profile", profileStep: 4, profileField: "personalGuarantee" } });
+    }
+  }
+
+  // Cash: a grant paid after you spend needs money up front.
+  if (PAID_IN_ARREARS.test(text)) {
+    const readiness = String(profile.reimbursementReadiness ?? "").trim();
+    out.push({
+      area: "G07",
+      item: !readiness || /not sure/i.test(readiness)
+        ? { label: "This grant pays after you spend: can you pay first?", status: "unknown", how: "profile", profileStep: 4, profileField: "reimbursementReadiness" }
+        : /can pay upfront/i.test(readiness)
+          ? { label: "Paid after you spend, and you can pay first and claim back", status: "pass", how: "none" }
+          : /advance/i.test(readiness)
+            ? { label: "Paid after you spend, but you need the money in advance", status: "fail", how: "none" }
+            : { label: "Paid after you spend, and you have limited cash up front: check you can cover costs until the claim is paid", status: "unknown", how: "none" },
+    });
+  }
+  // A term check that stays unresolved already says what to do.
+  for (const { item } of out) if (item.status === "unknown" && item.how === "none") item.advice = item.label;
+  return out;
+}
 
 /** A short stable id for a check, from its meaningful words, so rewording noise does not orphan an answer. */
 export function fitItemKey(text: string): string {
@@ -322,8 +416,11 @@ export function deriveFitAreas(input: FitAreasInput): FitAreasResult {
     });
   }
 
+  // The business's own terms: timing, guarantees, paying first.
+  for (const { area, item } of termItems(input)) add(area, item);
   if (input.repayable) {
-    add("G06", { label: "A personal guarantee or security is acceptable to you", status: "unknown", how: "answer" });
+    // Without a profile to read terms from, the guarantee is put to the business directly.
+    if (!input.profile) add("G06", { label: "A personal guarantee or security is acceptable to you", status: "unknown", how: "answer" });
     add("G09", { label: "You can afford the repayments", status: "unknown", how: "answer" });
   }
   add("G12", { label: "Written confirmation from the funder", status: "unknown", how: "none" });
@@ -344,7 +441,7 @@ export function deriveFitAreas(input: FitAreasInput): FitAreasResult {
             ? { text: open.rule ? shortLabel(open.rule) : open.question ?? open.label, how: "answer", key: open.key, exclusion: open.exclusion }
             : open?.how === "profile"
               ? { text: `${open.label}: add this to your Business DNA so we can check it.`, how: "profile", profileStep: open.profileStep, profileField: open.profileField }
-              : { text: area.unresolved, how: "none" }
+              : { text: open?.advice ?? area.unresolved, how: "none" }
           : null;
     return { id: area.id, name: area.name, group: area.group, status, items: areaItems, action };
   });

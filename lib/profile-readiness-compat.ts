@@ -1,6 +1,7 @@
 /** Preserve new readiness fields on databases awaiting migration 063. */
 const MARKER = "\n\n[GrantsCopilot readiness metadata]\n";
-export const READINESS_COMPAT_FIELDS = ["fundingUrgency", "fundingPosition", "documentReadiness", "previousGrantHistory"] as const;
+/** Fields kept in fundingDetails metadata on databases still awaiting migrations 063 and 074. */
+export const READINESS_COMPAT_FIELDS = ["fundingUrgency", "fundingPosition", "documentReadiness", "previousGrantHistory", "fundingNeededBy", "personalGuarantee"] as const;
 
 export function restoreReadinessMetadata<T extends Record<string, unknown>>(profile: T): T {
   const raw = typeof profile.fundingDetails === "string" ? profile.fundingDetails : "";

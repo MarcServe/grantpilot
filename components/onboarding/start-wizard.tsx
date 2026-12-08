@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, CheckCircle2, CircleHelp, Clock, Link2, Loader2, Banknote, Sparkles, Timer, XCircle } from "lucide-react";
-import { getOnboardingMatches, saveOnboardingBusinessName, saveOnboardingWebsite, type OnboardingMatch } from "@/app/(dashboard)/onboarding/actions";
+import { getOnboardingMatches, saveOnboardingBusinessName, saveOnboardingTerms, saveOnboardingWebsite, type OnboardingMatch } from "@/app/(dashboard)/onboarding/actions";
 
 const START_KEY = "grantscopilot.start";
 const LOCATIONS = ["United Kingdom", "Ireland", "European Union", "United States", "Canada", "Australia", "Nigeria", "Other"];
@@ -103,6 +103,8 @@ export function StartWizard({ existingWebsite, guest = false }: { existingWebsit
   const [saving, setSaving] = useState(false);
   const [matches, setMatches] = useState<OnboardingMatch[]>([]);
   const [manual, setManual] = useState(false);
+  // Optional funding terms, used to screen the money side of each grant.
+  const [terms, setTerms] = useState({ amount: "", neededBy: "", guarantee: "", upfront: "" });
   const [guestReasons, setGuestReasons] = useState<Record<string, string>>({});
   const started = useRef(false);
 
@@ -307,6 +309,19 @@ export function StartWizard({ existingWebsite, guest = false }: { existingWebsit
     }
     setSaving(true);
     setError(null);
+    if (terms.amount || terms.neededBy || terms.guarantee || terms.upfront) {
+      const saved = await saveOnboardingTerms({
+        amount: terms.amount ? Number(terms.amount.replace(/[^0-9.]/g, "")) : null,
+        neededBy: terms.neededBy,
+        guarantee: terms.guarantee,
+        upfront: terms.upfront,
+      }).catch(() => ({ error: "We could not save your funding terms. You can add them in your Business DNA." }));
+      if ("error" in saved && saved.error) {
+        setError(saved.error);
+        setSaving(false);
+        return;
+      }
+    }
     if (selected.has("businessName") && values.businessName?.trim()) {
       const named = await saveOnboardingBusinessName(values.businessName).catch(() => ({ error: "We could not save your business name. Please try again." }));
       if ("error" in named && named.error) {
@@ -512,6 +527,60 @@ export function StartWizard({ existingWebsite, guest = false }: { existingWebsit
                 );
               })}
             </ul>
+          )}
+          {!guest && (
+            <fieldset className="mt-6 rounded-xl border border-[#c9d8ef] bg-[#f7fbff] p-4">
+              <legend className="px-1 text-sm font-bold text-[#071a3a]">Your funding terms (optional)</legend>
+              <p className="text-sm text-muted-foreground">We use these to flag grants that pay too late, ask for a guarantee, or need cash up front.</p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <label className="text-sm font-semibold text-[#071a3a]">
+                  How much do you need? (£)
+                  <input
+                    inputMode="numeric"
+                    placeholder="50000"
+                    value={terms.amount}
+                    onChange={(event) => setTerms((current) => ({ ...current, amount: event.target.value }))}
+                    className="mt-1 h-11 w-full rounded-lg border border-[#c9d8ef] bg-white px-3 text-sm font-normal"
+                  />
+                </label>
+                <label className="text-sm font-semibold text-[#071a3a]">
+                  Money needed in the bank by
+                  <input
+                    type="date"
+                    value={terms.neededBy}
+                    onChange={(event) => setTerms((current) => ({ ...current, neededBy: event.target.value }))}
+                    className="mt-1 h-11 w-full rounded-lg border border-[#c9d8ef] bg-white px-3 text-sm font-normal"
+                  />
+                </label>
+                <label className="text-sm font-semibold text-[#071a3a]">
+                  Personal guarantee
+                  <select
+                    value={terms.guarantee}
+                    onChange={(event) => setTerms((current) => ({ ...current, guarantee: event.target.value }))}
+                    className="mt-1 h-11 w-full rounded-lg border border-[#c9d8ef] bg-white px-3 text-sm font-normal"
+                  >
+                    <option value="">— Select —</option>
+                    <option>No personal guarantee</option>
+                    <option>Would consider one</option>
+                    <option>Not sure</option>
+                  </select>
+                </label>
+                <label className="text-sm font-semibold text-[#071a3a]">
+                  Can you pay costs first and claim back?
+                  <select
+                    value={terms.upfront}
+                    onChange={(event) => setTerms((current) => ({ ...current, upfront: event.target.value }))}
+                    className="mt-1 h-11 w-full rounded-lg border border-[#c9d8ef] bg-white px-3 text-sm font-normal"
+                  >
+                    <option value="">— Select —</option>
+                    <option>Can pay upfront and reclaim</option>
+                    <option>Limited upfront cash</option>
+                    <option>Needs advance payment</option>
+                    <option>Not sure</option>
+                  </select>
+                </label>
+              </div>
+            </fieldset>
           )}
           <button
             type="button"
