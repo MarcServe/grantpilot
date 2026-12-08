@@ -176,7 +176,7 @@ function toMatch(grant: Candidate, reason: string): InstantMatch {
     name: grant.name,
     funder: grant.funder ?? "",
     funding: funding || null,
-    time: effort.estimatedTimeLabel ? `~${effort.estimatedTimeLabel}` : null,
+    time: effort.estimatedTimeLabel ? effort.estimatedTimeLabel : null,
     deadline: grantDeadlineDisplay(grant.deadline, undefined).date || null,
     reason,
   };

@@ -27,8 +27,12 @@ export interface GrantEffortInput {
 
 export interface GrantEffortSignal {
   amount: number | null;
+  /** Minutes used for ranking (effort band, scores, quickest first). Includes link confidence. */
   estimatedMinutes: number;
+  /** What the reader sees: an honest range for the work itself, e.g. "Under 30 min". */
   estimatedTimeLabel: string;
+  /** Minutes of work the range is based on: the application only, not how sure we are of the link. */
+  workMinutes: number;
   effortBand: GrantEffortBand;
   roatLabel: GrantRoatLabel;
   priorityLabel: GrantPriorityLabel;
@@ -59,13 +63,22 @@ function daysUntil(deadline?: string | null): number | null {
   return Math.ceil((date.getTime() - Date.now()) / DAY_MS);
 }
 
-function formatTime(minutes: number): string {
-  if (minutes < HOUR) return `${minutes} min`;
-  const hours = Math.floor(minutes / HOUR);
-  const mins = minutes % HOUR;
-  if (mins === 0) return `${hours}h`;
-  return `${hours}h ${mins}m`;
+/**
+ * An honest range, not a precise figure: the estimate comes from the grant's wording, not its
+ * form, so "~1h 45m" claimed more than we know.
+ */
+export function timeRangeLabel(minutes: number): string {
+  if (minutes <= 30) return "Under 30 min";
+  if (minutes <= HOUR) return "Under an hour";
+  if (minutes <= 2 * HOUR) return "1–2 hours";
+  if (minutes <= 4 * HOUR) return "2–4 hours";
+  return "Half a day or more";
 }
+
+/** Starting point for a plain application form, before anything the grant's wording adds. */
+const BASE_WORK_MINUTES = 30;
+/** The ranking's starting point, unchanged so match order does not move with the labels. */
+const BASE_RANKING_MINUTES = 45;
 
 function hasAny(text: string, terms: string[]): boolean {
   return terms.some((term) => text.includes(term));
@@ -88,20 +101,17 @@ export function estimateGrantEffort(input: GrantEffortInput): GrantEffortSignal 
     .toLowerCase();
 
   const reasons: string[] = [];
-  let minutes = 45;
+  // Work the application itself needs, from what the grant's wording asks for.
+  let minutes = 0;
   const verifiedDirect =
     input.applicationUrlQuality === "verified_direct" ||
     input.applicationUrlQuality === "verified_portal" ||
     input.applicationUrlKind === "direct_form" ||
     input.applicationUrlKind === "portal";
 
-  if (verifiedDirect) {
-    minutes -= 15;
-    reasons.push("Verified application route");
-  } else {
-    minutes += 30;
-    reasons.push("Grant page route needs manual review");
-  }
+  // How sure we are of the application link. It affects ranking, not how long the form takes.
+  const linkAdjustment = verifiedDirect ? -15 : 30;
+  reasons.push(verifiedDirect ? "Verified application route" : "Grant page route needs manual review");
 
   if (hasAny(text, ["research and development", "r&d", "feasibility", "prototype", "technical work package"])) {
     minutes += 35;
@@ -152,7 +162,9 @@ export function estimateGrantEffort(input: GrantEffortInput): GrantEffortSignal 
     reasons.push("Deadline is urgent");
   }
 
-  minutes = clamp(roundToFive(minutes), 15, 360);
+  const workMinutes = clamp(roundToFive(BASE_WORK_MINUTES + minutes), 15, 360);
+  // Ranking keeps its previous formula exactly (base 45 plus the link adjustment).
+  minutes = clamp(roundToFive(BASE_RANKING_MINUTES + linkAdjustment + minutes), 15, 360);
   const effortBand: GrantEffortBand =
     minutes <= 35 ? "Quick win" : minutes <= 105 ? "Standard" : minutes <= 210 ? "Heavy" : "Strategic";
   const applicationPathway: GrantApplicationPathway =
@@ -228,7 +240,8 @@ export function estimateGrantEffort(input: GrantEffortInput): GrantEffortSignal 
   return {
     amount,
     estimatedMinutes: minutes,
-    estimatedTimeLabel: formatTime(minutes),
+    estimatedTimeLabel: timeRangeLabel(workMinutes),
+    workMinutes,
     effortBand,
     roatLabel,
     priorityLabel,

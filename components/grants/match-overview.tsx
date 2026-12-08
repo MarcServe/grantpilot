@@ -140,7 +140,7 @@ export function fundingLabel(grant: EligibleGrant): string | null {
 }
 
 export function timeLabel(grant: EligibleGrant): string | null {
-  return grant.effort?.estimatedTimeLabel ? `~${grant.effort.estimatedTimeLabel}` : null;
+  return grant.effort?.estimatedTimeLabel ? grant.effort.estimatedTimeLabel : null;
 }
 
 /** One line that sums up the three checks, shown above the buttons. */
@@ -409,7 +409,7 @@ export function MatchOverview({
         <StatTile icon={Target} label="Best purpose fit" value={bestFit ? `${Math.round(bestFit.score)}%` : "None yet"}>
           <span className="line-clamp-2">{bestFit ? bestFit.grantName : "No grant fits well enough today"}</span>
         </StatTile>
-        <StatTile icon={Timer} label="Quickest application" value={quickest?.effort?.estimatedTimeLabel ? `~${quickest.effort.estimatedTimeLabel}` : "None yet"}>
+        <StatTile icon={Timer} label="Quickest application" value={quickest?.effort?.estimatedTimeLabel ? quickest.effort.estimatedTimeLabel : "None yet"}>
           <span className="line-clamp-2">{quickest ? quickest.grantName : "Shown when you have a match"}</span>
         </StatTile>
       </div>
