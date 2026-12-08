@@ -1,3 +1,4 @@
+import { fetchCompanyRecord } from "@/lib/company-record";
 import { parseFitReading } from "@/lib/fit-terms-reader";
 import { restoreReadinessMetadata } from "@/lib/profile-readiness-compat";
 import { loadGrantApplicationPriority } from "@/lib/application-priority-store";
@@ -389,6 +390,10 @@ export default async function GrantDetailPage({
       .select("status, eligibility_criteria, hard_gates, exclusions, fitReading:extracted_criteria->fitReading")
       .eq("grant_id", grant.id)
       .maybeSingle();
+    // The company's public record, cached for a day. Only looked up for a registered company.
+    const restoredProfile = restoreReadinessMetadata(profile as Record<string, unknown>);
+    const companyNumber = String(restoredProfile.registrationNumber ?? "").trim();
+    const companyRecord = companyNumber ? await fetchCompanyRecord(companyNumber) : null;
     // The business's own answers to checks the listing could not settle.
     const { data: answerRows } = profileId
       ? await supabase
@@ -416,7 +421,8 @@ export default async function GrantDetailPage({
       answers: fitAnswers,
       reading: parseFitReading((intelligenceRow as { fitReading?: unknown } | null)?.fitReading),
       // Terms saved before migration 074 live in the readiness metadata; restore them first.
-      profile: restoreReadinessMetadata(profile as Record<string, unknown>),
+      profile: restoredProfile,
+      companyRecord,
       grant: {
         deadline: grant.deadline ?? null,
         text: [grant.eligibility, grant.description, grant.objectives].filter(Boolean).join(" "),

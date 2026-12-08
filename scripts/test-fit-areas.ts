@@ -229,4 +229,35 @@ assert.equal(area(withReading, "G08").items.find((item) => /Closes/.test(item.la
 // Information never changes an area's status on its own.
 assert.equal(rollUp([{ label: "Closing date", status: "unknown", how: "none", info: true }, { label: "Deadline open", status: "pass", how: "none" }]), "pass");
 assert.equal(rollUp([{ label: "Documents", status: "unknown", how: "none", info: true }]), "unknown");
+// Phase 4: the company's record at Companies House.
+const record = {
+  number: "11487747", name: "ID8.AI LTD", status: "active", statusDetail: null, type: "Private limited Company", incorporatedOn: "2018-07-27",
+  registeredOffice: "Buckland, Oxfordshire, SN7 8RG", sic: ["62012 Business and domestic software development"], accountsOverdue: false,
+  confirmationStatementOverdue: true, warnings: ["Confirmation statement overdue"], url: "https://example.org", source: "page" as const,
+};
+const company = (profile: Record<string, unknown>, companyRecord: typeof record | null, rules: string[] = []) =>
+  deriveFitAreas({ checks: checks(), rules, exclusions: [], met: [], missing: [], repayable: false, profile: { ...full, legalStructure: "Limited company", businessName: "ID8.AI Ltd", registrationNumber: "11487747", tradingStartDate: "", ...profile }, companyRecord });
+const active = company({}, record);
+assert.ok(area(active, "G01").items.some((item) => item.status === "pass" && /Active at Companies House: ID8.AI LTD/.test(item.label)));
+assert.ok(!area(active, "G01").items.some((item) => /registered name/.test(item.label)), "Ltd and LTD are the same name");
+assert.ok(area(active, "G02").items.some((item) => item.info && /Incorporated 27 Jul 2018/.test(item.label)));
+assert.ok(area(active, "G03").items.some((item) => /confirmation statement overdue/.test(item.label) && item.status === "unknown"));
+// A different registered name is flagged, with a link to fix it.
+assert.equal(area(company({ businessName: "Biz Boosters" }, record), "G01").items.find((item) => /registered name/.test(item.label))?.profileField, "businessName");
+// Dissolved: fails.
+assert.equal(company({}, { ...record, status: "dissolved" }).decision, "stop");
+// No number: a profile gap. Not found: a prompt to check the number.
+assert.equal(area(company({ registrationNumber: "" }, null), "G01").items.find((item) => /registration number/.test(item.label))?.profileField, "registrationNumber");
+assert.ok(area(company({}, null), "G01").items.some((item) => /could not find company 11487747/.test(item.label)));
+// A sole trader is not looked up.
+assert.ok(!area(company({ legalStructure: "Sole trader", registrationNumber: "" }, null), "G01").items.some((item) => /registration number/.test(item.label)));
+// A trading-history rule is judged against the incorporation date.
+const trading = company({}, record, ["Applicants must have been trading for at least 12 months"]);
+assert.equal(area(trading, "G02").items.find((item) => /Needs 1 year of trading/.test(item.label))?.status, "pass");
+const tooNew = company({}, { ...record, incorporatedOn: new Date(Date.now() - 200 * 86400000).toISOString().slice(0, 10) }, ["Businesses must have been established for two years"]);
+assert.equal(area(tooNew, "G02").items.find((item) => /Needs 2 years of trading/.test(item.label))?.status, "fail");
+// The business's own trading start date wins over incorporation.
+const restarted = company({ tradingStartDate: new Date(Date.now() - 100 * 86400000).toISOString().slice(0, 10) }, record, ["Minimum of 3 years trading history"]);
+assert.match(area(restarted, "G02").items.find((item) => /Needs 3 years/.test(item.label))?.label ?? "", /since you started trading/);
+assert.equal(area(restarted, "G02").items.find((item) => /Needs 3 years/.test(item.label))?.status, "fail");
 console.log("fit areas: ok");
