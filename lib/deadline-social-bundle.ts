@@ -1,7 +1,12 @@
 import type { GrantValueInput } from "@/lib/grant-value";
 import { deadlineSocialContent, socialExcerpt } from "@/lib/deadline-social-content";
 import { deadlinePostDate } from "@/lib/deadline-social-image";
-export const SOCIAL_EXPORT_LIMIT = 25;
+/** Grants drawn in one request: two carousels' worth, well inside the function's time limit. */
+export const SOCIAL_EXPORT_LIMIT = 16;
+/** Grants in one carousel: with a cover and a closing slide, 10 slides, which every network takes. */
+export const CAROUSEL_SIZE = 8;
+/** Most grants one export can list. The images are drawn in batches of SOCIAL_EXPORT_LIMIT. */
+export const SOCIAL_PLAN_LIMIT = 200;
 export type SocialGrant = GrantValueInput & {
   id: string; name: string; funder: string | null; deadline: string | null;
   description?: string | null; eligibility?: string | null; objectives?: string | null;
@@ -23,4 +28,20 @@ export function socialDetailsCsv(rows: ReturnType<typeof socialGrantDetails>[]) 
   };
   const fields = ["name", "funder", "deadline", "award", "whoQualifies", "help", "regions", "sectors", "applicantTypes", "description", "eligibility", "objectives", "applicationUrl", "link", "caption"] as const;
   return "\uFEFF" + [fields.join(","), ...rows.map(row => fields.map(field => cell(row[field])).join(","))].join("\r\n");
+}
+
+/** Split grants into carousels of CAROUSEL_SIZE. */
+export function carouselGroups<T>(rows: T[]): T[][] {
+  const groups: T[][] = [];
+  for (let i = 0; i < rows.length; i += CAROUSEL_SIZE) groups.push(rows.slice(i, i + CAROUSEL_SIZE));
+  return groups;
+}
+
+/** The post text for one carousel: what it shows, each grant with its closing date and link. */
+export function carouselCaption(rows: ReturnType<typeof socialGrantDetails>[], headline: { title: string; dates: string }) {
+  const list = rows.map((row, index) => {
+    const date = deadlinePostDate(row.deadline);
+    return `${index + 1}. ${row.name}${row.funder ? ` (${row.funder})` : ""}\n   Closes ${date.day} ${date.year} · ${row.award}\n   ${row.link}`;
+  }).join("\n\n");
+  return `${headline.title}${headline.dates ? ` · ${headline.dates.toLowerCase()}` : ""}\n\nSwipe through, then check which ones your business could apply for.\n\n${list}\n\nCheck your fit, spot missing evidence and prepare your answers at https://www.grantscopilot.com\nAlways confirm eligibility, funding terms and the exact closing time with the funder.\n\n#GrantFunding #BusinessFunding #SmallBusinessUK #GrantsCopilot`;
 }
