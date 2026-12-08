@@ -1,5 +1,5 @@
 import assert from "assert";
-import { estimateGrantEffort } from "@/lib/grant-effort";
+import { estimateGrantEffort, timeRangeLabel } from "@/lib/grant-effort";
 
 const directQuick = estimateGrantEffort({
   amount: 40_000,
@@ -36,5 +36,34 @@ const noAmountMedium = estimateGrantEffort({
 
 assert.equal(noAmountMedium.roatLabel, "Medium");
 assert.ok(noAmountMedium.estimatedTimeLabel.length > 0);
+
+// The label is an honest range for the work, not a precise time.
+assert.equal(timeRangeLabel(15), "Under 30 min");
+assert.equal(timeRangeLabel(30), "Under 30 min");
+assert.equal(timeRangeLabel(45), "Under an hour");
+assert.equal(timeRangeLabel(60), "Under an hour");
+assert.equal(timeRangeLabel(105), "1–2 hours");
+assert.equal(timeRangeLabel(180), "2–4 hours");
+assert.equal(timeRangeLabel(300), "Half a day or more");
+
+// A simple form (one page of questions and a pitch deck) is quick, whatever we know of the link.
+const simpleForm = {
+  amount: 10_000,
+  score: 88,
+  description: "Apply online with a short form and your pitch deck.",
+};
+for (const applicationUrlQuality of ["verified_direct", "grant_page"]) {
+  const effort = estimateGrantEffort({ ...simpleForm, applicationUrlQuality });
+  assert.equal(effort.estimatedTimeLabel, "Under 30 min", applicationUrlQuality);
+  assert.equal(effort.workMinutes, 25);
+}
+// How sure we are of the link still counts in the ranking minutes, as before.
+assert.ok(
+  estimateGrantEffort({ ...simpleForm, applicationUrlQuality: "grant_page" }).estimatedMinutes >
+    estimateGrantEffort({ ...simpleForm, applicationUrlQuality: "verified_direct" }).estimatedMinutes,
+);
+// A heavy grant still says so.
+assert.equal(complexGrantPage.estimatedTimeLabel, "2–4 hours");
+assert.ok(complexGrantPage.workMinutes < complexGrantPage.estimatedMinutes);
 
 console.log("grant effort tests passed");

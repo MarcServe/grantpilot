@@ -155,7 +155,7 @@ export async function getOnboardingMatches(): Promise<{ matches: OnboardingMatch
         name: grant.grantName,
         funder: grant.funder,
         funding: funding || null,
-        time: grant.effort?.estimatedTimeLabel ? `~${grant.effort.estimatedTimeLabel}` : null,
+        time: grant.effort?.estimatedTimeLabel ? grant.effort.estimatedTimeLabel : null,
         deadline: deadline.date || null,
         score: Math.round(grant.score),
         checks: grant.fitChecks
