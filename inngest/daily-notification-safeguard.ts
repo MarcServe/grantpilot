@@ -1,3 +1,4 @@
+import { collapseDigestDuplicates } from "@/lib/grant-duplicates";
 import { DIGEST_WITHIN_REACH_MIN_SCORE } from "@/lib/eligible-match-rules";
 import { inngest } from "./client";
 import { runWithCronLog } from "@/lib/cron-run-log";
@@ -372,6 +373,8 @@ function buildDigestGrantItem(params: {
   return {
     grantId: grant.id,
     grantName: grant.name,
+    funder: grant.funder ?? null,
+    deadline: grant.deadline ? String(grant.deadline) : null,
     score,
     applicationUrlQuality: grant.applicationUrlQuality ?? null,
     applicationUrlKind: grant.applicationUrlKind ?? null,
@@ -415,7 +418,8 @@ function dedupeDigestItems(items: DigestGrantItem[]): DigestGrantItem[] {
     seen.add(item.grantId);
     unique.push(item);
   }
-  return unique;
+  // Two records of one scheme are one grant to the business: keep the higher score.
+  return collapseDigestDuplicates(unique);
 }
 
 function hasStrongWhatsAppMatches(items: DigestGrantItem[], minScore: number): boolean {

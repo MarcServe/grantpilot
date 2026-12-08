@@ -1,3 +1,4 @@
+import { collapseDuplicates } from "@/lib/grant-duplicates";
 import { isOpenAllYear } from "@/lib/open-all-year-schemes";
 import Link from "next/link";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -232,7 +233,7 @@ export default async function GrantsPage({
     }
   );
   const candidateGrants = (Array.isArray(grantsData) ? grantsData : []) as unknown as GrantListRow[];
-  const grants = candidateGrants
+  const candidateShelf = candidateGrants
     // Active shelf: only grants with a known future deadline. Grants whose deadline we have not
     // found yet appear on neither shelf until it is verified.
     .filter((grant) => shelf === "expired" ? !isGrantActionableNow(grant) : isGrantRecommendableNow(grant))
@@ -245,8 +246,9 @@ export default async function GrantsPage({
         return grantMatchesFunderLocations(grant.funderLocations ?? [], [regionFilter]);
       }
       return true;
-    })
-    .slice(0, pageSize);
+    });
+  // One card per scheme on the page: the same grant is often stored from several sources.
+  const grants = collapseDuplicates(candidateShelf).slice(0, pageSize);
 
   const latestCreatedAt = latestDate([
     (latestCreatedResult.data as { createdAt?: string; created_at?: string } | null)?.createdAt ??

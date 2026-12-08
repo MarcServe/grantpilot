@@ -38,6 +38,9 @@ export type NotificationType =
 export interface DigestGrantItem {
   grantId: string;
   grantName: string;
+  /** Funder and closing date, so two records of one scheme are sent once. */
+  funder?: string | null;
+  deadline?: string | null;
   score: number;
   summary?: string;
   /** URL quality used to separate direct application links from grant information pages. */

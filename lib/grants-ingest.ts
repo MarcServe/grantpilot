@@ -1,3 +1,4 @@
+import { sameScheme } from "@/lib/grant-duplicates";
 import { resolveGrantSourceLinks } from "@/lib/grant-source-links";
 /**
  * Grant ingestion for production: sync from JSON feeds, manual imports, and AI/search
@@ -165,7 +166,8 @@ async function findExistingByIdentity(supabase: SupabaseAdmin, input: GrantInput
     .ilike("name", `%${token}%`)
     .limit(200);
   if (error) return null;
-  const matches = ((data ?? []) as ExistingGrantRow[]).filter((row) => isSameGrantIdentity(input, row));
+  // Also the same scheme with the funder spelled differently or the date a day out.
+  const matches = ((data ?? []) as ExistingGrantRow[]).filter((row) => isSameGrantIdentity(input, row) || sameScheme(input, row));
   if (matches.length === 0) return null;
   return matches.sort((a, b) => grantRecordStrength(b) - grantRecordStrength(a)
     || String(a.createdAt ?? "").localeCompare(String(b.createdAt ?? "")))[0];
