@@ -40,6 +40,10 @@
     {
       "path": "/api/cron/daily-notification-safeguard",
       "schedule": "30 * * * *"
+    },
+    {
+      "path": "/api/cron/fit-readings",
+      "schedule": "35 */2 * * *"
     }
   ]
 }

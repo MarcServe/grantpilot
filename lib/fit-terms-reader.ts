@@ -220,7 +220,7 @@ export function parseFitReading(value: unknown): FitReading | null {
 type FitReadingStore = {
   from: (table: string) => {
     select: (columns: string) => {
-      eq: (column: string, value: string) => { maybeSingle: () => PromiseLike<{ data: { fitReading?: unknown } | null }> };
+      eq: (column: string, value: string) => { maybeSingle: () => PromiseLike<{ data: { fitReading?: unknown; fitReadingAttempt?: unknown } | null }> };
     };
   };
 };
@@ -233,7 +233,14 @@ export async function keepFitReading(
 ): Promise<Record<string, unknown>> {
   const next = { ...(extractedCriteria ?? {}) };
   if (next.fitReading) return next;
-  const { data } = await (supabase as FitReadingStore).from("grant_ai_intelligence").select("fitReading:extracted_criteria->fitReading").eq("grant_id", grantId).maybeSingle();
+  const { data } = await (supabase as FitReadingStore)
+    .from("grant_ai_intelligence")
+    .select("fitReading:extracted_criteria->fitReading, fitReadingAttempt:extracted_criteria->fitReadingAttempt")
+    .eq("grant_id", grantId)
+    .maybeSingle();
   if (data?.fitReading) next.fitReading = data.fitReading;
+  // A recorded failed attempt is kept too, so the background job does not pay for it again.
+  const attempt = (data as { fitReadingAttempt?: unknown } | null)?.fitReadingAttempt;
+  if (attempt && !next.fitReadingAttempt) next.fitReadingAttempt = attempt;
   return next;
 }
