@@ -1,5 +1,6 @@
 import type { FitChecks, FitStatus } from "@/lib/fit-checks";
 import type { FitReading } from "@/lib/fit-terms-reader";
+import { minimumTradingMonths, monthsBetween, normaliseCompanyNumber, type CompanyRecord } from "@/lib/company-record";
 
 /**
  * The twelve fit areas a funding option is screened against, in three groups: does the company
@@ -158,7 +159,79 @@ export type FitAreasInput = {
   grant?: { deadline?: string | Date | null; text?: string | null; openAllYear?: boolean } | null;
   /** Rules and terms read from the funder's own page, with the sentence each came from. */
   reading?: FitReading | null;
+  /**
+   * The business's public record at Companies House: the record when found, null when the
+   * number is missing or was not found, and undefined when no lookup was made.
+   */
+  companyRecord?: CompanyRecord | null;
 };
+
+const CLOSED_STATUS = /dissolved|liquidation|administration|receivership|insolvency|closed|converted|removed/i;
+
+function plainCompanyName(name: unknown): string {
+  return String(name ?? "").toLowerCase().replace(/\b(limited|ltd|plc|llp|cic|the)\b/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+/**
+ * Facts from Companies House: the company is active, its registered name, when it was
+ * incorporated, and whether its filings are up to date.
+ */
+function companyItems(input: FitAreasInput): Array<{ area: FitAreaId; item: Omit<FitAreaItem, "how"> & { how: FitItemResolve } }> {
+  const profile = input.profile;
+  // Undefined means the caller did not look the company up; null means it looked and found nothing.
+  if (!profile || input.companyRecord === undefined) return [];
+  const structure = String(profile.legalStructure ?? profile.businessType ?? "").toLowerCase();
+  // Only companies are registered at Companies House.
+  if (structure && !/limited|ltd|plc|llp|cic|company|incorporat/.test(structure)) return [];
+  const out: Array<{ area: FitAreaId; item: Omit<FitAreaItem, "how"> & { how: FitItemResolve } }> = [];
+  const number = normaliseCompanyNumber(String(profile.registrationNumber ?? ""));
+  const record = input.companyRecord;
+  if (!number) {
+    out.push({ area: "G01", item: { label: "Company registration number", status: "unknown", how: "profile", profileStep: 1, profileField: "registrationNumber" } });
+    return out;
+  }
+  if (!record) {
+    out.push({ area: "G01", item: { label: `We could not find company ${number} at Companies House: check the number in your Business DNA`, status: "unknown", how: "profile", profileStep: 1, profileField: "registrationNumber" } });
+    return out;
+  }
+  const struckOff = record.warnings.includes("Proposal to strike off");
+  out.push({
+    area: "G01",
+    item: CLOSED_STATUS.test(record.status) || struckOff
+      ? { label: `Companies House lists ${record.name} as ${struckOff ? "facing a proposal to strike off" : record.status}`, status: "fail", how: "none" }
+      : { label: `Active at Companies House: ${record.name} (${record.number})`, status: record.status === "active" ? "pass" : "unknown", how: "none", advice: record.status === "active" ? undefined : `Companies House lists the company as ${record.status}: check this with the funder.` },
+  });
+  const profileName = plainCompanyName(profile.businessName);
+  if (profileName && plainCompanyName(record.name) !== profileName) {
+    out.push({ area: "G01", item: { label: `Your registered name is ${record.name}: use it on applications (your profile says ${String(profile.businessName)})`, status: "unknown", how: "profile", profileStep: 1, profileField: "businessName" } });
+  }
+  if (record.incorporatedOn) {
+    const months = monthsBetween(record.incorporatedOn);
+    const age = months >= 24 ? `${Math.floor(months / 12)} years ago` : `${months} months ago`;
+    out.push({ area: "G02", item: { label: `Incorporated ${shortDate(new Date(record.incorporatedOn))}, ${age} (Companies House)`, status: "unknown", how: "none", info: true } });
+  }
+  for (const warning of record.warnings.filter((w) => w !== "Proposal to strike off")) {
+    out.push({ area: "G03", item: { label: `Companies House shows: ${warning.toLowerCase()}. Funders check filings, so file it before applying.`, status: "unknown", how: "none" } });
+  }
+  return out;
+}
+
+/**
+ * A rule that sets a minimum trading history, judged against the business's trading start
+ * (or, failing that, its incorporation date). Null when the rule sets none or no date is known.
+ */
+function tradingVerdict(rule: string, input: FitAreasInput): Pick<FitAreaItem, "label" | "status" | "how"> | null {
+  const needed = minimumTradingMonths(rule);
+  if (needed == null) return null;
+  const started = asDate(input.profile?.tradingStartDate) ?? asDate(input.companyRecord?.incorporatedOn);
+  if (!started) return null;
+  const months = monthsBetween(started);
+  const basis = asDate(input.profile?.tradingStartDate) ? "since you started trading" : "since incorporation";
+  const ask = needed % 12 === 0 ? `${needed / 12} year${needed === 12 ? "" : "s"}` : `${needed} months`;
+  return months >= needed
+    ? { label: `Needs ${ask} of trading: you have ${months} months ${basis}`, status: "pass", how: "none" }
+    : { label: `Needs ${ask} of trading: you have ${months} months ${basis}`, status: "fail", how: "none" };
+}
 
 /** Areas whose funder rules are information to read, not questions about the business. */
 const INFO_AREAS = new Set<FitAreaId>(["G05", "G08", "G10", "G11", "G12"]);
@@ -475,6 +548,11 @@ export function deriveFitAreas(input: FitAreasInput): FitAreasResult {
       add("G08", { label: shortLabel(rule.quote), rule: rule.quote, status: "unknown", how: "none", info: true });
       continue;
     }
+    const trading = !rule.exclusion ? tradingVerdict(rule.quote, input) : null;
+    if (trading) {
+      add("G02", { ...trading, rule: rule.quote });
+      continue;
+    }
     const area: FitAreaId = rule.exclusion ? "G03" : rule.area;
     add(area, {
       label: rule.exclusion ? `Not open to: ${shortLabel(rule.quote)}` : shortLabel(rule.quote),
@@ -492,6 +570,11 @@ export function deriveFitAreas(input: FitAreasInput): FitAreasResult {
     if (text.length < 4 || tokens(text).length === 0 || kept.some((other) => sameRule(text, other))) continue;
     kept.push(text);
     const supported = input.met.some((criterion) => sameCriterion(text, criterion)) && !input.missing.some((criterion) => sameCriterion(text, criterion));
+    const trading = !exclusion ? tradingVerdict(text, input) : null;
+    if (trading) {
+      add("G02", { ...trading, rule: text });
+      continue;
+    }
     const area = exclusion ? "G03" : classifyRule(text);
     // A published award size is already judged by the funding check ("Award covers target").
     const fundingCheck = area === "G05" ? items.get("G05")!.find((item) => !item.rule) : undefined;
@@ -511,6 +594,8 @@ export function deriveFitAreas(input: FitAreasInput): FitAreasResult {
     });
   }
 
+  // The company's public record at Companies House.
+  for (const { area, item } of companyItems(input)) add(area, item);
   // The business's own terms: timing, guarantees, paying first.
   for (const { area, item } of termItems(input)) add(area, item);
   if (input.repayable) {
