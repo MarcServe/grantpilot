@@ -1,3 +1,4 @@
+import { collapseDuplicates } from "@/lib/grant-duplicates";
 import { correctedGrantSourceUrl } from "@/lib/grant-source-links";
 import { deriveApplicationPriority, APPLICATION_PRIORITY_VERSION } from "@/lib/application-priority";
 import { loadPriorityLearning } from "@/lib/application-priority-store";
@@ -301,6 +302,15 @@ export async function loadProfileMatches(
       return true;
     });
   }
+  // Any scheme stored more than once (from a feed, a web search and a directory) is shown once:
+  // the copy in the best section, then with the highest score.
+  const ranked = MATCH_SECTIONS.flatMap((s, rank) =>
+    sections[s].map((item) => ({ item, rank, name: item.grantName, funder: item.funder, deadline: item.deadline ? String(item.deadline) : null, id: item.grantId })),
+  );
+  const kept = new Set(
+    collapseDuplicates(ranked, (group) => [...group].sort((a, b) => a.rank - b.rank || b.item.score - a.item.score)[0]).map(({ item }) => item),
+  );
+  for (const s of MATCH_SECTIONS) sections[s] = sections[s].filter((item) => kept.has(item));
   const counts = Object.fromEntries(
     MATCH_SECTIONS.map((s) => [s, sections[s].length]),
   ) as Record<EligibleMatchSection, number>;

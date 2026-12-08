@@ -874,6 +874,8 @@ export async function runEligibilityRefreshJob(options?: {
           return {
             grantId: grant.id,
             grantName: grant.name,
+            funder: grant.funder ?? null,
+            deadline: grant.deadline ? String(grant.deadline) : null,
             score,
             applicationUrlQuality: grant.applicationUrlQuality ?? null,
             applicationUrlKind: grant.applicationUrlKind ?? null,

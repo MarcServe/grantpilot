@@ -1,3 +1,4 @@
+import { collapseDigestDuplicates } from "@/lib/grant-duplicates";
 import type { NotificationType, NotificationPayload, DigestGrantItem } from "./notify";
 
 function escapeHtml(s: string): string {
@@ -26,7 +27,8 @@ function dedupeDigestItems(items: DigestGrantItem[]): DigestGrantItem[] {
     seen.add(item.grantId);
     unique.push(item);
   }
-  return unique;
+  // The last gate before an email or WhatsApp goes out: one line per scheme.
+  return collapseDigestDuplicates(unique);
 }
 
 function sortDigestItemsByFreshness(a: DigestGrantItem, b: DigestGrantItem): number {
