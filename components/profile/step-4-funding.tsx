@@ -443,7 +443,7 @@ export function Step4Funding({
           control={form.control}
           name="fundingPurposes"
           render={() => (
-            <FormItem>
+            <FormItem data-field="fundingPurposes" tabIndex={-1}>
               <FormLabel>How will you use the funding?</FormLabel>
               <p className="text-sm text-muted-foreground">Select all that apply</p>
               <div className="mt-3 space-y-5">

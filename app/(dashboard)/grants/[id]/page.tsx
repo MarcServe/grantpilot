@@ -412,6 +412,7 @@ export default async function GrantDetailPage({
       missing: initialEligibilityResult.missing ?? [],
       repayable: summaryChecks.repayable,
       answers: fitAnswers,
+      profile: profile as Record<string, unknown>,
     });
   }
 

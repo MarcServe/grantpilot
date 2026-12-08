@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, ChevronDown, CircleHelp, MinusCircle, UserRoundPen, XCircle } from "lucide-react";
 import { FitAnswerButtons } from "@/components/grants/fit-answer-buttons";
-import { FIT_AREA_GROUPS, type AreaStatus, type FitArea, type FitAreaGroup, type FitAreasResult, type FitDecision } from "@/lib/fit-areas";
+import { FIT_AREA_GROUPS, profileHref, type AreaStatus, type FitArea, type FitAreaGroup, type FitAreasResult, type FitDecision } from "@/lib/fit-areas";
 
 const STATUS: Record<AreaStatus, { word: string; tile: string; icon: string; Icon: typeof CheckCircle2 }> = {
   pass: { word: "Met", tile: "border-emerald-300 bg-emerald-50/70", icon: "text-emerald-600", Icon: CheckCircle2 },
@@ -55,13 +55,13 @@ function AreaTile({ area, grantId }: { area: FitArea; grantId: string }) {
                     <itemStyle.Icon className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${itemStyle.icon}`} aria-hidden="true" />
                     <span className="min-w-0 [overflow-wrap:anywhere]">
                       <span className="sr-only">{itemStyle.word}: </span>
-                      {item.rule ?? item.label}
+                      {item.rule ?? (item.how === "answer" && item.question && (item.status === "unknown" || item.answered) ? item.question : item.label)}
                       {item.answered && <span className="ml-1 text-xs font-semibold text-[#51627d]">(your answer)</span>}
                       {item.how === "answer" && item.key && (item.status === "unknown" || item.answered) && (
-                        <FitAnswerButtons grantId={grantId} itemKey={item.key} text={item.rule ?? item.label} exclusion={item.exclusion} answered={item.answered} />
+                        <FitAnswerButtons grantId={grantId} itemKey={item.key} text={item.rule ?? item.question ?? item.label} exclusion={item.exclusion} answered={item.answered} />
                       )}
                       {item.how === "profile" && item.status === "unknown" && (
-                        <Link href="/profile" className="mt-1 flex min-h-9 w-fit items-center gap-1 text-xs font-bold text-[#2167e8] hover:underline">
+                        <Link href={profileHref(item.profileStep, item.profileField, grantId)} className="mt-1 flex min-h-11 w-fit items-center gap-1 text-xs font-bold text-[#2167e8] hover:underline">
                           <UserRoundPen className="h-3.5 w-3.5" aria-hidden="true" /> Add this to your Business DNA
                         </Link>
                       )}
@@ -114,7 +114,10 @@ export function FitAreaGrid({ result, grantId }: { result: FitAreasResult; grant
         </span>
         {result.profileGaps > 0 && (
           <Link
-            href="/profile"
+            href={(() => {
+              const gap = result.areas.flatMap((area) => area.items).find((item) => item.how === "profile" && item.status === "unknown");
+              return profileHref(gap?.profileStep, gap?.profileField, grantId);
+            })()}
             className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-[#2167e8] bg-white px-3 text-sm font-bold text-[#2167e8] hover:bg-[#f4f8ff] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2167e8]"
           >
             <UserRoundPen className="h-4 w-4" aria-hidden="true" /> Complete profile
@@ -149,7 +152,7 @@ export function FitAreaGrid({ result, grantId }: { result: FitAreasResult; grant
                     <FitAnswerButtons grantId={grantId} itemKey={action.key} text={action.text} exclusion={action.exclusion} answered={action.text.startsWith("Stops here")} />
                   )}
                   {action.how === "profile" && (
-                    <Link href="/profile" className="mt-1 flex min-h-9 w-fit items-center gap-1 text-xs font-bold text-[#2167e8] hover:underline">
+                    <Link href={profileHref(action.profileStep, action.profileField, grantId)} className="mt-1 flex min-h-11 w-fit items-center gap-1 text-xs font-bold text-[#2167e8] hover:underline">
                       <UserRoundPen className="h-3.5 w-3.5" aria-hidden="true" /> Open my Business DNA
                     </Link>
                   )}

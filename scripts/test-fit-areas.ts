@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { classifyRule, deriveFitAreas, fitItemKey, FIT_AREAS, rollUp, sameCriterion } from "../lib/fit-areas";
+import { classifyRule, deriveFitAreas, fitItemKey, FIT_AREAS, profileHref, rollUp, sameCriterion } from "../lib/fit-areas";
 import type { FitChecks } from "../lib/fit-checks";
 
 assert.equal(FIT_AREAS.length, 12);
@@ -138,8 +138,25 @@ assert.equal(no.nextActions[0].key, fitItemKey(trl), "a stop caused by the user'
 assert.equal(fitItemKey("Project must start at TRL between 1 and 3."), fitItemKey("project must start at TRL between 1 and 3"));
 const passed = deriveFitAreas({ checks: checks(), rules: ["Applicant must be based in the UK"], exclusions: [], met: ["Based in the UK"], missing: [], repayable: false, answers: { [fitItemKey("Applicant must be based in the UK")]: false } });
 assert.equal(area(passed, "G01").status, "pass");
-// A missing profile detail is a profile gap, not a question.
-const gap = deriveFitAreas({ checks: checks({ "Trading history": "check" }), rules: [], exclusions: [], met: [], missing: [], repayable: false });
+// A missing profile detail is a profile gap that points at the exact step and field.
+const gap = deriveFitAreas({ checks: checks({ "Trading history": "check" }), rules: [], exclusions: [], met: [], missing: [], repayable: false, profile: { location: "Oxford" } });
 assert.equal(gap.profileGaps, 1);
 assert.equal(gap.nextActions[0].how, "profile");
+assert.equal(gap.nextActions[0].profileStep, 1);
+assert.equal(gap.nextActions[0].profileField, "tradingStartDate");
+assert.equal(profileHref(1, "tradingStartDate", "g1"), "/profile?step=1&field=tradingStartDate&grantId=g1");
+// When the profile already holds the detail, the business is asked instead of being sent back.
+const full = { location: "Oxford", localAuthority: "Oxford City Council", legalStructure: "Limited company", tradingStartDate: "2024-01-05", employeeCount: 3, fundingPurposes: ["R&D"], coFundingCapacity: "Up to £10k" };
+const asked = deriveFitAreas({ checks: checks({ "Area served": "check", "Organisation type": "check", "Trading history": "check" }), rules: [], exclusions: [], met: [], missing: [], repayable: false, profile: full });
+assert.equal(asked.profileGaps, 0);
+assert.equal(asked.toAnswer, 3);
+const areaQuestion = area(asked, "G01").items.find((item) => item.label === "Area served")!;
+assert.equal(areaQuestion.how, "answer");
+assert.match(areaQuestion.question ?? "", /area this grant serves/);
+// Answering it turns it green; the question does not disturb how generic funder rules are judged.
+const answered = deriveFitAreas({ checks: checks({ "Area served": "check" }), rules: ["Open to UK businesses"], exclusions: [], met: [], missing: [], repayable: false, profile: full, answers: { [areaQuestion.key!]: true } });
+assert.equal(area(answered, "G01").status, "pass");
+// A check that failed on the evidence cannot be answered away.
+const failedType = deriveFitAreas({ checks: checks({ "Organisation type": "fail" }), rules: [], exclusions: [], met: [], missing: [], repayable: false, profile: full, answers: { [fitItemKey("Your type of organisation is one this grant accepts")]: true } });
+assert.equal(area(failedType, "G01").status, "fail");
 console.log("fit areas: ok");
