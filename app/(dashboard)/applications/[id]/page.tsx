@@ -16,6 +16,8 @@ import { EditableSnapshot } from "@/components/applications/editable-snapshot";
 import { NeedsInputForm } from "@/components/applications/needs-input-form";
 import { ApplicationSessionPoller } from "@/components/applications/application-session-poller";
 import { OutcomeLearningForm } from "@/components/applications/outcome-learning-form";
+import { ApplicationTimeQuestion } from "@/components/applications/application-time-question";
+import { isMissingTimeReportTable, isTimeBand, type TimeBand } from "@/lib/application-time";
 
 const ITEM_STATUS_ICON: Record<string, React.ReactNode> = {
   done: <CheckCircle className="h-4 w-4 text-green-600" />,
@@ -125,6 +127,22 @@ export default async function ApplicationDetailPage({
     .select("outcome, awardedAmount, funderFeedback, responseText, responseScreenshotName, responseScreenshotDataUrl, learningNotes")
     .eq("applicationId", application.id)
     .maybeSingle();
+
+  // "How long did it take?" once submitted. Hidden until the reports table exists (migration 075).
+  let timeQuestion: { ready: boolean; answered: TimeBand | null } = { ready: false, answered: null };
+  const grantIdForTime = (application.grant as { id?: string } | null)?.id;
+  if (application.status === "SUBMITTED" && grantIdForTime) {
+    const { data: timeRow, error: timeError } = await supabase
+      .from("ApplicationTimeReport")
+      .select("reported_band")
+      .eq("organisation_id", orgId)
+      .eq("grant_id", grantIdForTime)
+      .maybeSingle();
+    if (!timeError || !isMissingTimeReportTable(timeError)) {
+      const band = (timeRow as { reported_band?: string } | null)?.reported_band;
+      timeQuestion = { ready: !timeError, answered: isTimeBand(band) ? band : null };
+    }
+  }
 
   const itemRows = (items ?? []) as { status?: string | null }[];
   const terminalItemCount = itemRows.filter(
@@ -589,6 +607,12 @@ export default async function ApplicationDetailPage({
             </div>
           </CardContent>
         </Card>
+      )}
+
+      {application.status === "SUBMITTED" && timeQuestion.ready && (
+        <div className="mt-4">
+          <ApplicationTimeQuestion applicationId={application.id} answered={timeQuestion.answered} />
+        </div>
       )}
     </div>
   );
