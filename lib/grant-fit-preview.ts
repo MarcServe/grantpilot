@@ -579,6 +579,11 @@ function buildPreview(params: {
   // Every grant gets a preparation-time estimate, scored or not: it comes from the grant itself.
   const effort = estimateGrantEffort({
         amount: fundingValue.countsTowardApplicantTotal ? fundingValue.amount : params.grant.amount ?? null,
+        name: params.grant.name,
+        funder: params.grant.funder,
+        applicationUrl: params.grant.applicationUrl ?? null,
+        detailUrl: params.grant.detailUrl ?? null,
+        directApplicationUrl: params.grant.directApplicationUrl ?? null,
         deadline: params.grant.deadline ? String(params.grant.deadline) : null,
         applicationUrlQuality: params.grant.applicationUrlQuality ?? null,
         applicationUrlKind: params.grant.applicationUrlKind ?? null,

@@ -11,6 +11,12 @@ export type GrantRecommendationCategory =
 
 export interface GrantEffortInput {
   amount?: number | null;
+  /** Who runs the grant and where it is applied for: scored competitions take days, whatever the listing says. */
+  name?: string | null;
+  funder?: string | null;
+  applicationUrl?: string | null;
+  detailUrl?: string | null;
+  directApplicationUrl?: string | null;
   deadline?: string | null;
   applicationUrlQuality?: string | null;
   applicationUrlKind?: string | null;
@@ -72,11 +78,45 @@ export function timeRangeLabel(minutes: number): string {
   if (minutes <= HOUR) return "Under an hour";
   if (minutes <= 2 * HOUR) return "1–2 hours";
   if (minutes <= 4 * HOUR) return "2–4 hours";
-  return "Half a day or more";
+  if (minutes < 8 * HOUR) return "Half a day";
+  return "A day or more";
 }
 
-/** Starting point for a plain application form, before anything the grant's wording adds. */
-const BASE_WORK_MINUTES = 30;
+/**
+ * Scored competitions: many written answers marked by assessors, appendices and a project plan.
+ * Their listings are often a single line, so they are recognised by who runs them and where they
+ * are applied for, not by their wording.
+ */
+const COMPETITION_FUNDERS = /\b(innovate uk|ukri|uk research and innovation|epsrc|bbsrc|mrc|nerc|ahrc|esrc|stfc|medical research council|nihr|national institute for health (?:and care )?research|aria|advanced research and invention agency|horizon europe|european innovation council|eic\b|eureka|eurostars|dasa|defence and security accelerator|uk defence innovation|european space agency|\besa\b|uk space agency)/i;
+const COMPETITION_HOSTS = /(^|\.)(apply-for-innovation-funding\.service\.gov\.uk|ukri\.org|nihr\.ac\.uk|aria\.org\.uk|eic\.ec\.europa\.eu|ec\.europa\.eu|eurekanetwork\.org)$/i;
+const COMPETITION_NAMES = /\b(smart grants?|collaborative r&d|feasibility stud(?:y|ies)|sbri|knowledge transfer partnership|ktp|eic accelerator|eic pathfinder|eic transition)\b/i;
+
+function hostOf(url?: string | null): string {
+  try {
+    return url ? new URL(url).hostname : "";
+  } catch {
+    return "";
+  }
+}
+
+export function isScoredCompetition(input: Pick<GrantEffortInput, "name" | "funder" | "applicationUrl" | "detailUrl" | "directApplicationUrl">): boolean {
+  if (COMPETITION_FUNDERS.test(String(input.funder ?? "")) || COMPETITION_NAMES.test(String(input.name ?? ""))) return true;
+  return [input.applicationUrl, input.detailUrl, input.directApplicationUrl].some((url) => COMPETITION_HOSTS.test(hostOf(url)));
+}
+
+/** Floors for the shown time: an estimate that is too low costs more trust than one that is too high. */
+const COMPETITION_MIN_MINUTES = 8 * HOUR;
+const LARGE_AWARD = 100_000;
+const LARGE_AWARD_MIN_MINUTES = 150;
+/** Loans ask for a business plan and cash flow forecast. */
+const LOAN_NAME = /\bloans?\b/i;
+
+/**
+ * Starting point when the listing says little: "Under an hour". Only a listing that says its form
+ * is short ("short application", "expression of interest") is shown as under 30 minutes.
+ */
+const BASE_WORK_MINUTES = 45;
+const SHORT_FORM_WORDING = /\b(short (?:online )?(?:application|form)|simple (?:online )?(?:application|form)|quick (?:application|form)|one[- ]page (?:application|form)|expression of interest|eoi\b|short proposal form)/i;
 /** The ranking's starting point, unchanged so match order does not move with the labels. */
 const BASE_RANKING_MINUTES = 45;
 
@@ -162,7 +202,15 @@ export function estimateGrantEffort(input: GrantEffortInput): GrantEffortSignal 
     reasons.push("Deadline is urgent");
   }
 
-  const workMinutes = clamp(roundToFive(BASE_WORK_MINUTES + minutes), 15, 360);
+  const shortForm = SHORT_FORM_WORDING.test(text);
+  if (shortForm) reasons.push("The listing describes a short application form");
+  let workMinutes = clamp(roundToFive(BASE_WORK_MINUTES + minutes - (shortForm ? 20 : 0)), 15, 360);
+  if (isScoredCompetition(input)) {
+    workMinutes = Math.max(workMinutes, COMPETITION_MIN_MINUTES);
+    reasons.unshift("Scored competition: written answers, appendices and a project plan");
+  } else if ((amount != null && amount >= LARGE_AWARD) || LOAN_NAME.test(String(input.name ?? ""))) {
+    workMinutes = Math.max(workMinutes, LARGE_AWARD_MIN_MINUTES);
+  }
   // Ranking keeps its previous formula exactly (base 45 plus the link adjustment).
   minutes = clamp(roundToFive(BASE_RANKING_MINUTES + linkAdjustment + minutes), 15, 360);
   const effortBand: GrantEffortBand =
