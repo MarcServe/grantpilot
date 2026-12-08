@@ -1,5 +1,7 @@
-import { ArrowRight, CheckCircle2, ChevronDown, CircleHelp, MinusCircle, XCircle } from "lucide-react";
-import { FIT_AREA_GROUPS, type AreaStatus, type FitArea, type FitAreaGroup, type FitAreasResult, type FitDecision } from "@/lib/fit-areas";
+import Link from "next/link";
+import { ArrowRight, CheckCircle2, ChevronDown, CircleHelp, MinusCircle, UserRoundPen, XCircle } from "lucide-react";
+import { FitAnswerButtons } from "@/components/grants/fit-answer-buttons";
+import { FIT_AREA_GROUPS, profileHref, type AreaStatus, type FitArea, type FitAreaGroup, type FitAreasResult, type FitDecision } from "@/lib/fit-areas";
 
 const STATUS: Record<AreaStatus, { word: string; tile: string; icon: string; Icon: typeof CheckCircle2 }> = {
   pass: { word: "Met", tile: "border-emerald-300 bg-emerald-50/70", icon: "text-emerald-600", Icon: CheckCircle2 },
@@ -15,7 +17,7 @@ const DECISION: Record<FitDecision, { label: string; pill: string }> = {
   confirmed: { label: "Confirmed by funder", pill: "bg-blue-600 text-white" },
 };
 
-function AreaTile({ area }: { area: FitArea }) {
+function AreaTile({ area, grantId }: { area: FitArea; grantId: string }) {
   const style = STATUS[area.status];
   const live = area.items.filter((item) => item.status !== "na");
   const met = live.filter((item) => item.status === "pass").length;
@@ -53,14 +55,23 @@ function AreaTile({ area }: { area: FitArea }) {
                     <itemStyle.Icon className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${itemStyle.icon}`} aria-hidden="true" />
                     <span className="min-w-0 [overflow-wrap:anywhere]">
                       <span className="sr-only">{itemStyle.word}: </span>
-                      {item.rule ?? item.label}
+                      {item.rule ?? (item.how === "answer" && item.question && (item.status === "unknown" || item.answered) ? item.question : item.label)}
+                      {item.answered && <span className="ml-1 text-xs font-semibold text-[#51627d]">(your answer)</span>}
+                      {item.how === "answer" && item.key && (item.status === "unknown" || item.answered) && (
+                        <FitAnswerButtons grantId={grantId} itemKey={item.key} text={item.rule ?? item.question ?? item.label} exclusion={item.exclusion} answered={item.answered} />
+                      )}
+                      {item.how === "profile" && item.status === "unknown" && (
+                        <Link href={profileHref(item.profileStep, item.profileField, grantId)} className="mt-1 flex min-h-11 w-fit items-center gap-1 text-xs font-bold text-[#2167e8] hover:underline">
+                          <UserRoundPen className="h-3.5 w-3.5" aria-hidden="true" /> Add this to your Business DNA
+                        </Link>
+                      )}
                     </span>
                   </li>
                 );
               })}
             </ul>
           )}
-          {area.action && <p className="mt-2 text-xs font-semibold text-[#071a3a] [overflow-wrap:anywhere]">{area.action}</p>}
+          {area.action && area.action.how === "none" && <p className="mt-2 text-xs font-semibold text-[#071a3a] [overflow-wrap:anywhere]">{area.action.text}</p>}
         </div>
       </details>
     </li>
@@ -71,7 +82,7 @@ function AreaTile({ area }: { area: FitArea }) {
  * The twelve fit areas for one grant: the decision and what to do next first, then one tile
  * per area. The individual checks sit inside each tile so the page stays short.
  */
-export function FitAreaGrid({ result }: { result: FitAreasResult }) {
+export function FitAreaGrid({ result, grantId }: { result: FitAreasResult; grantId: string }) {
   const decision = DECISION[result.decision];
   const groups = (Object.keys(FIT_AREA_GROUPS) as FitAreaGroup[]).map((group) => ({
     group,
@@ -91,7 +102,7 @@ export function FitAreaGrid({ result }: { result: FitAreasResult }) {
           Your fit, area by area
         </h2>
         <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold ${decision.pill}`}>{decision.label}</span>
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#51627d]">
+        <span className="flex flex-1 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#51627d]">
           {counts.map((entry) => {
             const style = STATUS[entry.status];
             return (
@@ -101,17 +112,51 @@ export function FitAreaGrid({ result }: { result: FitAreasResult }) {
             );
           })}
         </span>
+        {result.profileGaps > 0 && (
+          <Link
+            href={(() => {
+              const gap = result.areas.flatMap((area) => area.items).find((item) => item.how === "profile" && item.status === "unknown");
+              return profileHref(gap?.profileStep, gap?.profileField, grantId);
+            })()}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-[#2167e8] bg-white px-3 text-sm font-bold text-[#2167e8] hover:bg-[#f4f8ff] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2167e8]"
+          >
+            <UserRoundPen className="h-4 w-4" aria-hidden="true" /> Complete profile
+          </Link>
+        )}
       </div>
       <p className="mt-1.5 text-sm text-[#243a5a]">{result.decisionReason}</p>
+      {(result.toAnswer > 0 || result.profileGaps > 0) && (
+        <p className="mt-1 text-sm text-[#51627d]">
+          <CircleHelp className="mr-1 inline h-4 w-4 align-[-3px] text-amber-600" aria-hidden="true" />
+          Yellow means we could not confirm it from the listing.{" "}
+          {result.toAnswer > 0 && `Answer ${result.toAnswer === 1 ? "the question" : `the ${result.toAnswer} questions`} below`}
+          {result.toAnswer > 0 && result.profileGaps > 0 && ", and "}
+          {result.profileGaps > 0 && `${result.toAnswer > 0 ? "complete" : "Complete"} your profile for the ${result.profileGaps === 1 ? "one" : result.profileGaps} we need more detail on`}
+          . Each answer turns a yellow check green, or tells you to stop.
+        </p>
+      )}
 
       {result.nextActions.length > 0 && (
         <div className="mt-3 rounded-xl bg-[#f4f8ff] p-3">
           <h3 className="text-xs font-bold uppercase tracking-wide text-[#2167e8]">Do next</h3>
-          <ol className="mt-1.5 space-y-1">
+          <ol className="mt-1.5 space-y-2.5">
             {result.nextActions.map((action) => (
-              <li key={action} className="flex items-start gap-1.5 text-sm font-medium text-[#071a3a]">
+              <li key={`${action.how}-${action.key ?? action.text}`} className="flex items-start gap-1.5 text-sm font-medium text-[#071a3a]">
                 <ArrowRight className="mt-0.5 h-4 w-4 shrink-0 text-[#2167e8]" aria-hidden="true" />
-                <span className="min-w-0 [overflow-wrap:anywhere]">{action}</span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">
+                  {action.how === "answer" && !action.text.startsWith("Stops here") && (
+                    <span className="font-normal text-[#51627d]">{action.exclusion ? "The funder excludes: " : "Is this true for your business? "}</span>
+                  )}
+                  {action.text}
+                  {action.how === "answer" && action.key && (
+                    <FitAnswerButtons grantId={grantId} itemKey={action.key} text={action.text} exclusion={action.exclusion} answered={action.text.startsWith("Stops here")} />
+                  )}
+                  {action.how === "profile" && (
+                    <Link href={profileHref(action.profileStep, action.profileField, grantId)} className="mt-1 flex min-h-11 w-fit items-center gap-1 text-xs font-bold text-[#2167e8] hover:underline">
+                      <UserRoundPen className="h-3.5 w-3.5" aria-hidden="true" /> Open my Business DNA
+                    </Link>
+                  )}
+                </span>
               </li>
             ))}
           </ol>
@@ -124,7 +169,7 @@ export function FitAreaGrid({ result }: { result: FitAreasResult }) {
             <h3 className="text-sm font-bold text-[#071a3a]">{title}</h3>
             <ul className="mt-2 space-y-2">
               {areas.map((area) => (
-                <AreaTile key={area.id} area={area} />
+                <AreaTile key={area.id} area={area} grantId={grantId} />
               ))}
             </ul>
           </div>

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { classifyRule, deriveFitAreas, FIT_AREAS, rollUp, sameCriterion } from "../lib/fit-areas";
+import { classifyRule, deriveFitAreas, fitItemKey, FIT_AREAS, profileHref, rollUp, sameCriterion } from "../lib/fit-areas";
 import type { FitChecks } from "../lib/fit-checks";
 
 assert.equal(FIT_AREAS.length, 12);
@@ -36,10 +36,10 @@ assert.ok(sameCriterion("Applicant must be based in the UK", "Based in the UK"))
 assert.ok(!sameCriterion("Project must start at TRL between 1 and 3", "Based in the UK"));
 
 // Roll-up follows the matrix: fail beats unresolved, unresolved beats pass, nothing held is unresolved.
-assert.equal(rollUp([{ label: "a", status: "pass" }, { label: "b", status: "fail" }, { label: "c", status: "unknown" }]), "fail");
-assert.equal(rollUp([{ label: "a", status: "pass" }, { label: "b", status: "unknown" }]), "unknown");
-assert.equal(rollUp([{ label: "a", status: "pass" }, { label: "b", status: "na" }]), "pass");
-assert.equal(rollUp([{ label: "a", status: "na" }]), "na");
+assert.equal(rollUp([{ label: "a", status: "pass", how: "none" }, { label: "b", status: "fail", how: "none" }, { label: "c", status: "unknown", how: "none" }]), "fail");
+assert.equal(rollUp([{ label: "a", status: "pass", how: "none" }, { label: "b", status: "unknown", how: "none" }]), "unknown");
+assert.equal(rollUp([{ label: "a", status: "pass", how: "none" }, { label: "b", status: "na", how: "none" }]), "pass");
+assert.equal(rollUp([{ label: "a", status: "na", how: "none" }]), "na");
 assert.equal(rollUp([]), "unknown");
 assert.equal(rollUp([], false), "na");
 
@@ -73,14 +73,14 @@ assert.equal(clean.areas.length, 12);
 const withRule = deriveFitAreas({ checks: checks(), rules: ["Project must start at TRL between 1 and 3", "Applicant must be based in the UK"], exclusions: [], met: ["Based in the UK"], missing: [], repayable: false });
 assert.equal(withRule.decision, "check");
 assert.equal(area(withRule, "G04").status, "unknown");
-assert.match(area(withRule, "G04").action ?? "", /TRL/);
+assert.match(area(withRule, "G04").action?.text ?? "", /TRL/);
 assert.equal(area(withRule, "G01").items.find((item) => item.rule)?.status, "pass", "a rule the scoring found met is supported");
 
 // One failed check stops everything and leads the next actions.
 const failed = deriveFitAreas({ checks: checks({ "Organisation type": "fail" }), rules: ["Applicant must be a university"], exclusions: [], met: [], missing: [], repayable: false });
 assert.equal(failed.decision, "stop");
 assert.equal(area(failed, "G01").status, "fail");
-assert.match(failed.nextActions[0], /^Stops here/);
+assert.match(failed.nextActions[0].text, /^Stops here/);
 assert.ok(failed.nextActions.length <= 3);
 
 // Repayable finance opens the security and affordability areas.
@@ -98,7 +98,7 @@ assert.equal(total, 12);
 // A published award size takes the funding check's status; a limit on project costs does not.
 const sized = deriveFitAreas({ checks: checks(), rules: ["Funding up to £3 million", "Project costs must be between £100,000 and £500,000"], exclusions: [], met: [], missing: [], repayable: false });
 assert.deepEqual(area(sized, "G05").items.filter((item) => item.rule).map((item) => item.status), ["pass", "unknown"]);
-assert.match(area(sized, "G05").action ?? "", /Project costs/);
+assert.match(area(sized, "G05").action?.text ?? "", /Project costs/);
 // Seen on real grants: the same rule in two wordings is listed once, a rule that only restates
 // the summary checks takes their status, and a rule with a real condition stays to check.
 const real = deriveFitAreas({
@@ -111,11 +111,52 @@ assert.equal(g01.filter((item) => /UK business/i.test(item.rule!)).length, 1, "t
 assert.equal(g01.find((item) => /accelerator/.test(item.rule!))?.status, "unknown");
 assert.ok(g01.filter((item) => !/accelerator/.test(item.rule!)).every((item) => item.status === "pass"));
 assert.equal(area(real, "G01").status, "unknown");
-assert.match(real.nextActions[0], /regional tech accelerator/);
+assert.match(real.nextActions[0].text, /regional tech accelerator/);
 // The same generic rule does not pass when the summary check it restates has not.
 const unsure = deriveFitAreas({ checks: checks({ "Organisation type": "check" }), rules: ["Open to UK businesses"], exclusions: [], met: [], missing: [], repayable: false });
 assert.equal(area(unsure, "G01").items.find((item) => item.rule)?.status, "unknown");
 // A stage condition is never met by association.
 const stage = deriveFitAreas({ checks: checks(), rules: ["Applicant must be a start-up", "Includes startups and SMEs"], exclusions: [], met: [], missing: [], repayable: false });
 assert.deepEqual(area(stage, "G02").items.filter((item) => item.rule).map((item) => item.status), ["unknown", "pass"]);
+// Clearing the yellow checks: the user's own answer settles a rule the listing could not.
+const trl = "Project must start at TRL between 1 and 3";
+const open = deriveFitAreas({ checks: checks(), rules: [trl], exclusions: ["Sole traders"], met: [], missing: [], repayable: false });
+assert.equal(open.decision, "check");
+assert.equal(open.toAnswer, 2);
+assert.equal(open.nextActions[0].how, "answer");
+assert.ok(open.nextActions.some((action) => action.key === fitItemKey(trl)));
+const yes = deriveFitAreas({ checks: checks(), rules: [trl], exclusions: ["Sole traders"], met: [], missing: [], repayable: false, answers: { [fitItemKey(trl)]: true, [fitItemKey("Sole traders")]: true } });
+assert.equal(area(yes, "G04").status, "pass");
+assert.equal(area(yes, "G03").status, "pass");
+assert.equal(yes.decision, "ready");
+assert.equal(yes.toAnswer, 0);
+assert.ok(area(yes, "G04").items.find((item) => item.rule)?.answered);
+const no = deriveFitAreas({ checks: checks(), rules: [trl], exclusions: [], met: [], missing: [], repayable: false, answers: { [fitItemKey(trl)]: false } });
+assert.equal(no.decision, "stop");
+assert.equal(no.nextActions[0].key, fitItemKey(trl), "a stop caused by the user's own answer can be changed");
+// The same rule reworded keeps its answer; an answer never overrides a check that already passed.
+assert.equal(fitItemKey("Project must start at TRL between 1 and 3."), fitItemKey("project must start at TRL between 1 and 3"));
+const passed = deriveFitAreas({ checks: checks(), rules: ["Applicant must be based in the UK"], exclusions: [], met: ["Based in the UK"], missing: [], repayable: false, answers: { [fitItemKey("Applicant must be based in the UK")]: false } });
+assert.equal(area(passed, "G01").status, "pass");
+// A missing profile detail is a profile gap that points at the exact step and field.
+const gap = deriveFitAreas({ checks: checks({ "Trading history": "check" }), rules: [], exclusions: [], met: [], missing: [], repayable: false, profile: { location: "Oxford" } });
+assert.equal(gap.profileGaps, 1);
+assert.equal(gap.nextActions[0].how, "profile");
+assert.equal(gap.nextActions[0].profileStep, 1);
+assert.equal(gap.nextActions[0].profileField, "tradingStartDate");
+assert.equal(profileHref(1, "tradingStartDate", "g1"), "/profile?step=1&field=tradingStartDate&grantId=g1");
+// When the profile already holds the detail, the business is asked instead of being sent back.
+const full = { location: "Oxford", localAuthority: "Oxford City Council", legalStructure: "Limited company", tradingStartDate: "2024-01-05", employeeCount: 3, fundingPurposes: ["R&D"], coFundingCapacity: "Up to £10k" };
+const asked = deriveFitAreas({ checks: checks({ "Area served": "check", "Organisation type": "check", "Trading history": "check" }), rules: [], exclusions: [], met: [], missing: [], repayable: false, profile: full });
+assert.equal(asked.profileGaps, 0);
+assert.equal(asked.toAnswer, 3);
+const areaQuestion = area(asked, "G01").items.find((item) => item.label === "Area served")!;
+assert.equal(areaQuestion.how, "answer");
+assert.match(areaQuestion.question ?? "", /area this grant serves/);
+// Answering it turns it green; the question does not disturb how generic funder rules are judged.
+const answered = deriveFitAreas({ checks: checks({ "Area served": "check" }), rules: ["Open to UK businesses"], exclusions: [], met: [], missing: [], repayable: false, profile: full, answers: { [areaQuestion.key!]: true } });
+assert.equal(area(answered, "G01").status, "pass");
+// A check that failed on the evidence cannot be answered away.
+const failedType = deriveFitAreas({ checks: checks({ "Organisation type": "fail" }), rules: [], exclusions: [], met: [], missing: [], repayable: false, profile: full, answers: { [fitItemKey("Your type of organisation is one this grant accepts")]: true } });
+assert.equal(area(failedType, "G01").status, "fail");
 console.log("fit areas: ok");

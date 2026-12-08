@@ -42,7 +42,65 @@ export type FitAreaItem = {
   status: AreaStatus;
   /** The funder's own wording, when the check came from a published rule. */
   rule?: string;
+  /** Stable id for a check the user can settle. */
+  key?: string;
+  /**
+   * How an unresolved check is settled: "answer" = the user says whether it holds for them,
+   * "profile" = a detail is missing from the Business DNA, "none" = nothing to do in the app.
+   */
+  how: FitItemResolve;
+  /** True when the status comes from the user's own answer. */
+  answered?: boolean;
+  /** True for a funder's "not open to" rule, where the safe answer is "this is not us". */
+  exclusion?: boolean;
+  /** For a summary check the business answers itself: the question to put to them. */
+  question?: string;
+  /** For a profile gap: the Business DNA step and field that answer it. */
+  profileStep?: number;
+  profileField?: string;
 };
+
+export type FitItemResolve = "answer" | "profile" | "none";
+
+export type FitNextAction = {
+  text: string;
+  how: FitItemResolve;
+  key?: string;
+  exclusion?: boolean;
+  profileStep?: number;
+  profileField?: string;
+};
+
+/**
+ * The summary checks a business can settle. When the Business DNA lacks the detail, the check
+ * points at the exact step and field. When the detail is there but the listing does not say
+ * enough to judge it, the business is asked instead: sending them back to a complete profile
+ * would go nowhere.
+ */
+const KEY_ITEM_SOURCES: Record<string, { step: number; field: string; fields: string[]; question: string }> = {
+  "Area served": { step: 1, field: "localAuthority", fields: ["location", "localAuthority"], question: "Your business is based in, or works in, the area this grant serves" },
+  "Organisation type": { step: 1, field: "legalStructure", fields: ["legalStructure", "businessType"], question: "Your type of organisation is one this grant accepts" },
+  "Trading history": { step: 1, field: "tradingStartDate", fields: ["incorporationDate", "tradingStartDate", "yearEstablished"], question: "Your business has traded long enough for this grant" },
+  "Size and revenue": { step: 3, field: "employeeCount", fields: ["employeeCount", "annualRevenue"], question: "Your staff numbers and turnover are within this grant's limits" },
+  "Permitted spending": { step: 4, field: "fundingPurposes", fields: ["fundingPurposes", "fundingDetails"], question: "What you want funding for is something this grant pays for" },
+  "No match funding": { step: 4, field: "coFundingCapacity", fields: ["coFundingCapacity", "coFundingAvailable"], question: "You can cover any match funding or upfront costs this grant asks for" },
+};
+
+function hasValue(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some((entry) => String(entry ?? "").trim());
+  if (typeof value === "number") return Number.isFinite(value);
+  return String(value ?? "").trim().length > 0;
+}
+
+/** The profile page, opened on the step and field that answer a check. */
+export function profileHref(step?: number, field?: string, grantId?: string): string {
+  const params = new URLSearchParams();
+  if (step) params.set("step", String(step));
+  if (field) params.set("field", field);
+  if (grantId) params.set("grantId", grantId);
+  const query = params.toString();
+  return query ? `/profile?${query}` : "/profile";
+}
 
 export type FitArea = {
   id: FitAreaId;
@@ -51,7 +109,7 @@ export type FitArea = {
   status: AreaStatus;
   items: FitAreaItem[];
   /** What to do about this area, when it is not a pass. */
-  action: string | null;
+  action: FitNextAction | null;
 };
 
 /**
@@ -68,7 +126,10 @@ export type FitAreasResult = {
   decisionReason: string;
   counts: Record<AreaStatus, number>;
   /** Up to three things to do next, most important first. */
-  nextActions: string[];
+  nextActions: FitNextAction[];
+  /** Unresolved checks the user can settle by answering, and by completing their profile. */
+  toAnswer: number;
+  profileGaps: number;
 };
 
 export type FitAreasInput = {
@@ -82,7 +143,19 @@ export type FitAreasInput = {
   missing: string[];
   /** True for loans and other repayable finance. */
   repayable: boolean;
+  /** The user's own answers, by check key: true = this is fine for us, false = it rules us out. */
+  answers?: Record<string, boolean>;
+  /** The Business DNA, to tell a missing detail from one the listing cannot judge. */
+  profile?: Record<string, unknown> | null;
 };
+
+/** A short stable id for a check, from its meaningful words, so rewording noise does not orphan an answer. */
+export function fitItemKey(text: string): string {
+  const basis = tokens(text).sort().join(" ") || text.toLowerCase().trim();
+  let hash = 5381;
+  for (let index = 0; index < basis.length; index++) hash = ((hash << 5) + hash + basis.charCodeAt(index)) >>> 0;
+  return hash.toString(36);
+}
 
 const CLASSIFIERS: Array<{ area: FitAreaId; pattern: RegExp }> = [
   { area: "G01", pattern: /^applicant types?:|\baged? \d|years? of age|\bover 1[68]\b/i },
@@ -180,16 +253,33 @@ const AWARD_SIZE = /^(funding|grants?|awards?|loans?|up to|maximum (grant|award|
 /** Sort a grant's published rules and the business's fit checks into the twelve areas. */
 export function deriveFitAreas(input: FitAreasInput): FitAreasResult {
   const items = new Map<FitAreaId, FitAreaItem[]>(FIT_AREAS.map((area) => [area.id, []]));
-  const add = (area: FitAreaId, item: FitAreaItem) => items.get(area)!.push(item);
+  const answers = input.answers ?? {};
+  const add = (area: FitAreaId, item: Omit<FitAreaItem, "how"> & { how?: FitItemResolve }) => {
+    const how = item.how ?? (item.rule ? "answer" : "profile");
+    const key = how === "answer" ? item.key ?? fitItemKey(item.rule ?? item.label) : undefined;
+    const answer = key != null ? answers[key] : undefined;
+    // The user's own answer settles a check the listing could not. It never overrides a check
+    // that already passed or failed on the evidence.
+    const settled = answer != null && item.status === "unknown";
+    items.get(area)!.push({ ...item, how, key, ...(settled ? { status: answer ? "pass" : "fail", answered: true } : {}) });
+  };
 
   // The checks already worked out for the summary card.
   for (const item of input.checks?.keyItems ?? []) {
     const status = fromFitStatus(item.status);
-    if (/area( served)?$/i.test(item.label) || item.label === "Organisation type") add("G01", { label: item.label, status });
-    else if (item.label === "Trading history" || item.label === "Size and revenue") add("G02", { label: item.label, status });
-    else if (item.label === "Permitted spending") add("G04", { label: item.label, status });
-    else if (item.label === "No match funding") add("G07", { label: item.label, status });
-    else if (item.label === "Deadline open" || item.label === "Open all year") add("G08", { label: item.label, status });
+    const source = KEY_ITEM_SOURCES[/area( served)?$/i.test(item.label) ? "Area served" : item.label];
+    // A detail missing from the Business DNA is a profile gap; one that is there becomes a question.
+    const missingDetail = source && input.profile != null && !source.fields.some((field) => hasValue(input.profile?.[field]));
+    const settle = source
+      ? missingDetail || input.profile == null
+        ? { how: "profile" as const, profileStep: source.step, profileField: source.field }
+        : { how: "answer" as const, key: fitItemKey(source.question), question: source.question }
+      : {};
+    if (/area( served)?$/i.test(item.label) || item.label === "Organisation type") add("G01", { label: item.label, status, ...settle });
+    else if (item.label === "Trading history" || item.label === "Size and revenue") add("G02", { label: item.label, status, ...settle });
+    else if (item.label === "Permitted spending") add("G04", { label: item.label, status, ...settle });
+    else if (item.label === "No match funding") add("G07", { label: item.label, status, ...settle });
+    else if (item.label === "Deadline open" || item.label === "Open all year") add("G08", { label: item.label, status, how: "none" });
     else if (item.label === "Not repayable") {
       // Repayable finance is screened in the security and affordability areas below.
     } else add("G05", { label: item.label, status });
@@ -198,7 +288,7 @@ export function deriveFitAreas(input: FitAreasInput): FitAreasResult {
   // The company check already screens for published rules that exclude this business.
   if (input.checks) {
     const status = fromFitStatus(input.checks.company.status);
-    add("G03", { label: status === "pass" ? "No published rule excludes you" : input.checks.company.reason || "Rules on who can apply", status });
+    add("G03", { label: status === "pass" ? "No published rule excludes you" : input.checks.company.reason || "Rules on who can apply", status, how: "none" });
   }
 
   // The funder's own rules. A rule is supported only when the scoring found the business meets
@@ -228,14 +318,15 @@ export function deriveFitAreas(input: FitAreasInput): FitAreasResult {
               ? rollUp(items.get(area)!.filter((item) => !item.rule))
               : "unknown",
       rule: text,
+      exclusion,
     });
   }
 
   if (input.repayable) {
-    add("G06", { label: "Personal guarantee or security", status: "unknown" });
-    add("G09", { label: "Repayments affordable", status: "unknown" });
+    add("G06", { label: "A personal guarantee or security is acceptable to you", status: "unknown", how: "answer" });
+    add("G09", { label: "You can afford the repayments", status: "unknown", how: "answer" });
   }
-  add("G12", { label: "Written confirmation from the funder", status: "unknown" });
+  add("G12", { label: "Written confirmation from the funder", status: "unknown", how: "none" });
 
   const areas: FitArea[] = FIT_AREAS.map((area) => {
     const areaItems = items.get(area.id)!;
@@ -245,13 +336,15 @@ export function deriveFitAreas(input: FitAreasInput): FitAreasResult {
     const failed = areaItems.find((item) => item.status === "fail");
     // Lead with a published rule when there is one: it is more useful than a general prompt.
     const open = areaItems.find((item) => item.status === "unknown" && item.rule) ?? areaItems.find((item) => item.status === "unknown");
-    const action =
+    const action: FitNextAction | null =
       status === "fail"
-        ? `Stops here: ${failed?.rule ?? failed?.label ?? area.name}`
+        ? { text: `Stops here: ${failed?.rule ?? failed?.question ?? failed?.label ?? area.name}`, how: failed?.answered ? "answer" : "none", key: failed?.answered ? failed.key : undefined, exclusion: failed?.exclusion }
         : status === "unknown"
-          ? open?.rule
-            ? `Check this rule: ${shortLabel(open.rule)}`
-            : area.unresolved
+          ? open?.how === "answer"
+            ? { text: open.rule ? shortLabel(open.rule) : open.question ?? open.label, how: "answer", key: open.key, exclusion: open.exclusion }
+            : open?.how === "profile"
+              ? { text: `${open.label}: add this to your Business DNA so we can check it.`, how: "profile", profileStep: open.profileStep, profileField: open.profileField }
+              : { text: area.unresolved, how: "none" }
           : null;
     return { id: area.id, name: area.name, group: area.group, status, items: areaItems, action };
   });
@@ -270,7 +363,16 @@ export function deriveFitAreas(input: FitAreasInput): FitAreasResult {
         : "Your company and the money both fit. What is left is the application itself.";
 
   const ordered = [...failedAreas, ...openBeforeApplying, ...areas.filter((area) => area.status === "unknown" && area.group === "application")];
-  const nextActions = ordered.map((area) => area.action).filter((action): action is string => Boolean(action)).slice(0, 3);
+  const nextActions = ordered.map((area) => area.action).filter((action): action is FitNextAction => action != null).slice(0, 3);
+  const open = areas.flatMap((area) => area.items).filter((item) => item.status === "unknown");
 
-  return { areas, decision, decisionReason, counts, nextActions };
+  return {
+    areas,
+    decision,
+    decisionReason,
+    counts,
+    nextActions,
+    toAnswer: open.filter((item) => item.how === "answer").length,
+    profileGaps: open.filter((item) => item.how === "profile").length,
+  };
 }

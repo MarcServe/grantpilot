@@ -181,11 +181,17 @@ export function ProfileForm({
       focusField ?? new URLSearchParams(window.location.search).get("field");
     if (!field) return;
     const timer = setTimeout(() => {
-      const element = document.querySelector<HTMLElement>(
-        `[name="${CSS.escape(field)}"]`,
-      );
-      element?.focus();
-      element?.scrollIntoView({ block: "center" });
+      // Inputs carry their field name; groups such as checkboxes carry data-field instead.
+      const element =
+        document.querySelector<HTMLElement>(`[name="${CSS.escape(field)}"]`) ??
+        document.querySelector<HTMLElement>(`[data-field="${CSS.escape(field)}"]`);
+      if (!element) return;
+      element.scrollIntoView({ block: "center" });
+      element.focus({ preventScroll: true });
+      // Show which field the link was about, briefly.
+      const target = element.closest<HTMLElement>("[data-field]") ?? element;
+      target.classList.add("ring-2", "ring-amber-400", "ring-offset-2", "rounded-md");
+      setTimeout(() => target.classList.remove("ring-2", "ring-amber-400", "ring-offset-2", "rounded-md"), 2600);
     }, 100);
     return () => clearTimeout(timer);
   }, [step, focusField]);

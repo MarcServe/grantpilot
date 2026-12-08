@@ -57,6 +57,8 @@ export function profileForEligibilityGuards(profile: Record<string, unknown>) {
       profile.fundingDetails ?? profile.funding_details ?? "",
     ),
     location: String(profile.location ?? ""),
+    partnerOrganisations: String(profile.partnerOrganisations ?? profile.partner_organisations ?? "") || null,
+    collaborationDetails: String(profile.collaborationDetails ?? profile.collaboration_details ?? "") || null,
     fundingMin: numberOrNull(profile.fundingMin ?? profile.funding_min),
     fundingMax: numberOrNull(profile.fundingMax ?? profile.funding_max),
     sector: String(profile.sector ?? ""),

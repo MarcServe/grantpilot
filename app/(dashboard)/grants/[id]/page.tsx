@@ -387,6 +387,21 @@ export default async function GrantDetailPage({
       .select("status, eligibility_criteria, hard_gates, exclusions")
       .eq("grant_id", grant.id)
       .maybeSingle();
+    // The business's own answers to checks the listing could not settle.
+    const { data: answerRows } = profileId
+      ? await supabase
+          .from("grant_criteria_answers")
+          .select("criterion_id, answer")
+          .eq("organisation_id", orgId)
+          .eq("profile_id", profileId)
+          .eq("grant_id", grant.id)
+          .like("criterion_id", "fit:%")
+      : { data: [] };
+    const fitAnswers: Record<string, boolean> = {};
+    for (const row of answerRows ?? []) {
+      const ok = (row.answer as { ok?: unknown } | null)?.ok;
+      if (typeof ok === "boolean") fitAnswers[String(row.criterion_id).slice(4)] = ok;
+    }
     const rulesReady = intelligenceRow?.status === "ready";
     const list = (value: unknown) => (rulesReady && Array.isArray(value) ? value.map(String) : []);
     fitAreas = deriveFitAreas({
@@ -396,6 +411,8 @@ export default async function GrantDetailPage({
       met: initialEligibilityResult.met ?? [],
       missing: initialEligibilityResult.missing ?? [],
       repayable: summaryChecks.repayable,
+      answers: fitAnswers,
+      profile: profile as Record<string, unknown>,
     });
   }
 
@@ -576,7 +593,7 @@ export default async function GrantDetailPage({
           }
         />
 
-        {fitAreas && <FitAreaGrid result={fitAreas} />}
+        {fitAreas && <FitAreaGrid result={fitAreas} grantId={grant.id} />}
 
         {(fitPreview?.targetSummary || grant.description || grant.objectives) && (
           <GrantSection title="What it funds" defaultOpen>

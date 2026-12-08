@@ -5,6 +5,8 @@ import type { EligibilityResult } from "@/lib/claude";
 import { resolveGrantFundingValue } from "@/lib/grant-value";
 
 interface GuardProfile {
+  partnerOrganisations?: string | null;
+  collaborationDetails?: string | null;
   location: string;
   sector: string;
   fundingPurposes: string[];
@@ -256,6 +258,25 @@ function isSoftProfileEvidenceGap(value: string): boolean {
   );
 }
 
+/**
+ * Wording that makes a partner organisation a condition of applying ("You must collaborate
+ * with at least one Netherlands based business", "collaborative research projects with partners
+ * from Japan"). A funder delivering a scheme "in partnership with" someone is not this.
+ */
+const PARTNER_REQUIRED =
+  /\b(?:must|need to|required to|have to) (?:collaborate|partner|work) with\b|\bcollaborat(?:e|ing|ion) with (?:at least one|a |an |one or more|[a-z]+ partners?\b|partners?\b)|\b(?:projects?|applications?) (?:must|should) be collaborative\b|\bcollaborative (?:industrial |business-led )?(?:research|r&d|r & d|innovation)(?: and development)? projects? with (?:a |an |at least one )?partners?\b|\bapplying collaboratively with\b|\bleading a consortium\b|\bconsortium (?:projects?|applications?|bids?|of at least)\b|\bmust (?:be|form) (?:part of )?a consortium\b/i;
+
+/** The sentence that makes a partner a condition of the grant, or null when none does. */
+export function partnerRequirement(grant: { name?: string | null; eligibility?: string | null; description?: string | null; objectives?: string | null }): string | null {
+  const text = [grant.eligibility, grant.description, grant.objectives].filter(Boolean).join(" ").replace(/\s+/g, " ");
+  const match = text.match(PARTNER_REQUIRED);
+  if (!match || match.index == null) return null;
+  const previous = text.lastIndexOf(". ", match.index);
+  const start = previous === -1 ? 0 : previous + 2;
+  const end = text.indexOf(". ", match.index);
+  return text.slice(start, end === -1 ? undefined : end + 1).trim().slice(0, 220);
+}
+
 function capResult(
   result: EligibilityResult,
   maxScore: number,
@@ -343,6 +364,14 @@ export function applyEligibilityScoreGuards(
       60,
       "Funding purpose does not clearly match the grant objectives",
     );
+  }
+  // A grant that needs a partner organisation is not a strong match for a business that has
+  // not told us about one: finding a partner is the hard part, and it comes before applying.
+  const hasPartners = `${profile.partnerOrganisations ?? ""} ${profile.collaborationDetails ?? ""}`.trim().length >= 10;
+  if (!hasPartners && partnerRequirement(grant)) {
+    guarded = capResult(guarded, 60, "Needs a partner organisation to apply with", [
+      "Check whether you have the partner this grant requires. If you do, add them under partner organisations in your Business DNA.",
+    ]);
   }
   const gap = fundingGap(profile, grant);
   if (gap) {
