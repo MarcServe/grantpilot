@@ -16,6 +16,8 @@ interface GrantCardProps {
   deadline: string | null;
   /** No closing date because the scheme is open all year. */
   openAllYear?: boolean;
+  /** No closing date found yet: the card asks the reader to check it with the funder. */
+  dateUnconfirmed?: boolean;
   sectors: string[];
   regions: string[];
   applicantTypes?: string[];
@@ -63,6 +65,7 @@ export function GrantCard({
   amount,
   deadline,
   openAllYear,
+  dateUnconfirmed,
   sectors,
   regions,
   applicantTypes,
@@ -86,7 +89,9 @@ export function GrantCard({
     ? new Date(deadline).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "2-digit" })
     : openAllYear
       ? "Open all year"
-      : null;
+      : dateUnconfirmed
+        ? "Not confirmed"
+        : null;
   const urgent = urgencyLevel === "HIGH" || urgencyLevel === "MEDIUM";
   const href = `/grants/${id}?from=grants`;
 
@@ -139,9 +144,9 @@ export function GrantCard({
         {[
           { label: "Funding", value: funding || null },
           { label: "Time to apply", value: effort?.estimatedTimeLabel ? `~${effort.estimatedTimeLabel}` : null },
-          { label: "Deadline", value: deadlineText, note: urgent ? urgencyLabel : null },
+          { label: "Deadline", value: deadlineText, note: urgent ? urgencyLabel : dateUnconfirmed && !deadline ? "Check with the funder" : null },
         ].filter((fact) => fact.value).map((fact) => (
-          <div key={fact.label} className={`min-w-0 rounded-lg px-2.5 py-2 ${fact.label === "Deadline" && urgent ? "bg-amber-50" : "bg-[#f4f8ff]"}`}>
+          <div key={fact.label} className={`min-w-0 rounded-lg px-2.5 py-2 ${fact.label === "Deadline" && (urgent || (dateUnconfirmed && !deadline)) ? "bg-amber-50" : "bg-[#f4f8ff]"}`}>
             <dt className="text-[11px] font-medium text-muted-foreground">{fact.label}</dt>
             <dd className="truncate font-bold text-[#071a3a]" title={fact.value ?? undefined}>
               {fact.value ?? ""}
