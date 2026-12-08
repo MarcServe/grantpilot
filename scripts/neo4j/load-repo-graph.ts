@@ -85,6 +85,8 @@ function groupBy<T>(items: T[], key: (t: T) => string) {
 }
 const chunks = <T,>(items: T[]) => Array.from({ length: Math.ceil(items.length / BATCH) }, (_, i) => items.slice(i * BATCH, (i + 1) * BATCH));
 
+let lockTaken: { repo: string; runId: string } | undefined;
+
 async function main() {
   const driver = neo4j.driver(
     process.env.NEO4J_URI!.trim(),
@@ -96,6 +98,21 @@ async function main() {
     console.log(`Connected to Neo4j${database ? ` (database ${database})` : ""}.`);
     const runId = `${graph.commit}@${graph.generatedAt}`;
     const run = (query: string, params: Record<string, unknown> = {}) => driver.executeQuery(query, params, { database });
+
+    // 0. A lock, so two loads of the same graph can never run at once. Each load deletes what it
+    //    did not write itself, so two overlapping loads would delete each other's nodes.
+    //    CREATE (not MERGE) plus a uniqueness constraint makes taking the lock atomic.
+    await run(`CREATE CONSTRAINT loadlock_for IF NOT EXISTS FOR (l:LoadLock) REQUIRE l.for IS UNIQUE`);
+    await run(`MATCH (l:LoadLock {for: $repo}) WHERE l.startedAt < datetime() - duration('PT30M') DELETE l`, { repo: REPO });
+    try {
+      await run(`CREATE (:LoadLock {for: $repo, runId: $runId, startedAt: datetime()})`, { repo: REPO, runId });
+    } catch {
+      const held = await run(`MATCH (l:LoadLock {for: $repo}) RETURN toString(l.startedAt) AS at`, { repo: REPO });
+      console.error(`Another load of ${REPO} is running (started ${held.records[0]?.get("at") ?? "recently"}). Wait for it to finish, then run this again.`);
+      process.exitCode = 1;
+      return;
+    }
+    lockTaken = { repo: REPO, runId };
 
     // 1. Constraints: one node per key, and an index that makes MERGE fast.
     for (const label of new Set(graph.nodes.map((n) => n.label))) {
@@ -141,6 +158,15 @@ async function main() {
     }
 
     // 4. Remove what an older run wrote but this one did not (deleted files, renamed functions...).
+    //    Safety check first: if fewer nodes carry this run's id than it wrote, something else
+    //    changed them, and cleaning up now could delete good data.
+    const mine = await run(`MATCH (n {repo: $repo, runId: $runId}) RETURN count(n) AS n`, { repo: REPO, runId });
+    const mineCount = Number(mine.records[0].get("n"));
+    if (mineCount < graph.nodes.length) {
+      console.error(`Only ${mineCount} of ${graph.nodes.length} nodes carry this run's id, so another process changed them. Skipping cleanup; run the load again.`);
+      process.exitCode = 1;
+      return;
+    }
     const staleRels = await run(
       `MATCH (a {repo: $repo})-[r]->() WHERE r.runId IS NOT NULL AND r.runId <> $runId DELETE r RETURN count(r) AS n`,
       { repo: REPO, runId }
@@ -159,6 +185,9 @@ async function main() {
     console.log("In Neo4j now:", Object.fromEntries(summary.records.map((r) => [r.get("label"), r.get("n").toNumber?.() ?? r.get("n")])));
     console.log(`Loaded ${REPO} (${graph.commit}).`);
   } finally {
+    if (lockTaken) {
+      await driver.executeQuery(`MATCH (l:LoadLock {for: $repo, runId: $runId}) DELETE l`, lockTaken, { database }).catch(() => undefined);
+    }
     await driver.close();
   }
 }

@@ -135,6 +135,8 @@ SET r += row.props, r.runId = $runId;
 MATCH (n {repo: 'grantpilot'}) WHERE n.runId <> $runId DETACH DELETE n;
 ```
 
+Before writing anything, the loader takes a lock: a `(:LoadLock)` node created with `CREATE` under a uniqueness constraint, so only one load of a graph can run at a time. This matters because the cleanup step deletes whatever the current run didn't write, so two overlapping loads would delete each other's nodes. Before cleaning up, it also checks that every node it wrote still carries its run ID, and skips the cleanup if not.
+
 `MERGE` is what makes re-running safe. `CREATE` always adds a new node, but `MERGE` first looks for one matching the pattern and creates it only if there isn't one. Labels and relationship types can't be query parameters in Cypher, so the loader checks each one against the ontology before putting it into the query text. Values always go in as `$parameters`.
 
 Connection settings come from `.env.local`: `NEO4J_URI`, `NEO4J_USERNAME`, `NEO4J_PASSWORD`, and optionally `NEO4J_DATABASE`. The script never prints them.
@@ -352,7 +354,100 @@ WHERE toLower(s.name) CONTAINS 'manufactur'
 RETURN s.name, count(g) AS grants ORDER BY grants DESC
 ```
 
-## 6. Interview talking points
+## 6. Browsing the business data in Bloom
+
+Bloom (called **Explore** in parts of the Aura console) is Neo4j's point-and-click graph browser. A **perspective** is a saved lens on the graph. It sets which labels appear (as *categories*) with their colour, size and caption, which relationships can be followed, and the *search phrases* that turn plain words into Cypher.
+
+[`docs/neo4j/grantscopilot-business.bloom-perspective`](neo4j/grantscopilot-business.bloom-perspective) is a perspective for the business data:
+
+* **22 categories:** Grant, BusinessProfile, Organisation, EligibilityAssessment, Criterion, FitArea, Fact, Region, Sector, Funder, ApplicantType, Application and its tasks and outcomes, SavedGrant, Document, FounderFundingPack, GrantSource, GrantIntelligence, GrantLink, User and Concept.
+* **Captions people can read:** a grant shows its name, a business its name, a score its number, a criterion its rule text.
+* **The code layer is hidden.** `hideUncategorisedData` is on, so File, Function, BackgroundJob and the other code labels never appear in this perspective.
+* **The bookkeeping properties `repo` and `runId` are hidden** in every category.
+
+It's generated from the live schema, so property names always match what's loaded:
+
+```bash
+npm run graph:perspective      # rewrites docs/neo4j/grantscopilot-business.bloom-perspective
+```
+
+### Import it
+
+1. In the Aura console, open **Bloom** (left menu) and connect to Instance01.
+2. Click the perspective name at the top left to open the **Perspective gallery**.
+3. Choose **Import** and pick `docs/neo4j/grantscopilot-business.bloom-perspective`.
+4. Select **GrantsCopilot business data** to use it.
+
+These steps follow the Bloom docs. If the Aura console's Explore screen differs, look for *Import* in its perspective list. If the import is refused, choose **Create → Generate perspective**, delete the code-layer categories (File, Function, BackgroundJob, Event, Table, Migration, ExternalService, FitAreaGroup), and turn on *Hide uncategorised data*.
+
+### Add the search phrases
+
+The saved file's format for search phrases isn't publicly documented, so they aren't in the file. Add them in Bloom: open the perspective drawer, then **Saved Cypher** (or **Search phrases**), then **Add**. For each one, paste the phrase and the Cypher below. Give each `$parameter` the type *String*. For suggestions, choose *Label-key*, for example `BusinessProfile.businessName`, so Bloom offers real names as you type. All seven have been run against the loaded data.
+
+| Phrase | Shows |
+|---|---|
+| `Grant $name` | A grant with its regions, sectors, funder, applicant types and criteria |
+| `Best matches for $business` | A business and its grants scoring 80% or more |
+| `Why $business scored for $grant` | One match explained: the criteria met and missing, by fit area |
+| `Grants for a business in $region` | Grants open in a region or any region it's part of |
+| `Rules in fit area $area` | The criteria filed under a fit area (`G06` or `guarantees`) and their grants |
+| `Funder $name` | A funder, its grants and the sectors they target |
+| `Show the ontology` | The domain concepts and how they relate |
+
+```cypher
+// Grant $name
+MATCH (g:Grant) WHERE toLower(g.name) CONTAINS toLower($name)
+WITH g LIMIT 10
+MATCH (g)-[r:OPEN_IN|TARGETS_SECTOR|OFFERED_BY|OPEN_TO|HAS_CRITERION]->(x)
+RETURN g, r, x
+```
+```cypher
+// Best matches for $business
+MATCH (p:BusinessProfile) WHERE toLower(p.businessName) CONTAINS toLower($business)
+MATCH (p)<-[f:FOR_PROFILE]-(ea:EligibilityAssessment)-[a:ASSESSES]->(g:Grant)
+WHERE ea.score >= 80
+RETURN p, f, ea, a, g ORDER BY ea.score DESC LIMIT 25
+```
+```cypher
+// Why $business scored for $grant
+MATCH (p:BusinessProfile)<-[f:FOR_PROFILE]-(ea:EligibilityAssessment)-[a:ASSESSES]->(g:Grant)
+WHERE toLower(p.businessName) CONTAINS toLower($business) AND toLower(g.name) CONTAINS toLower($grant)
+OPTIONAL MATCH (ea)-[r:MET|MISSING]->(c:Criterion)-[gi:GROUPED_INTO]->(fa:FitArea)
+RETURN p, f, ea, a, g, r, c, gi, fa
+```
+```cypher
+// Grants for a business in $region
+MATCH (home:Region) WHERE toLower(home.name) = toLower($region)
+MATCH (home)-[p:PART_OF*0..3]->(area:Region)<-[o:OPEN_IN]-(g:Grant)
+RETURN home, p, area, o, g LIMIT 150
+```
+```cypher
+// Rules in fit area $area
+MATCH (fa:FitArea) WHERE fa.id = toUpper($area) OR toLower(fa.name) CONTAINS toLower($area)
+MATCH (fa)<-[gi:GROUPED_INTO]-(c:Criterion)<-[h:HAS_CRITERION]-(g:Grant)
+RETURN fa, gi, c, h, g LIMIT 100
+```
+```cypher
+// Funder $name
+MATCH (f:Funder) WHERE toLower(f.name) CONTAINS toLower($name)
+WITH f LIMIT 5
+MATCH (f)<-[o:OFFERED_BY]-(g:Grant)
+OPTIONAL MATCH (g)-[t:TARGETS_SECTOR]->(s:Sector)
+RETURN f, o, g, t, s LIMIT 150
+```
+```cypher
+// Show the ontology
+MATCH (a:Concept)-[r]->(b:Concept) RETURN a, r, b
+```
+
+### Using it
+
+* Type a phrase in the search bar, such as *Best matches for* followed by a business name, and press Enter.
+* Double-click a node to expand its neighbours.
+* Right-click a node, then **Expand → Path to…**, to find how two things connect.
+* Use **Rule-based styling** in a category to size grants by `applicantMaxAmount`, or colour scores from red to green by `score`.
+
+## 7. Interview talking points
 
 **What I built.** I built a repeatable pipeline that turns the GrantsCopilot codebase into a knowledge graph. It has a hand-written ontology, a static-analysis extractor using the TypeScript compiler API, and an idempotent loader built on `MERGE`. The graph answers architecture questions that would otherwise mean reading hundreds of files. For example, which jobs write match scores, the path from a page to the database, or everything that reaches OpenAI.
 

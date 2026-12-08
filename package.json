@@ -35,6 +35,7 @@
     "graph:extract": "tsx scripts/neo4j/extract-repo-graph.ts",
     "graph:extract-data": "tsx scripts/neo4j/extract-supabase-data.ts",
     "graph:load": "tsx scripts/neo4j/load-repo-graph.ts",
+    "graph:perspective": "tsx scripts/neo4j/make-bloom-perspective.ts",
     "video:studio": "remotion studio",
     "video:render": "remotion render GrantsCopilotLaunch out/grantscopilot-launch.mp4 --concurrency=1",
     "video:poster": "remotion still GrantsCopilotPoster out/grantscopilot-poster.png",
