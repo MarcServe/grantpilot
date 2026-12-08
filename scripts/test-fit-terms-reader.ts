@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { parseFitReading, quoteOnPage, summaryMatchesQuote, verifyFitReading } from "../lib/fit-terms-reader";
+import { numberInQuote, parseFitReading, quoteOnPage, summaryMatchesQuote, verifyFitReading } from "../lib/fit-terms-reader";
 
 const page = "Manufacturing Scale-up Network Plus. You must be based at a UK research organisation eligible for UKRI funding. Projects can run for up to 60 months, including a 12-month scoping phase. Opening date : 14 October 2026 Closing date : 9 December 2026, 4:00pm. Flexible funding is available to support up to 50% of the total eligible project costs. We will not fund: any costs or fees associated with attending international conferences. Payments are made quarterly in arrears. Decisions are usually made within 8 weeks.";
 
@@ -58,4 +58,40 @@ if (!("rejected" in noMatch)) {
   // Only the no-match wording is excused: other values still need their numbers in the quote.
   assert.equal(noMatch.terms.fees, undefined);
 }
+// The application's shape: each number must be stated in its quote.
+const applicationPage = "EIC Accelerator short proposal. A short 12-page form where you must summarise your proposal. The application process consists of four steps. Answer each question in up to 1,500 characters or 400 words. Shortlisted applicants are invited to a face-to-face interview with a jury.";
+const shape = verifyFitReading(
+  { terms: {
+    pages: { value: "12-page form", count: 12, quote: "A short 12-page form where you must summarise your proposal." },
+    stages: { value: "4 steps", count: 4, quote: "The application process consists of four steps." },
+    wordLimit: { value: "400 words", count: 400, quote: "Answer each question in up to 1,500 characters or 400 words." },
+    questions: { value: "10 questions", count: 10, quote: "Answer each question in up to 1,500 characters or 400 words." },
+    interview: { value: "Interview with a jury", kind: "required", quote: "Shortlisted applicants are invited to a face-to-face interview with a jury." },
+  } },
+  applicationPage,
+  { name: "EIC Accelerator" },
+  "u",
+);
+assert.ok(!("rejected" in shape));
+if (!("rejected" in shape)) {
+  assert.equal(shape.terms.pages?.count, 12);
+  assert.equal(shape.terms.stages?.count, 4, "a number written as a word counts");
+  assert.equal(shape.terms.wordLimit?.count, 400);
+  assert.equal(shape.terms.questions, undefined, "10 is not in the quote, so it is dropped");
+  assert.equal(shape.terms.interview?.kind, "required");
+}
+// Each shape term's quote must say so: reporting is not an interview, strands are not stages.
+const misread = verifyFitReading(
+  { terms: {
+    interview: { value: "Interview", kind: "required", quote: "You will be required to report on your project." },
+    stages: { value: "2 stages", count: 2, quote: "This competition is split into two strands." },
+  } },
+  "EIC Accelerator short proposal. You will be required to report on your project. This competition is split into two strands.",
+  { name: "EIC Accelerator" },
+  "u",
+);
+assert.ok(!("rejected" in misread) && !misread.terms.interview && !misread.terms.stages);
+assert.ok(numberInQuote(1500, "up to 1,500 characters"));
+assert.ok(!numberInQuote(15, "up to 1,500 characters"));
+assert.ok(numberInQuote(2, "There are two stages."));
 console.log("fit terms reader: ok");

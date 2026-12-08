@@ -25,7 +25,25 @@ export const TERM_KEYS = [
   "documents",
   "reporting",
   "clawback",
+  // The shape of the application itself, for "Time to apply".
+  "questions",
+  "wordLimit",
+  "pages",
+  "stages",
+  "interview",
 ] as const;
+
+/** Terms that describe how much the application asks for, each with a stated number. */
+export const SHAPE_COUNT_KEYS = ["questions", "wordLimit", "pages", "stages"] as const;
+
+/** The word each shape term's quote must contain, so "split into two strands" is not two stages. */
+export const SHAPE_WORDING: Record<"questions" | "wordLimit" | "pages" | "stages" | "interview", RegExp> = {
+  questions: /\bquestions?\b/i,
+  wordLimit: /\bwords?\b/i,
+  pages: /\bpages?\b/i,
+  stages: /\b(?:stages?|steps?|phases?|rounds?)\b/i,
+  interview: /\b(?:interviews?|interviewed|pitch(?:es|ing)?|presentation|present your|jury|juries|dragons)\b/i,
+};
 export type TermKey = (typeof TERM_KEYS)[number];
 
 export type FitTerm = {
@@ -39,6 +57,8 @@ export type FitTerm = {
   days?: number;
   /** For matchFunding: the share the applicant must fund, 0 to 100. */
   percent?: number;
+  /** For questions / wordLimit / pages / stages: the number the page states. */
+  count?: number;
 };
 
 export type FitRule = { area: FitAreaId; text: string; quote: string; exclusion?: boolean };
@@ -58,6 +78,7 @@ const KINDS: Partial<Record<TermKey, readonly string[]>> = {
   personalGuarantee: ["required", "not_required"],
   security: ["required", "not_required"],
   paymentTiming: ["upfront", "in_arrears", "instalments", "milestones"],
+  interview: ["required", "possible"],
 };
 
 export function fitReadingPrompt(grant: { name: string; funder?: string | null }, pageText: string): string {
@@ -90,6 +111,12 @@ Rules:
 - matchFunding.percent: the share of costs the applicant pays (0 when the grant covers everything).
 - decisionTime.days and paymentTime.days: the stated time in days (8 weeks = 56).
 - documents.value: the documents the application asks for, comma-separated.
+- The application itself, only when the page states the number:
+  questions.count: how many written questions or sections the applicant answers.
+  wordLimit.count: the word limit for each answer (or for the whole application when only a total is given).
+  pages.count: the page limit of the application form or proposal.
+  stages.count: how many application stages there are (an outline then a full application is 2).
+  interview.kind: "required" when applicants are interviewed or pitch to a panel, "possible" when they may be.
 
 Return JSON only:
 {"rules":[{"area":"G01","text":"...","quote":"...","exclusion":false}],
@@ -104,7 +131,12 @@ Return JSON only:
           "paymentTime":{"value":"...","days":30,"quote":"..."},
           "documents":{"value":"...","quote":"..."},
           "reporting":{"value":"...","quote":"..."},
-          "clawback":{"value":"...","quote":"..."}}}
+          "clawback":{"value":"...","quote":"..."},
+          "questions":{"value":"...","count":8,"quote":"..."},
+          "wordLimit":{"value":"...","count":400,"quote":"..."},
+          "pages":{"value":"...","count":12,"quote":"..."},
+          "stages":{"value":"...","count":2,"quote":"..."},
+          "interview":{"value":"...","kind":"required","quote":"..."}}}
 Use at most 25 rules.
 
 Page text:
@@ -127,6 +159,16 @@ export function quoteOnPage(quote: string, page: string): boolean {
 }
 
 const onPage = quoteOnPage;
+
+const NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+
+/** The quote states the number, as digits ("1,500") or as a word ("four steps"). */
+export function numberInQuote(count: number, quote: string): boolean {
+  const text = squash(quote).replace(/,(?=\d{3})/g, "");
+  if (new RegExp(`(^|[^0-9])${count}([^0-9]|$)`).test(text)) return true;
+  const word = NUMBER_WORDS[count];
+  return Boolean(word) && new RegExp(`\\b${word}\\b`).test(text);
+}
 
 /** Words of the quote must back the stated value: a number in the value must be in the quote. */
 function valueBackedByQuote(value: string, quote: string): boolean {
@@ -185,7 +227,11 @@ export function verifyFitReading(
     if (!onPage(quote, pageText)) { dropped.push({ what: `${key}: ${value}`, why: "quote not on the page" }); continue; }
     // "Cost sharing or matching requirement: No" (Grants.gov) states a 0% share without the digit.
     const noMatchStated = key === "matchFunding" && Number(entry.percent) === 0 && NO_MATCH.test(quote);
-    if (!noMatchStated && !valueBackedByQuote(value, quote)) { dropped.push({ what: `${key}: ${value}`, why: "value not shown in the quote" }); continue; }
+    // Shape counts are checked below against their number, which may be written as a word.
+    const shapeCount = (SHAPE_COUNT_KEYS as readonly string[]).includes(key);
+    if (!noMatchStated && !shapeCount && !valueBackedByQuote(value, quote)) { dropped.push({ what: `${key}: ${value}`, why: "value not shown in the quote" }); continue; }
+    const shapeWording = SHAPE_WORDING[key as keyof typeof SHAPE_WORDING];
+    if (shapeWording && !shapeWording.test(quote)) { dropped.push({ what: `${key}: ${value}`, why: "quote does not say so" }); continue; }
     const term: FitTerm = { value, quote };
     const allowed = KINDS[key];
     if (allowed) {
@@ -196,6 +242,13 @@ export function verifyFitReading(
     if (key === "decisionTime" || key === "paymentTime") {
       const days = Number(entry.days);
       if (Number.isFinite(days) && days >= 0 && days <= 730) term.days = Math.round(days);
+    }
+    if ((SHAPE_COUNT_KEYS as readonly string[]).includes(key)) {
+      const count = Number(entry.count);
+      const max = key === "wordLimit" ? 50_000 : key === "stages" ? 6 : 200;
+      if (!Number.isInteger(count) || count < 1 || count > max) { dropped.push({ what: `${key}: ${value}`, why: "no number stated" }); continue; }
+      if (!numberInQuote(count, quote)) { dropped.push({ what: `${key}: ${value}`, why: "number not in the quote" }); continue; }
+      term.count = count;
     }
     if (key === "matchFunding") {
       const percent = Number(entry.percent);
