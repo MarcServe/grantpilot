@@ -295,9 +295,11 @@ MATCH (g)-[r]-(x) RETURN g, r, x
 
 **Why a business scored what it did** (the explanation as paths):
 ```cypher
-MATCH (p:BusinessProfile)<-[:FOR_PROFILE]-(ea:EligibilityAssessment)-[:ASSESSES]->(g:Grant)
-WHERE ea.score >= 80
-WITH p, ea, g LIMIT 1
+// picks the high score with the most criteria behind it
+MATCH (ea:EligibilityAssessment)-[:MET|MISSING]->(:Criterion)
+WHERE ea.score >= 70
+WITH ea, count(*) AS links ORDER BY links DESC LIMIT 1
+MATCH (p:BusinessProfile)<-[:FOR_PROFILE]-(ea)-[:ASSESSES]->(g:Grant)
 MATCH (ea)-[r:MET|MISSING]->(c:Criterion)-[:GROUPED_INTO]->(a:FitArea)
 RETURN p, ea, g, r, c, a
 ```
