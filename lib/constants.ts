@@ -39,6 +39,25 @@ export function normalizeFunderLocations(values: string[] | undefined | null): F
 }
 
 /**
+ * Regions for a grant that arrived without any. A funder that only serves somewhere outside the
+ * UK (a US agency, an EU programme) is given that place, never the UK default: a US grant tagged
+ * "England" passes the region check for English businesses and has its amounts read as pounds.
+ */
+export function defaultGrantRegions(funderLocations: string[] | undefined | null): string[] {
+  const locations = normalizeFunderLocations(funderLocations);
+  if (locations.length > 0 && !locations.includes("UK") && !locations.includes("Global")) {
+    return locations.map((location) => FUNDER_LOCATION_LABELS[location]);
+  }
+  return ["England"];
+}
+
+/** True when the funder's own location rules the UK out (it names places, none of them the UK or Global). */
+export function funderOutsideUk(funderLocations: string[] | undefined | null): boolean {
+  const locations = normalizeFunderLocations(funderLocations);
+  return locations.length > 0 && !locations.includes("UK") && !locations.includes("Global");
+}
+
+/**
  * Returns true if a grant should be shown given the user's selected funder locations.
  * - No user selection (empty) → show all grants.
  * - Grant has no funderLocations (legacy) → use options.grantRegions when given; show to everyone only if those are unknown too.

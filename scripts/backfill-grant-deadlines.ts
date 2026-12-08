@@ -14,10 +14,13 @@
  *
  *   npx tsx scripts/backfill-grant-deadlines.ts --limit 40
  *   npx tsx scripts/backfill-grant-deadlines.ts --limit 500 --offset 0 --apply
+ *   npx tsx scripts/backfill-grant-deadlines.ts --uk --limit 2000 --apply   (UK grants only)
  */
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
+import { isUkGrant } from "../lib/fit-readings-job";
 import { isDirectFunderUrl, resolveGrantSourceLinks } from "../lib/grant-source-links";
 
 type Outcome = "deadline_found" | "expired" | "rolling" | "page_gone" | "unknown" | "no_funder_page";
@@ -31,6 +34,9 @@ type GrantRow = {
   directApplicationUrl: string | null;
   applicationUrlQuality: string | null;
   url_status: string | null;
+  regions?: string[] | null;
+  funderLocations?: string[] | null;
+  funderSiteHost?: string | null;
 };
 
 export type DeadlineReading = { outcome: Outcome; deadline: string | null; evidence: string };
@@ -150,17 +156,23 @@ async function main() {
   const apply = process.argv.includes("--apply");
   const limit = flag("limit", 40);
   const offset = flag("offset", 0);
+  const ukOnly = process.argv.includes("--uk");
   const db = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_KEY, { auth: { persistSession: false } });
 
   const { data, error } = await db
     .from("Grant")
-    .select("id,name,funder,applicationUrl,detailUrl,directApplicationUrl,applicationUrlQuality,url_status")
+    .select("id,name,funder,applicationUrl,detailUrl,directApplicationUrl,applicationUrlQuality,url_status,regions,funderLocations,funderSiteHost")
     .is("deadline", null)
     .not("url_status", "in", "(dead,expired)")
     .order("createdAt", { ascending: false })
     .range(offset, offset + limit - 1);
   if (error) throw new Error(error.message);
-  const grants = (data ?? []) as GrantRow[];
+  // With --uk, only grants for UK businesses (most customers are in the UK).
+  const grants = ((data ?? []) as GrantRow[]).filter((grant) => {
+    if (!ukOnly) return true;
+    const url = resolveGrantSourceLinks(grant).sourceUrl ?? grant.applicationUrl ?? "";
+    return isUkGrant(grant as unknown as Record<string, unknown>, url);
+  });
 
   const results: Array<{ grant: GrantRow; url: string | null; reading: DeadlineReading }> = [];
   const queue = [...grants];
@@ -184,7 +196,7 @@ async function main() {
 
   const counts: Record<string, number> = {};
   for (const result of results) counts[result.reading.outcome] = (counts[result.reading.outcome] ?? 0) + 1;
-  console.log(`Checked ${results.length} grants with no deadline (offset ${offset}).`);
+  console.log(`Checked ${results.length} ${ukOnly ? "UK " : ""}grants with no deadline (offset ${offset}).`);
   console.log(JSON.stringify(counts));
   for (const result of results.filter((item) => item.reading.outcome === "deadline_found" || item.reading.outcome === "expired" || item.reading.outcome === "rolling").slice(0, 25)) {
     console.log(`  ${result.reading.outcome.padEnd(14)} ${String(result.reading.deadline ?? "").slice(0, 10).padEnd(10)} | ${result.grant.name.slice(0, 60)} | "${result.reading.evidence.slice(-90)}"`);
@@ -196,7 +208,10 @@ async function main() {
   }
 
   const changes = results.filter((item) => item.reading.outcome === "deadline_found" || item.reading.outcome === "expired" || item.reading.outcome === "page_gone");
-  const backupFile = path.join(process.cwd(), `grant-deadline-backfill-backup-${Date.now()}.json`);
+  // Backups go outside the repository, so they are never committed.
+  const backupDir = path.join(os.homedir(), "Downloads", "grantscopilot-deadline-backfill");
+  fs.mkdirSync(backupDir, { recursive: true });
+  const backupFile = path.join(backupDir, `grant-deadline-backfill-backup-${Date.now()}.json`);
   fs.writeFileSync(backupFile, JSON.stringify(changes.map((item) => ({ id: item.grant.id, deadline: null, url_status: item.grant.url_status, reading: item.reading, url: item.url })), null, 2));
   console.log(`Backup of ${changes.length} rows written to ${backupFile}`);
   let written = 0;
