@@ -21,10 +21,13 @@ export function FitAnswerButtons({
   text: string;
   exclusion?: boolean;
   answered?: boolean;
-  /** "us": a fact about the business. "fits": what the money is for. "can": a condition to meet. */
-  wording?: "us" | "fits" | "can";
+  /**
+   * "us": a fact about the business. "fits": what the money is for. "can": a condition to meet.
+   * "confirm": the funder's written confirmation, which has only a yes.
+   */
+  wording?: "us" | "fits" | "can" | "confirm";
 }) {
-  const yes = exclusion ? "That's not us" : wording === "fits" ? "Yes, it fits" : wording === "can" ? "Yes, we can" : "Yes, that's us";
+  const yes = exclusion ? "That's not us" : wording === "confirm" ? "Mark as confirmed in writing" : wording === "fits" ? "Yes, it fits" : wording === "can" ? "Yes, we can" : "Yes, that's us";
   const no = exclusion ? "That is us" : wording === "fits" ? "No, it doesn't" : wording === "can" ? "No, we can't" : "No, it isn't";
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -68,9 +71,9 @@ export function FitAnswerButtons({
           <button type="button" disabled={busy} onClick={() => answer(true, "yes")} className={`${button} border-emerald-600 bg-emerald-700 text-white hover:bg-emerald-800`}>
             {saving === "yes" ? spinner : <Check className="h-3.5 w-3.5" aria-hidden="true" />} {yes}
           </button>
-          <button type="button" disabled={busy} onClick={() => answer(false, "no")} className={`${button} border-slate-300 bg-white text-[#243a5a] hover:bg-slate-50`}>
+          {wording !== "confirm" && <button type="button" disabled={busy} onClick={() => answer(false, "no")} className={`${button} border-slate-300 bg-white text-[#243a5a] hover:bg-slate-50`}>
             {saving === "no" ? spinner : <X className="h-3.5 w-3.5" aria-hidden="true" />} {no}
-          </button>
+          </button>}
         </>
       )}
       {error && (

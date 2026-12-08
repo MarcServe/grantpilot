@@ -39,6 +39,26 @@ export const FIT_AREAS: Array<{ id: FitAreaId; name: string; group: FitAreaGroup
   { id: "G12", name: "Written confirmation", group: "application", unresolved: "Nothing is confirmed until the funder says so in writing." },
 ];
 
+/** The evidence a funder is likely to ask for in each area: what to have ready before applying. */
+export const AREA_PROOF: Record<FitAreaId, string> = {
+  G01: "Companies House record, or your constitution if not a company, and proof of address",
+  G02: "Latest accounts showing turnover, staff numbers and trading start",
+  G03: "Up-to-date filings, and a note of any other public funding received",
+  G04: "A costed budget showing what the money pays for",
+  G05: "Your total project cost and the amount you are asking for",
+  G06: "The lender's terms on guarantees and security",
+  G07: "Evidence of match funding, or cash to cover costs until you claim",
+  G08: "A project plan with start and end dates",
+  G09: "A cash-flow forecast showing repayments are affordable",
+  G10: "The application form and the documents it lists",
+  G11: "The funder's terms and conditions, read and accepted",
+  G12: "A written offer or grant agreement from the funder",
+};
+
+/** Keys under which the business's own proof ticks and the funder's confirmation are stored. */
+export const proofKey = (area: FitAreaId) => `proof${area.toLowerCase()}`;
+export const WRITTEN_CONFIRMATION_KEY = "confirmwritten";
+
 export type FitAreaItem = {
   label: string;
   status: AreaStatus;
@@ -118,6 +138,9 @@ export type FitArea = {
   items: FitAreaItem[];
   /** What to do about this area, when it is not a pass. */
   action: FitNextAction | null;
+  /** The evidence to have ready for this area, and whether the business says it has it. */
+  proof: string;
+  proofHeld: boolean;
 };
 
 /**
@@ -499,7 +522,8 @@ export function deriveFitAreas(input: FitAreasInput): FitAreasResult {
     const answer = key != null ? answers[key] : undefined;
     // The user's own answer settles a check the listing could not. It never overrides a check
     // that already passed or failed on the evidence.
-    const settled = answer != null && item.status === "unknown";
+    // "Not yet" on the funder's written confirmation leaves it to check; it never stops a grant.
+    const settled = answer != null && item.status === "unknown" && !(key === WRITTEN_CONFIRMATION_KEY && answer === false);
     items.get(area)!.push({ ...item, how, key, ...(settled ? { status: answer ? "pass" : "fail", answered: true } : {}) });
   };
 
@@ -603,7 +627,8 @@ export function deriveFitAreas(input: FitAreasInput): FitAreasResult {
     if (!input.profile) add("G06", { label: "A personal guarantee or security is acceptable to you", status: "unknown", how: "answer" });
     add("G09", { label: "You can afford the repayments", status: "unknown", how: "answer" });
   }
-  add("G12", { label: "Written confirmation from the funder", status: "unknown", how: "none" });
+  // The last step: the funder's own written confirmation, recorded by the business.
+  add("G12", { label: "Written confirmation from the funder", question: "The funder has confirmed in writing that you can apply or have an award", status: "unknown", how: "answer", key: WRITTEN_CONFIRMATION_KEY });
 
   const areas: FitArea[] = FIT_AREAS.map((area) => {
     const areaItems = items.get(area.id)!;
@@ -624,7 +649,18 @@ export function deriveFitAreas(input: FitAreasInput): FitAreasResult {
               ? { text: `${open.label}: add this to your Business DNA so we can check it.`, how: "profile", profileStep: open.profileStep, profileField: open.profileField }
               : { text: open?.advice ?? area.unresolved, how: "none" }
           : null;
-    return { id: area.id, name: area.name, group: area.group, status, items: areaItems, action: action ? { ...action, area: area.id } : null };
+    // A documents term from the funder's page says exactly what the application needs.
+    const documents = area.id === "G10" ? input.reading?.terms.documents?.value : undefined;
+    return {
+      id: area.id,
+      name: area.name,
+      group: area.group,
+      status,
+      items: areaItems,
+      action: action ? { ...action, area: area.id } : null,
+      proof: documents ? `The application form, and: ${documents}` : AREA_PROOF[area.id],
+      proofHeld: input.answers?.[proofKey(area.id)] === true,
+    };
   });
 
   const counts: Record<AreaStatus, number> = { pass: 0, unknown: 0, fail: 0, na: 0 };
@@ -632,9 +668,12 @@ export function deriveFitAreas(input: FitAreasInput): FitAreasResult {
 
   const failedAreas = areas.filter((area) => area.status === "fail");
   const openBeforeApplying = areas.filter((area) => area.status === "unknown" && area.group !== "application");
-  const decision: FitDecision = failedAreas.length > 0 ? "stop" : openBeforeApplying.length > 0 ? "check" : "ready";
+  const confirmed = areas.find((area) => area.id === "G12")?.status === "pass";
+  const decision: FitDecision = failedAreas.length > 0 ? "stop" : openBeforeApplying.length > 0 ? "check" : confirmed ? "confirmed" : "ready";
   const decisionReason =
-    decision === "stop"
+    decision === "confirmed"
+      ? "The funder has confirmed it in writing, and nothing we hold rules you out."
+      : decision === "stop"
       ? `${failedAreas.map((area) => area.name).join(" and ")} ${failedAreas.length === 1 ? "rules" : "rule"} this out as things stand.`
       : decision === "check"
         ? `Nothing rules you out. ${openBeforeApplying.length} ${openBeforeApplying.length === 1 ? "area needs" : "areas need"} checking before you spend time applying.`
@@ -650,7 +689,8 @@ export function deriveFitAreas(input: FitAreasInput): FitAreasResult {
     decisionReason,
     counts,
     nextActions,
-    toAnswer: open.filter((item) => item.how === "answer").length,
+    // The funder's written confirmation is the last step, not a question to answer now.
+    toAnswer: open.filter((item) => item.how === "answer" && item.key !== WRITTEN_CONFIRMATION_KEY).length,
     profileGaps: open.filter((item) => item.how === "profile").length,
   };
 }

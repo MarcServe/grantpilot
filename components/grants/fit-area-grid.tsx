@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, ChevronDown, CircleHelp, Info, MinusCircle, UserRoundPen, XCircle } from "lucide-react";
 import { FitAnswerButtons } from "@/components/grants/fit-answer-buttons";
-import { FIT_AREA_GROUPS, profileHref, type AreaStatus, type FitArea, type FitAreaGroup, type FitAreasResult, type FitDecision } from "@/lib/fit-areas";
+import { FitMatrixExport, type FitMatrixRow } from "@/components/grants/fit-matrix-export";
+import { FitProofTick } from "@/components/grants/fit-proof-tick";
+import { FIT_AREA_GROUPS, profileHref, proofKey, type AreaStatus, type FitArea, type FitAreaGroup, type FitAreasResult, type FitDecision } from "@/lib/fit-areas";
 
 const STATUS: Record<AreaStatus, { word: string; tile: string; icon: string; Icon: typeof CheckCircle2 }> = {
   pass: { word: "Met", tile: "border-emerald-300 bg-emerald-50/70", icon: "text-emerald-600", Icon: CheckCircle2 },
@@ -18,12 +20,38 @@ const DECISION: Record<FitDecision, { label: string; pill: string }> = {
 };
 
 /** How a question in an area is put: about the business, about the spending, or about a condition. */
-function wordingFor(area?: string): "us" | "fits" | "can" {
+function wordingFor(area?: string): "us" | "fits" | "can" | "confirm" {
+  if (area === "G12") return "confirm";
   if (area === "G04") return "fits";
   if (area === "G06" || area === "G07" || area === "G09") return "can";
   return "us";
 }
-const QUESTION_LEAD = { us: "Is this true for your business? ", fits: "Does what you want funding for fit this? ", can: "Can you meet this? " } as const;
+const QUESTION_LEAD = { us: "Is this true for your business? ", fits: "Does what you want funding for fit this? ", can: "Can you meet this? ", confirm: "When the funder replies: " } as const;
+
+const STATUS_WORD: Record<AreaStatus, string> = { pass: "PASS", unknown: "UNKNOWN", fail: "FAIL", na: "N/A" };
+
+/** One row per check, laid out like a funding fit matrix, for the spreadsheet export. */
+function matrixRows(result: FitAreasResult): FitMatrixRow[] {
+  return result.areas.flatMap((area) => {
+    const base = {
+      areaId: area.id,
+      area: area.name,
+      group: FIT_AREA_GROUPS[area.group],
+      areaStatus: STATUS_WORD[area.status],
+      proofNeeded: area.proof,
+      proofHeld: area.proofHeld ? "Yes" : "No",
+      nextAction: area.action?.text ?? "",
+    };
+    const items = area.items.length ? area.items : [{ label: "No checks held", status: area.status, how: "none" as const }];
+    return items.map((item) => ({
+      ...base,
+      // A question only reads as the check while it is still open or was answered.
+      check: "question" in item && item.question && (item.status === "unknown" || ("answered" in item && item.answered)) ? item.question : item.label,
+      checkStatus: "info" in item && item.info ? "INFO" : `${STATUS_WORD[item.status]}${"answered" in item && item.answered ? " (your answer)" : ""}`,
+      funderWording: "rule" in item ? item.rule ?? "" : "",
+    }));
+  });
+}
 
 function AreaTile({ area, grantId }: { area: FitArea; grantId: string }) {
   const style = STATUS[area.status];
@@ -88,6 +116,12 @@ function AreaTile({ area, grantId }: { area: FitArea; grantId: string }) {
               })}
             </ul>
           )}
+          {area.status !== "na" && (
+            <div className="mt-2 border-t border-black/5 pt-2 text-xs text-[#243a5a]">
+              <span className="font-semibold text-[#071a3a]">Proof to have ready:</span> {area.proof}
+              <FitProofTick grantId={grantId} itemKey={proofKey(area.id)} held={area.proofHeld} proof={area.proof} />
+            </div>
+          )}
           {area.action && area.action.how === "none" && area.status !== "fail" && !area.items.some((item) => item.label === area.action?.text) && <p className="mt-2 text-xs font-semibold text-[#071a3a] [overflow-wrap:anywhere]">{area.action.text}</p>}
         </div>
       </details>
@@ -99,7 +133,7 @@ function AreaTile({ area, grantId }: { area: FitArea; grantId: string }) {
  * The twelve fit areas for one grant: the decision and what to do next first, then one tile
  * per area. The individual checks sit inside each tile so the page stays short.
  */
-export function FitAreaGrid({ result, grantId }: { result: FitAreasResult; grantId: string }) {
+export function FitAreaGrid({ result, grantId, grantName, sourceUrl = null }: { result: FitAreasResult; grantId: string; grantName: string; sourceUrl?: string | null }) {
   const decision = DECISION[result.decision];
   const groups = (Object.keys(FIT_AREA_GROUPS) as FitAreaGroup[]).map((group) => ({
     group,
@@ -140,8 +174,18 @@ export function FitAreaGrid({ result, grantId }: { result: FitAreasResult; grant
             <UserRoundPen className="h-4 w-4" aria-hidden="true" /> Complete profile
           </Link>
         )}
+        <FitMatrixExport grantName={grantName} decision={decision.label} sourceUrl={sourceUrl} rows={matrixRows(result)} />
       </div>
       <p className="mt-1.5 text-sm text-[#243a5a]">{result.decisionReason}</p>
+      {(() => {
+        const applicable = result.areas.filter((area) => area.status !== "na");
+        const held = applicable.filter((area) => area.proofHeld).length;
+        return (
+          <p className="mt-1 text-xs text-[#51627d]">
+            Proof ready for {held} of {applicable.length} areas. Tick &ldquo;I have this&rdquo; in each area as you gather it.
+          </p>
+        );
+      })()}
       {(result.toAnswer > 0 || result.profileGaps > 0) && (
         <p className="mt-1 text-sm text-[#51627d]">
           <CircleHelp className="mr-1 inline h-4 w-4 align-[-3px] text-amber-600" aria-hidden="true" />

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { classifyRule, deriveFitAreas, fitItemKey, FIT_AREAS, profileHref, rollUp, sameCriterion } from "../lib/fit-areas";
+import { AREA_PROOF, classifyRule, deriveFitAreas, fitItemKey, FIT_AREAS, profileHref, proofKey, rollUp, sameCriterion, WRITTEN_CONFIRMATION_KEY } from "../lib/fit-areas";
 import type { FitChecks } from "../lib/fit-checks";
 
 assert.equal(FIT_AREAS.length, 12);
@@ -260,4 +260,23 @@ assert.equal(area(tooNew, "G02").items.find((item) => /Needs 2 years of trading/
 const restarted = company({ tradingStartDate: new Date(Date.now() - 100 * 86400000).toISOString().slice(0, 10) }, record, ["Minimum of 3 years trading history"]);
 assert.match(area(restarted, "G02").items.find((item) => /Needs 3 years/.test(item.label))?.label ?? "", /since you started trading/);
 assert.equal(area(restarted, "G02").items.find((item) => /Needs 3 years/.test(item.label))?.status, "fail");
+// Phase 5: proof and the funder's written confirmation.
+const base5 = { checks: checks(), rules: [], exclusions: [], met: [], missing: [], repayable: false };
+const plain = deriveFitAreas(base5);
+assert.equal(area(plain, "G04").proof, AREA_PROOF.G04);
+assert.equal(area(plain, "G04").proofHeld, false);
+assert.equal(plain.toAnswer, 0, "the confirmation step is not counted as a question");
+assert.equal(plain.decision, "ready");
+// A proof tick is kept per area.
+assert.equal(area(deriveFitAreas({ ...base5, answers: { [proofKey("G04")]: true } }), "G04").proofHeld, true);
+// Written confirmation turns "ready" into "confirmed"; "not yet" never stops the grant.
+const confirmedFit = deriveFitAreas({ ...base5, answers: { [WRITTEN_CONFIRMATION_KEY]: true } });
+assert.equal(area(confirmedFit, "G12").status, "pass");
+assert.equal(confirmedFit.decision, "confirmed");
+assert.notEqual(deriveFitAreas({ ...base5, answers: { [WRITTEN_CONFIRMATION_KEY]: false } }).decision, "stop");
+// Confirmation does not override a failure elsewhere.
+assert.equal(deriveFitAreas({ ...base5, checks: checks({ "Organisation type": "fail" }), answers: { [WRITTEN_CONFIRMATION_KEY]: true } }).decision, "stop");
+// The documents the funder's page lists become the application's proof.
+const docs = deriveFitAreas({ ...base5, reading: { version: 1, sourceUrl: "u", readAt: "t", rules: [], terms: { documents: { value: "business plan, last year's accounts", quote: "You need a business plan and last year's accounts." } } } });
+assert.match(area(docs, "G10").proof, /business plan, last year's accounts/);
 console.log("fit areas: ok");
