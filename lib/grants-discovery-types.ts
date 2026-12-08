@@ -1,3 +1,4 @@
+import { defaultGrantRegions } from "@/lib/constants";
 import { resolveGrantSourceLinks } from "@/lib/grant-source-links";
 import type { GrantInput } from "./grants-ingest";
 import type { FunderLocation } from "./constants";
@@ -87,7 +88,7 @@ export function toGrantInput(
     : ["Other"];
   const regions = Array.isArray(row.regions)
     ? row.regions.filter((r): r is string => typeof r === "string")
-    : ["England"];
+    : defaultGrantRegions(funderLocations);
   const applicantTypes = Array.isArray(row.applicantTypes)
     ? row.applicantTypes.filter((t): t is string => typeof t === "string")
     : [];

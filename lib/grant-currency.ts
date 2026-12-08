@@ -1,3 +1,5 @@
+import { funderOutsideUk } from "@/lib/constants";
+
 export type GrantCurrencyInput = {
   currency?: string | null;
   fundingValue?: { currency?: string | null; evidence?: string | null } | null;
@@ -32,7 +34,10 @@ function funderCurrency(grant: GrantCurrencyInput): string | null {
   const hosts = [host(grant.funderSiteHost), host(grant.applicationUrl)].filter(Boolean);
   const ukHost = hosts.some((name) => name.endsWith(".uk"));
   const euHost = hosts.some((name) => name.endsWith(".europa.eu"));
-  const uk = ukHost || allMatch(grant.regions, UK_PLACE) || allMatch(grant.funderLocations, UK_PLACE);
+  // Regions were once filled with "England" for every grant that had none, US ones included, so
+  // they only count when the funder's own location does not say it is elsewhere.
+  const regionsUk = allMatch(grant.regions, UK_PLACE) && !funderOutsideUk(grant.funderLocations);
+  const uk = ukHost || regionsUk || allMatch(grant.funderLocations, UK_PLACE);
   const eu = euHost || allMatch(grant.regions, EU_PLACE) || allMatch(grant.funderLocations, EU_PLACE);
   if (uk && !eu) return "GBP";
   if (eu && !uk) return "EUR";

@@ -3,6 +3,7 @@ import { fitReadingPrompt, verifyFitReading, type FitReading } from "@/lib/fit-t
 import { isGrantRecommendableNow } from "@/lib/grant-actionability";
 import { collapseDuplicates } from "@/lib/grant-duplicates";
 import { resolveGrantSourceLinks } from "@/lib/grant-source-links";
+import { funderOutsideUk } from "@/lib/constants";
 import { fetchGrantsGovRecord, grantsGovRecordText } from "@/lib/grants-gov-record";
 import { getOpenAIClient } from "@/lib/openai-client";
 import { grantsGovOpportunityId } from "@/lib/url-health-check";
@@ -114,7 +115,10 @@ function readSource(url: string): "page" | "record" | "none" {
   }
 }
 
-/** A grant for UK businesses: a .uk funder page, or a UK place in its regions or funder locations. */
+/**
+ * A grant for UK businesses: a .uk funder page, or a UK place in its regions or funder locations,
+ * unless the funder's own location is outside the UK.
+ */
 export function isUkGrant(grant: Record<string, unknown>, url: string): boolean {
   const hosts = [url, grant.funderSiteHost, grant.applicationUrl].map((value) => {
     const text = String(value ?? "").trim().toLowerCase();
@@ -125,6 +129,8 @@ export function isUkGrant(grant: Record<string, unknown>, url: string): boolean 
     }
   });
   if (hosts.some((name) => name.endsWith(".uk"))) return true;
+  // A funder that names only places outside the UK is not a UK grant, whatever its regions say.
+  if (funderOutsideUk(grant.funderLocations as string[] | null | undefined)) return false;
   const places = [grant.regions, grant.funderLocations].flatMap((list) => (Array.isArray(list) ? list : []));
   return places.some((place) => UK_PLACE.test(String(place).trim()));
 }

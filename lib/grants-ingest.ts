@@ -1,3 +1,4 @@
+import { defaultGrantRegions } from "@/lib/constants";
 import { sameScheme } from "@/lib/grant-duplicates";
 import { resolveGrantSourceLinks } from "@/lib/grant-source-links";
 /**
@@ -366,8 +367,8 @@ export async function upsertGrant(rawInput: GrantInput): Promise<{ id: string; c
   const verificationInput = { ...input, applicationUrl: canonicalApplicationUrl, detailUrl, directApplicationUrl };
 
   const sectors = input.sectors?.length ? input.sectors : ["Other"];
-  const regions = input.regions?.length ? input.regions : ["England"];
   const funderLocations = input.funderLocations?.length ? input.funderLocations : [];
+  const regions = input.regions?.length ? input.regions : defaultGrantRegions(funderLocations);
 
   const source = input.source ?? "default";
   const applicantTypes = input.applicantTypes?.length ? input.applicantTypes : [];
