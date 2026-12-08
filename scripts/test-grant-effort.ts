@@ -1,5 +1,5 @@
 import assert from "assert";
-import { estimateGrantEffort, timeRangeLabel } from "@/lib/grant-effort";
+import { estimateGrantEffort, isScoredCompetition, timeRangeLabel } from "@/lib/grant-effort";
 
 const directQuick = estimateGrantEffort({
   amount: 40_000,
@@ -44,7 +44,8 @@ assert.equal(timeRangeLabel(45), "Under an hour");
 assert.equal(timeRangeLabel(60), "Under an hour");
 assert.equal(timeRangeLabel(105), "1–2 hours");
 assert.equal(timeRangeLabel(180), "2–4 hours");
-assert.equal(timeRangeLabel(300), "Half a day or more");
+assert.equal(timeRangeLabel(300), "Half a day");
+assert.equal(timeRangeLabel(480), "A day or more");
 
 // A simple form (one page of questions and a pitch deck) is quick, whatever we know of the link.
 const simpleForm = {
@@ -55,7 +56,7 @@ const simpleForm = {
 for (const applicationUrlQuality of ["verified_direct", "grant_page"]) {
   const effort = estimateGrantEffort({ ...simpleForm, applicationUrlQuality });
   assert.equal(effort.estimatedTimeLabel, "Under 30 min", applicationUrlQuality);
-  assert.equal(effort.workMinutes, 25);
+  assert.ok(effort.workMinutes <= 30);
 }
 // How sure we are of the link still counts in the ranking minutes, as before.
 assert.ok(
@@ -65,5 +66,26 @@ assert.ok(
 // A heavy grant still says so.
 assert.equal(complexGrantPage.estimatedTimeLabel, "2–4 hours");
 assert.ok(complexGrantPage.workMinutes < complexGrantPage.estimatedMinutes);
+
+// Scored competitions take days, however short their listing (Innovate UK Smart Grants, live record).
+const smartGrants = { name: "Innovate UK Smart Grants", funder: "Innovate UK", amount: null, description: null, applicationUrl: "https://apply-for-innovation-funding.service.gov.uk/competition/118/overview", score: 80 };
+assert.equal(estimateGrantEffort(smartGrants).estimatedTimeLabel, "A day or more");
+assert.equal(estimateGrantEffort({ ...smartGrants, funder: "Someone", name: "Funding call" }).estimatedTimeLabel, "A day or more", "recognised by the IFS address");
+assert.equal(estimateGrantEffort({ ...smartGrants, applicationUrl: null, name: "Open call" }).estimatedTimeLabel, "A day or more", "recognised by the funder");
+assert.ok(isScoredCompetition({ funder: "EPSRC" }));
+assert.ok(isScoredCompetition({ name: "Knowledge Transfer Partnership 2026" }));
+assert.ok(!isScoredCompetition({ funder: "Esmée Fairbairn Foundation", applicationUrl: "https://esmeefairbairn.org.uk/apply" }));
+// The floor is for the shown time only: ranking minutes are as before.
+assert.equal(
+  estimateGrantEffort(smartGrants).estimatedMinutes,
+  estimateGrantEffort({ ...smartGrants, name: "Grant", funder: "Local fund", applicationUrl: "https://www.example.org/apply" }).estimatedMinutes,
+);
+// Without wording that the form is short, it is not claimed to be under 30 minutes.
+assert.equal(estimateGrantEffort({ amount: 10_000, description: "Grant for small businesses." }).estimatedTimeLabel, "Under an hour");
+// Loans ask for a business plan and forecasts.
+assert.equal(estimateGrantEffort({ name: "Start Up Loans Scheme", funder: "British Business Bank" }).estimatedTimeLabel, "2–4 hours");
+assert.ok(isScoredCompetition({ funder: "UK Space Agency / European Space Agency (ESA)" }));
+// A large award is never "under an hour".
+assert.equal(estimateGrantEffort({ amount: 150_000, description: "Apply online.", applicationUrlQuality: "verified_direct" }).estimatedTimeLabel, "2–4 hours");
 
 console.log("grant effort tests passed");

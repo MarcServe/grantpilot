@@ -164,6 +164,11 @@ function toMatch(grant: Candidate, reason: string): InstantMatch {
     .replace(/EUR\s?/, "€");
   const effort = estimateGrantEffort({
     amount: fundingValue.countsTowardApplicantTotal ? fundingValue.amount : grant.amount,
+    name: grant.name,
+    funder: grant.funder,
+    applicationUrl: grant.applicationUrl,
+    detailUrl: grant.detailUrl,
+    directApplicationUrl: grant.directApplicationUrl,
     deadline: grant.deadline,
     applicationUrlQuality: grant.applicationUrlQuality,
     applicationUrlKind: grant.applicationUrlKind,
