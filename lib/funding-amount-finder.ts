@@ -49,7 +49,7 @@ export function readablePageText(html: string): string {
     .trim();
 }
 
-function squash(value: string): string {
+export function squash(value: string): string {
   return value.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, "-").replace(/\s+/g, " ").trim();
 }
 

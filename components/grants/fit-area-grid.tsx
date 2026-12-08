@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, ChevronDown, CircleHelp, MinusCircle, UserRoundPen, XCircle } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronDown, CircleHelp, Info, MinusCircle, UserRoundPen, XCircle } from "lucide-react";
 import { FitAnswerButtons } from "@/components/grants/fit-answer-buttons";
 import { FIT_AREA_GROUPS, profileHref, type AreaStatus, type FitArea, type FitAreaGroup, type FitAreasResult, type FitDecision } from "@/lib/fit-areas";
 
@@ -17,9 +17,17 @@ const DECISION: Record<FitDecision, { label: string; pill: string }> = {
   confirmed: { label: "Confirmed by funder", pill: "bg-blue-600 text-white" },
 };
 
+/** How a question in an area is put: about the business, about the spending, or about a condition. */
+function wordingFor(area?: string): "us" | "fits" | "can" {
+  if (area === "G04") return "fits";
+  if (area === "G06" || area === "G07" || area === "G09") return "can";
+  return "us";
+}
+const QUESTION_LEAD = { us: "Is this true for your business? ", fits: "Does what you want funding for fit this? ", can: "Can you meet this? " } as const;
+
 function AreaTile({ area, grantId }: { area: FitArea; grantId: string }) {
   const style = STATUS[area.status];
-  const live = area.items.filter((item) => item.status !== "na");
+  const live = area.items.filter((item) => item.status !== "na" && !item.info);
   const met = live.filter((item) => item.status === "pass").length;
   const summary = area.status === "na" ? style.word : live.length === 0 ? style.word : `${met} of ${live.length} met`;
   const head = (
@@ -49,16 +57,25 @@ function AreaTile({ area, grantId }: { area: FitArea; grantId: string }) {
           {area.items.length > 0 && (
             <ul className="space-y-1.5">
               {area.items.map((item, index) => {
-                const itemStyle = STATUS[item.status];
+                const itemStyle = item.info
+                  ? { word: "From the funder's page", icon: "text-[#2167e8]", Icon: Info, tile: "" }
+                  : STATUS[item.status];
                 return (
                   <li key={`${item.label}-${index}`} className="flex items-start gap-1.5 text-sm text-[#243a5a]">
                     <itemStyle.Icon className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${itemStyle.icon}`} aria-hidden="true" />
                     <span className="min-w-0 [overflow-wrap:anywhere]">
                       <span className="sr-only">{itemStyle.word}: </span>
-                      {item.rule ?? (item.how === "answer" && item.question && (item.status === "unknown" || item.answered) ? item.question : item.label)}
+                      {item.info || (item.how === "answer" && item.rule)
+                        ? item.rule
+                        : item.how === "answer" && item.question && (item.status === "unknown" || item.answered)
+                          ? item.question
+                          : item.label}
+                      {!item.info && item.how !== "answer" && item.rule && (
+                        <span className="mt-0.5 block text-xs italic text-[#51627d]">Funder: &ldquo;{item.rule}&rdquo;</span>
+                      )}
                       {item.answered && <span className="ml-1 text-xs font-semibold text-[#51627d]">(your answer)</span>}
                       {item.how === "answer" && item.key && (item.status === "unknown" || item.answered) && (
-                        <FitAnswerButtons grantId={grantId} itemKey={item.key} text={item.rule ?? item.question ?? item.label} exclusion={item.exclusion} answered={item.answered} />
+                        <FitAnswerButtons grantId={grantId} itemKey={item.key} text={item.rule ?? item.question ?? item.label} exclusion={item.exclusion} answered={item.answered} wording={wordingFor(area.id)} />
                       )}
                       {item.how === "profile" && item.status === "unknown" && (
                         <Link href={profileHref(item.profileStep, item.profileField, grantId)} className="mt-1 flex min-h-11 w-fit items-center gap-1 text-xs font-bold text-[#2167e8] hover:underline">
@@ -145,11 +162,11 @@ export function FitAreaGrid({ result, grantId }: { result: FitAreasResult; grant
                 <ArrowRight className="mt-0.5 h-4 w-4 shrink-0 text-[#2167e8]" aria-hidden="true" />
                 <span className="min-w-0 [overflow-wrap:anywhere]">
                   {action.how === "answer" && !action.text.startsWith("Stops here") && (
-                    <span className="font-normal text-[#51627d]">{action.exclusion ? "The funder excludes: " : "Is this true for your business? "}</span>
+                    <span className="font-normal text-[#51627d]">{action.exclusion ? "The funder excludes: " : QUESTION_LEAD[wordingFor(action.area)]}</span>
                   )}
                   {action.text}
                   {action.how === "answer" && action.key && (
-                    <FitAnswerButtons grantId={grantId} itemKey={action.key} text={action.text} exclusion={action.exclusion} answered={action.text.startsWith("Stops here")} />
+                    <FitAnswerButtons grantId={grantId} itemKey={action.key} text={action.text} exclusion={action.exclusion} answered={action.text.startsWith("Stops here")} wording={wordingFor(action.area)} />
                   )}
                   {action.how === "profile" && (
                     <Link href={profileHref(action.profileStep, action.profileField, grantId)} className="mt-1 flex min-h-11 w-fit items-center gap-1 text-xs font-bold text-[#2167e8] hover:underline">
