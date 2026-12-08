@@ -108,6 +108,26 @@ assert.equal(estimateGrantEffort({ name: "Feasibility study", funder: "Innovate 
 // A full competition stays at a day or more.
 assert.equal(estimateGrantEffort({ name: "EIC Accelerator 2026 - Short proposal", funder: "European Innovation Council" }).estimatedTimeLabel, "A day or more");
 
+// Phase 3: the funder's own description of the application.
+// A one-page form with two short questions: quick, even from a competition funder's small scheme.
+const quickShape = estimateGrantEffort({ name: "Local growth voucher", funder: "Growth Hub", applicationShape: { questions: 2, wordLimit: 150 } });
+assert.equal(quickShape.estimatedTimeLabel, "Under an hour");
+assert.equal(quickShape.timeNote, "2 questions (150 words each)");
+// Ten 400-word questions and an interview: a full day.
+const heavyShape = estimateGrantEffort({ name: "Smart Grants", funder: "Innovate UK", applicationShape: { questions: 10, wordLimit: 400, interview: "required" } });
+assert.equal(heavyShape.estimatedTimeLabel, "A day or more");
+assert.equal(heavyShape.timeNote, "10 questions (400 words each) · interview");
+// A scored competition with a light stated shape is still at least half a day.
+assert.equal(estimateGrantEffort({ name: "Feasibility", funder: "Innovate UK", applicationShape: { questions: 3, wordLimit: 200 } }).estimatedTimeLabel, "Half a day");
+// An outline stage of a competition is not held to that floor.
+assert.equal(estimateGrantEffort({ name: "Centre of Excellence: outline application", funder: "MRC", applicationShape: { pages: 2 } }).estimatedTimeLabel, "1–2 hours");
+// Documents still add, and are named alongside the shape.
+const shapeAndDeck = estimateGrantEffort({ name: "EIC Accelerator short proposal", funder: "Startup Fund", applicationShape: { pages: 12 }, documentsAsked: ["pitch_deck"], documentsHeld: [] });
+assert.equal(shapeAndDeck.timeNote, "12-page form · needs your pitch deck");
+assert.equal(shapeAndDeck.workMinutes, 30 + 360 + 20);
+// A shape with nothing to count is ignored.
+assert.equal(estimateGrantEffort({ description: "Grant.", applicationShape: { wordLimit: 300 } }).estimatedTimeLabel, "Under an hour");
+
 // Personal changes are for the shown time only: ranking minutes do not move.
 assert.equal(
   estimateGrantEffort({ ...asksDeck, documentsHeld: ["pitch_deck"], profileCompletion: 100 }).estimatedMinutes,

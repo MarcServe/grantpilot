@@ -1,4 +1,4 @@
-import { listKinds, type ApplicationDocumentKind } from "@/lib/application-documents";
+import { describeApplication, listKinds, type ApplicationDocumentKind, type ApplicationShape } from "@/lib/application-documents";
 
 export type GrantEffortBand = "Quick win" | "Standard" | "Heavy" | "Strategic";
 export type GrantRoatLabel = "Excellent" | "Good" | "Medium" | "Low";
@@ -36,6 +36,8 @@ export interface GrantEffortInput {
   /** Documents the application asks for, and the ones the business already has in its Data Vault. */
   documentsAsked?: ApplicationDocumentKind[] | null;
   documentsHeld?: ApplicationDocumentKind[] | null;
+  /** What the funder's page says the application involves: questions, word and page limits, stages, interview. */
+  applicationShape?: ApplicationShape | null;
 }
 
 export interface GrantEffortSignal {
@@ -126,6 +128,39 @@ const LIGHT_COMPETITION_MIN_MINUTES = 150;
 const COMPETITION_MIN_MINUTES = 8 * HOUR;
 const LARGE_AWARD = 100_000;
 const LARGE_AWARD_MIN_MINUTES = 150;
+/**
+ * Time from the application's shape, when the funder's page states it: writing at about ten
+ * minutes per hundred words (forty minutes a question when no limit is given), half an hour a
+ * page, an hour for each later stage and preparation for an interview.
+ */
+const SHAPE_BASE_MINUTES = 30;
+function minutesFromShape(shape: ApplicationShape): number | null {
+  let minutes = SHAPE_BASE_MINUTES;
+  let stated = false;
+  if (shape.questions) {
+    stated = true;
+    minutes += shape.wordLimit && shape.wordLimit < 1000 ? shape.questions * (shape.wordLimit / 100) * 10 : shape.questions * 40;
+  } else if (shape.wordLimit && shape.wordLimit >= 1000) {
+    stated = true;
+    minutes += (shape.wordLimit / 100) * 10;
+  }
+  if (shape.pages) {
+    stated = true;
+    minutes += shape.pages * 30;
+  }
+  if (shape.stages && shape.stages > 1) {
+    stated = true;
+    minutes += (shape.stages - 1) * 60;
+  }
+  if (shape.interview) {
+    stated = true;
+    minutes += shape.interview === "required" ? 90 : 45;
+  }
+  return stated ? minutes : null;
+}
+/** A scored competition is never shown as less than half a day, whatever its shape. */
+const COMPETITION_SHAPE_MIN_MINUTES = 4 * HOUR + 5;
+
 /** Business DNA completion at which most answers are ready, and below which it needs work first. */
 const PROFILE_READY = 80;
 const PROFILE_THIN = 50;
@@ -238,7 +273,15 @@ export function estimateGrantEffort(input: GrantEffortInput): GrantEffortSignal 
     personal += 15;
     reasons.push("Your Business DNA needs filling in first");
   }
-  const timeNote = toMake.length
+  const documentNote = toMake.length
+    ? `needs your ${listKinds(toMake)}`
+    : alreadyHeld.length
+      ? `you have the ${listKinds(alreadyHeld)}`
+      : null;
+  const shapeNote = describeApplication(input.applicationShape);
+  const timeNote = shapeNote
+    ? [shapeNote, documentNote].filter(Boolean).join(" · ")
+    : toMake.length
     ? `Needs your ${listKinds(toMake)}`
     : alreadyHeld.length
       ? `You have the ${listKinds(alreadyHeld)} it asks for`
@@ -248,10 +291,18 @@ export function estimateGrantEffort(input: GrantEffortInput): GrantEffortSignal 
 
   const shortForm = SHORT_FORM_WORDING.test(text);
   if (shortForm) reasons.push("The listing describes a short application form");
-  let workMinutes = clamp(roundToFive(BASE_WORK_MINUTES + minutes + personal - (shortForm ? 20 : 0)), 15, 360);
+  const shapeMinutes = input.applicationShape ? minutesFromShape(input.applicationShape) : null;
+  const involves = describeApplication(input.applicationShape);
+  if (shapeMinutes != null && involves) reasons.unshift(`From the funder's page: ${involves}`);
+  let workMinutes = shapeMinutes != null
+    // The funder's own description of the application replaces the guess from the listing's wording.
+    ? clamp(roundToFive(shapeMinutes + personal), 15, 960)
+    : clamp(roundToFive(BASE_WORK_MINUTES + minutes + personal - (shortForm ? 20 : 0)), 15, 360);
   // Never "Under 30 min" without the listing saying the form is short, however ready the business.
-  if (!shortForm) workMinutes = Math.max(workMinutes, 35);
-  if (isScoredCompetition(input)) {
+  if (!shortForm && shapeMinutes == null) workMinutes = Math.max(workMinutes, 35);
+  if (shapeMinutes != null) {
+    if (isScoredCompetition(input) && !OUTLINE_STAGE.test(String(input.name ?? ""))) workMinutes = Math.max(workMinutes, COMPETITION_SHAPE_MIN_MINUTES);
+  } else if (isScoredCompetition(input)) {
     const label = `${input.name ?? ""} ${text}`;
     if (OUTLINE_STAGE.test(String(input.name ?? ""))) {
       workMinutes = Math.max(workMinutes, LIGHT_COMPETITION_MIN_MINUTES);

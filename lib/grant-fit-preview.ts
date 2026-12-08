@@ -1,4 +1,4 @@
-import { documentKindsAsked, documentKindsHeld, fundersDocumentList, type ApplicationDocumentKind } from "@/lib/application-documents";
+import { applicationShape, documentKindsAsked, documentKindsHeld, fundersDocumentList, type ApplicationDocumentKind, type ApplicationShape } from "@/lib/application-documents";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { grantMatchesFunderLocations, inferFunderLocationsFromProfile } from "@/lib/constants";
 import { isGrantActionableNow } from "@/lib/grant-actionability";
@@ -537,6 +537,7 @@ function buildPreview(params: {
   /** For "Time to apply": documents the business holds and the ones this application asks for. */
   documentsHeld?: ApplicationDocumentKind[];
   documentsAsked?: ApplicationDocumentKind[];
+  applicationShape?: ApplicationShape | null;
   userFunderLocations: string[];
   assessment: GrantFitAssessmentRow | null;
   intelligence: GrantIntelligence | null;
@@ -601,6 +602,7 @@ function buildPreview(params: {
         profileCompletion: params.profile ? Number(params.profile.completionScore ?? NaN) : null,
         documentsHeld: params.documentsHeld ?? null,
         documentsAsked: params.documentsAsked ?? null,
+        applicationShape: params.applicationShape ?? null,
       });
   const decisionSignals = finalized.score == null
     ? null
@@ -698,8 +700,10 @@ export async function getGrantFitPreviews(options: {
   const documentsHeld = documentKindsHeld((documentsResult.data ?? []) as Array<{ name?: string | null; category?: string | null }>);
   // The funder page's document list, from every reading (ready or not).
   const fundersDocumentsByGrantId = new Map<string, string | null>();
+  const shapeByGrantId = new Map<string, ApplicationShape | null>();
   for (const row of (intelligenceResult.data ?? []) as Array<{ grant_id: string; extracted_criteria?: unknown }>) {
     fundersDocumentsByGrantId.set(row.grant_id, fundersDocumentList(row.extracted_criteria));
+    shapeByGrantId.set(row.grant_id, applicationShape(row.extracted_criteria));
   }
 
   if (intelligenceResult.error) {
@@ -732,6 +736,7 @@ export async function getGrantFitPreviews(options: {
         fundersDocumentList: fundersDocumentsByGrantId.get(grant.id) ?? null,
         text: [grant.description, grant.eligibility].filter(Boolean).join(" "),
       }),
+      applicationShape: shapeByGrantId.get(grant.id) ?? null,
       userFunderLocations,
       assessment: assessmentByGrantId.get(grant.id) ?? null,
       intelligence: intelligenceByGrantId.get(grant.id) ?? null,

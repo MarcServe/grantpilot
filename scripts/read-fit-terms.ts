@@ -7,6 +7,11 @@
  *
  *   npx tsx scripts/read-fit-terms.ts --limit 25 --out ~/Downloads/fit-readings
  *   npx tsx scripts/read-fit-terms.ts --limit 900 --apply --out ~/Downloads/fit-readings
+ *
+ * --shape reads grants that already have a reading again, and adds only the application's shape
+ * (questions, word limit, pages, stages, interview) to it. Every existing rule and term is kept.
+ *
+ *   npx tsx scripts/read-fit-terms.ts --shape --limit 300 --out ~/Downloads/fit-shape
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -29,6 +34,7 @@ function loadEnv(): Record<string, string> {
     }),
   );
 }
+const SHAPE_KEYS = ["questions", "wordLimit", "pages", "stages", "interview"] as const;
 const flag = (name: string) => { const i = process.argv.indexOf(`--${name}`); return i >= 0 ? process.argv[i + 1] ?? null : null; };
 
 async function fetchHtml(url: string): Promise<string | null> {
@@ -51,6 +57,7 @@ type Result = { grant: Row; url: string | null; reading: FitReading | null; note
 async function main() {
   const env = { ...loadEnv(), ...process.env } as Record<string, string>;
   const apply = process.argv.includes("--apply");
+  const shapeOnly = process.argv.includes("--shape");
   const limit = Number(flag("limit") ?? 25);
   const outDir = (flag("out") ?? "").replace(/^~/, os.homedir());
   const db = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_KEY, { auth: { persistSession: false } });
@@ -73,7 +80,7 @@ async function main() {
   }
   const host = flag("host");
   const batch = usable
-    .filter((grant) => existing.has(grant.id) && !existing.get(grant.id)?.fitReading)
+    .filter((grant) => existing.has(grant.id) && (shapeOnly ? Boolean(existing.get(grant.id)?.fitReading) : !existing.get(grant.id)?.fitReading))
     .filter((grant) => !host || (resolveGrantSourceLinks(grant).directUrl ?? "").includes(host))
     .slice(0, limit);
   console.log(`${usable.length} usable schemes with a funder page; ${batch.length} to read.`);
@@ -106,6 +113,13 @@ async function main() {
   const ruleCount = read.reduce((sum, r) => sum + r.reading!.rules.length, 0);
   const termCount: Record<string, number> = {};
   for (const r of read) for (const key of Object.keys(r.reading!.terms)) termCount[key] = (termCount[key] ?? 0) + 1;
+  if (shapeOnly) {
+    const withShape = read.filter((r) => SHAPE_KEYS.some((key) => r.reading!.terms[key]));
+    console.log(`With an application shape: ${withShape.length} of ${read.length}.`);
+    for (const r of withShape.slice(0, 15)) {
+      console.log(`  ${r.grant.name.slice(0, 55)} | ${SHAPE_KEYS.filter((key) => r.reading!.terms[key]).map((key) => `${key}=${r.reading!.terms[key]!.count ?? r.reading!.terms[key]!.kind} “${r.reading!.terms[key]!.quote.slice(0, 60)}”`).join(" ; ")}`);
+    }
+  }
   const droppedCount = read.reduce((sum, r) => sum + (r.reading!.dropped?.length ?? 0), 0);
   console.log(`Read ${read.length} of ${results.length}. Rules kept ${ruleCount}, dropped ${droppedCount}.`, notes);
   console.log("Terms found:", termCount);
@@ -123,7 +137,14 @@ async function main() {
   for (const r of read) {
     const { dropped, ...stored } = r.reading!;
     void dropped;
-    const merged = { ...(existing.get(r.grant.id) ?? {}), fitReading: stored };
+    const before = existing.get(r.grant.id) ?? {};
+    // --shape: keep the stored reading, and add only the shape terms the new read found.
+    const previous = before.fitReading as { terms?: Record<string, unknown> } | undefined;
+    const fitReading = shapeOnly && previous
+      ? { ...previous, terms: { ...(previous.terms ?? {}), ...Object.fromEntries(SHAPE_KEYS.filter((key) => stored.terms[key]).map((key) => [key, stored.terms[key]])) } }
+      : stored;
+    if (shapeOnly && !SHAPE_KEYS.some((key) => stored.terms[key])) continue;
+    const merged = { ...before, fitReading };
     const { error } = await db.from("grant_ai_intelligence").update({ extracted_criteria: merged }).eq("grant_id", r.grant.id);
     if (error) console.log("failed", r.grant.id, error.message); else written++;
   }

@@ -3,7 +3,7 @@ import { correctedGrantSourceUrl } from "@/lib/grant-source-links";
 import { deriveApplicationPriority, APPLICATION_PRIORITY_VERSION } from "@/lib/application-priority";
 import { loadPriorityLearning } from "@/lib/application-priority-store";
 import { loadReviewedGrantDocuments } from "@/lib/reviewed-grant-context";
-import { documentKindsAsked, documentKindsHeld, fundersDocumentList } from "@/lib/application-documents";
+import { applicationShapeFromTerms, documentKindsAsked, documentKindsHeld, fundersDocumentList, type ApplicationShape } from "@/lib/application-documents";
 import { assessCriteria } from "@/lib/criteria";
 import { grantBlockerAction } from "@/lib/grant-blocker-actions";
 import { reconcileProfileBlockers } from "@/lib/resolved-profile-blockers";
@@ -97,13 +97,15 @@ export async function loadProfileMatches(
   const documentRows = await db.from("Document").select("name, category").eq("profileId", profileId);
   const documentsHeld = documentKindsHeld((documentRows.data ?? []) as Array<{ name?: string | null; category?: string | null }>);
   const fundersDocuments = new Map<string, string | null>();
+  const shapes = new Map<string, ApplicationShape | null>();
   for (let i = 0; i < ids.length; i += 300) {
     const { data } = await db
       .from("grant_ai_intelligence")
-      .select("grant_id, documents:extracted_criteria->fitReading->terms->documents")
+      .select("grant_id, terms:extracted_criteria->fitReading->terms")
       .in("grant_id", ids.slice(i, i + 300));
-    for (const row of (data ?? []) as Array<{ grant_id: string; documents?: unknown }>) {
-      fundersDocuments.set(row.grant_id, fundersDocumentList({ fitReading: { terms: { documents: row.documents } } }));
+    for (const row of (data ?? []) as Array<{ grant_id: string; terms?: Record<string, { count?: unknown; kind?: unknown; value?: unknown } | undefined> | null }>) {
+      fundersDocuments.set(row.grant_id, fundersDocumentList({ fitReading: { terms: row.terms ?? undefined } }));
+      shapes.set(row.grant_id, applicationShapeFromTerms(row.terms));
     }
   }
   const criteria = criteriaEnabled()
@@ -215,6 +217,7 @@ export async function loadProfileMatches(
           fundersDocumentList: fundersDocuments.get(grant.id) ?? null,
           text: [grant.description, grant.eligibility].filter(Boolean).join(" "),
         }),
+        applicationShape: shapes.get(grant.id) ?? null,
       });
       const signals = deriveDecisionSignals({
         score,

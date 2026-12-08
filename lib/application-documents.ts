@@ -110,3 +110,48 @@ export function listKinds(kinds: ApplicationDocumentKind[]): string {
   if (labels.length <= 1) return labels.join("");
   return `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}`;
 }
+
+/** How much the application asks for, as the funder's page states it. */
+export type ApplicationShape = {
+  questions?: number;
+  wordLimit?: number;
+  pages?: number;
+  stages?: number;
+  interview?: "required" | "possible";
+};
+
+/** The application's shape from a grant's extracted criteria (the funder-page reading's terms). */
+export function applicationShape(extractedCriteria: unknown): ApplicationShape | null {
+  const terms = (extractedCriteria as { fitReading?: { terms?: Record<string, { count?: unknown; kind?: unknown } | undefined> } } | null)?.fitReading?.terms;
+  return applicationShapeFromTerms(terms);
+}
+
+export function applicationShapeFromTerms(terms: Record<string, { count?: unknown; kind?: unknown } | undefined> | null | undefined): ApplicationShape | null {
+  if (!terms) return null;
+  const count = (key: string) => {
+    const value = Number(terms[key]?.count);
+    return Number.isInteger(value) && value > 0 ? value : undefined;
+  };
+  const kind = terms.interview?.kind;
+  const shape: ApplicationShape = {
+    questions: count("questions"),
+    wordLimit: count("wordLimit"),
+    pages: count("pages"),
+    stages: count("stages"),
+    interview: kind === "required" || kind === "possible" ? kind : undefined,
+  };
+  return Object.values(shape).some((value) => value !== undefined) ? shape : null;
+}
+
+/** "2 stages · 10 questions (400 words each) · 12-page form · interview". */
+export function describeApplication(shape: ApplicationShape | null | undefined): string | null {
+  if (!shape) return null;
+  const parts = [
+    shape.stages && shape.stages > 1 ? `${shape.stages} stages` : null,
+    shape.questions ? `${shape.questions} question${shape.questions === 1 ? "" : "s"}${shape.wordLimit && shape.wordLimit < 1000 ? ` (${shape.wordLimit} words each)` : ""}` : null,
+    !shape.questions && shape.wordLimit ? `${shape.wordLimit.toLocaleString("en-GB")}-word limit` : null,
+    shape.pages ? `${shape.pages}-page form` : null,
+    shape.interview === "required" ? "interview" : shape.interview === "possible" ? "possible interview" : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join(" · ") : null;
+}
