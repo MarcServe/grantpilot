@@ -1,5 +1,6 @@
 import { collapseDuplicates } from "@/lib/grant-duplicates";
 import { isOpenAllYear } from "@/lib/open-all-year-schemes";
+import { resolveGrantSourceLinks } from "@/lib/grant-source-links";
 import Link from "next/link";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { getActiveOrg } from "@/lib/auth";
@@ -24,7 +25,9 @@ const GRANTS_PUBLIC_CACHE_TTL_MS = 60_000;
 
 type GrantsSearchParams = Promise<Record<string, string | string[] | undefined>>;
 type GrantSortMode = "newest" | "recommended" | "deadline";
-type GrantShelf = "active" | "expired";
+type GrantShelf = "active" | "expired" | "unconfirmed";
+/** Most grants with no closing date read for the "date not confirmed" shelf, which is filtered and paged here. */
+const UNCONFIRMED_FETCH_LIMIT = 3000;
 type GrantUserState = "saved" | "viewed" | "deferred" | "applied" | "dismissed";
 type SavedGrantStateRow = {
   grant_id: string;
@@ -49,6 +52,7 @@ type GrantListRow = {
   updated_at?: string | null;
   url_status?: string | null;
   url_checked_at?: string | null;
+  deadlineType?: string | null;
   detailUrl?: string | null;
   directApplicationUrl?: string | null;
   applicationUrlQuality?: string | null;
@@ -89,11 +93,11 @@ function normalizeSort(value: string | undefined): GrantSortMode {
 }
 
 function normalizeShelf(value: string | undefined): GrantShelf {
-  return value === "expired" ? "expired" : "active";
+  return value === "expired" || value === "unconfirmed" ? value : "active";
 }
 
 function buildShelfHref(shelf: GrantShelf): string {
-  return shelf === "expired" ? "/grants?shelf=expired" : "/grants";
+  return shelf === "active" ? "/grants" : `/grants?shelf=${shelf}`;
 }
 
 export default async function GrantsPage({
@@ -165,13 +169,14 @@ export default async function GrantsPage({
     ])
   );
 
-  const grantColumnsBase = `${GRANT_FIT_PREVIEW_SELECT_BASE}, source, applicationUrl, updatedAt, url_checked_at`;
-  const grantColumnsWithDecision = `${GRANT_FIT_PREVIEW_SELECT_WITH_DECISION}, source, updatedAt, url_checked_at`;
+  // deadlineType: "rolling" marks a grant checked as open all year, which isOpenAllYear reads.
+  const grantColumnsBase = `${GRANT_FIT_PREVIEW_SELECT_BASE}, source, applicationUrl, updatedAt, url_checked_at, deadlineType`;
+  const grantColumnsWithDecision = `${GRANT_FIT_PREVIEW_SELECT_WITH_DECISION}, source, updatedAt, url_checked_at, deadlineType`;
   const offset = (page - 1) * pageSize;
   const fetchEnd = offset + pageSize * GRANT_FETCH_OVERAGE - 1;
   const nowIso = new Date().toISOString();
   const grantsListCacheKey = [
-    "grants-list:v3",
+    "grants-list:v4",
     `shelf:${shelf}`,
     `sort:${sortMode}`,
     `region:${regionFilter || "all"}`,
@@ -186,13 +191,16 @@ export default async function GrantsPage({
     grantsListCacheKey,
     { ttlMs: GRANTS_PUBLIC_CACHE_TTL_MS, maxEntries: 100 },
     async () => {
-      const runQuery = (columns: string) => {
+      const runQuery = (columns: string, range?: [number, number]) => {
         let grantsQuery = supabase
           .from("Grant")
           .select(columns, { count: "exact" });
 
         if (shelf === "expired") {
           grantsQuery = grantsQuery.or(`deadline.lt.${nowIso},url_status.in.(dead,expired)`);
+        } else if (shelf === "unconfirmed") {
+          // No closing date found yet. Filtered and paged below, so the count is the real one.
+          grantsQuery = grantsQuery.is("deadline", null).not("url_status", "in", "(dead,expired)");
         } else {
           // The current shelf only ever lists grants with a known closing date still ahead.
           // "Hide expired" is therefore always on here; the toggle is kept for old links.
@@ -201,7 +209,7 @@ export default async function GrantsPage({
           grantsQuery = grantsQuery.or(
             [
               `deadline.gte.${startOfToday.toISOString()}`,
-              `and(deadline.is.null,or(name.ilike.*start up loan*,name.ilike.*startup loan*,name.ilike.*general export facility*,description.ilike.*rolling basis*,description.ilike.*open all year*,description.ilike.*apply at any time*,description.ilike.*year-round*,eligibility.ilike.*rolling basis*,eligibility.ilike.*open all year*))`,
+              `and(deadline.is.null,or(deadlineType.eq.rolling,name.ilike.*start up loan*,name.ilike.*startup loan*,name.ilike.*general export facility*,description.ilike.*rolling basis*,description.ilike.*open all year*,description.ilike.*apply at any time*,description.ilike.*year-round*,eligibility.ilike.*rolling basis*,eligibility.ilike.*open all year*))`,
             ].join(","),
           );
         }
@@ -222,9 +230,27 @@ export default async function GrantsPage({
         } else {
           grantsQuery = grantsQuery.order("createdAt", { ascending: false });
         }
+        // A tie-breaker, so paging never skips or repeats a grant.
+        grantsQuery = grantsQuery.order("id");
 
-        return grantsQuery.range(offset, fetchEnd);
+        return grantsQuery.range(...(range ?? [offset, fetchEnd]));
       };
+      if (shelf === "unconfirmed") {
+        // The database returns at most 1,000 rows a request: read the shelf in pages.
+        const rows: unknown[] = [];
+        let columns = grantColumnsWithDecision;
+        for (let from = 0; from < UNCONFIRMED_FETCH_LIMIT; from += 1000) {
+          let page = await runQuery(columns, [from, from + 999]);
+          if (page.error && from === 0 && isGrantFitPreviewColumnError(page.error.message)) {
+            columns = grantColumnsBase;
+            page = await runQuery(columns, [from, from + 999]);
+          }
+          if (page.error) return page;
+          rows.push(...((page.data ?? []) as unknown[]));
+          if ((page.data ?? []).length < 1000) break;
+        }
+        return { data: rows, count: rows.length, error: null };
+      }
       const result = await runQuery(grantColumnsWithDecision);
       if (result.error && isGrantFitPreviewColumnError(result.error.message)) {
         return runQuery(grantColumnsBase);
@@ -234,9 +260,15 @@ export default async function GrantsPage({
   );
   const candidateGrants = (Array.isArray(grantsData) ? grantsData : []) as unknown as GrantListRow[];
   const candidateShelf = candidateGrants
-    // Active shelf: only grants with a known future deadline. Grants whose deadline we have not
-    // found yet appear on neither shelf until it is verified.
-    .filter((grant) => shelf === "expired" ? !isGrantActionableNow(grant) : isGrantRecommendableNow(grant))
+    // Open: a known closing date still ahead, or checked as open all year.
+    // Date not confirmed: usable grants whose closing date we could not find, with a funder page
+    // to check it on. Shown here only, never in matches or emails, which may not include a grant
+    // that could already have closed.
+    .filter((grant) => {
+      if (shelf === "expired") return !isGrantActionableNow(grant);
+      if (shelf === "unconfirmed") return isGrantActionableNow(grant) && !isOpenAllYear(grant) && Boolean(resolveGrantSourceLinks(grant).directUrl);
+      return isGrantRecommendableNow(grant);
+    })
     .filter((grant) => !appliedGrantIds.has(grant.id))
     .filter((grant) => {
       if (regionFilter === "recommended") {
@@ -248,7 +280,10 @@ export default async function GrantsPage({
       return true;
     });
   // One card per scheme on the page: the same grant is often stored from several sources.
-  const grants = collapseDuplicates(candidateShelf).slice(0, pageSize);
+  const unconfirmedAll = shelf === "unconfirmed" ? collapseDuplicates(candidateShelf) : [];
+  const grants = shelf === "unconfirmed"
+    ? unconfirmedAll.slice(offset, offset + pageSize)
+    : collapseDuplicates(candidateShelf).slice(0, pageSize);
 
   const latestCreatedAt = latestDate([
     (latestCreatedResult.data as { createdAt?: string; created_at?: string } | null)?.createdAt ??
@@ -264,7 +299,7 @@ export default async function GrantsPage({
   ]);
   const newTodayCount = newTodayResult.count ?? 0;
   const newThisWeekCount = newThisWeekResult.count ?? 0;
-  const totalItems = totalGrantCount ?? grants.length;
+  const totalItems = shelf === "unconfirmed" ? unconfirmedAll.length : totalGrantCount ?? grants.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   const funderOptions = Array.from(
     new Set((funderOptionsResult.data ?? []).map((row: { funder?: string | null }) => row.funder).filter((value): value is string => Boolean(value)))
@@ -300,7 +335,11 @@ export default async function GrantsPage({
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-[#071a3a]">Grant Library</h1>
           <p className="mt-1 text-muted-foreground">
-            {shelf === "expired" ? "Closed and unavailable opportunities." : "Every open grant we hold, with a closing date still ahead."}
+            {shelf === "expired"
+              ? "Closed and unavailable opportunities."
+              : shelf === "unconfirmed"
+                ? "Grants whose closing date we could not confirm. They may still be open: check the date with the funder before you apply."
+                : "Every open grant we hold, with a closing date still ahead."}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -315,7 +354,7 @@ export default async function GrantsPage({
 
       <div className="mb-5 grid grid-cols-3 gap-2 sm:gap-3">
         {[
-          { label: shelf === "expired" ? "In the archive" : "Open grants", value: totalItems.toLocaleString("en-GB") },
+          { label: shelf === "expired" ? "In the archive" : shelf === "unconfirmed" ? "Date not confirmed" : "Open grants", value: totalItems.toLocaleString("en-GB") },
           { label: "New this week", value: newThisWeekCount.toLocaleString("en-GB") },
           { label: "New today", value: newTodayCount.toLocaleString("en-GB") },
         ].map((stat) => (
@@ -343,6 +382,14 @@ export default async function GrantsPage({
         >
           Closed
         </Link>
+        <Link
+          href={buildShelfHref("unconfirmed")}
+          role="tab"
+          aria-selected={shelf === "unconfirmed"}
+          className={`rounded-lg px-4 py-1.5 ${shelf === "unconfirmed" ? "bg-blue-600 text-white" : "text-[#243a5a] hover:bg-muted"}`}
+        >
+          Date not confirmed
+        </Link>
       </div>
 
       <GrantsListClient
@@ -357,6 +404,7 @@ export default async function GrantsPage({
             amount: g.amount ?? null,
             deadline: g.deadline ?? null,
             openAllYear: shelf === "active" && isOpenAllYear(g),
+            dateUnconfirmed: shelf === "unconfirmed",
             sectors: g.sectors ?? [],
             regions: g.regions ?? [],
             applicantTypes: g.applicantTypes ?? [],

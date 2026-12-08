@@ -36,6 +36,8 @@ interface GrantData {
   amount: number | null;
   deadline: string | null;
   openAllYear?: boolean;
+  /** On the "date not confirmed" shelf: no closing date found yet. */
+  dateUnconfirmed?: boolean;
   sectors: string[];
   regions: string[];
   applicantTypes?: string[];
@@ -75,7 +77,7 @@ interface GrantsListClientProps {
     totalItems: number;
     totalPages: number;
     sortMode: (typeof SORT_OPTIONS)[number]["value"];
-    shelf?: "active" | "expired";
+    shelf?: "active" | "expired" | "unconfirmed";
     regionFilter: string;
     funderFilter: string;
     hideExpired: boolean;
@@ -151,7 +153,7 @@ export function GrantsListClient({
       if (value === null || value === "" || value === false) params.delete(key);
       else params.set(key, String(value));
     }
-    if (shelf === "expired") params.set("shelf", "expired");
+    if (shelf !== "active") params.set("shelf", shelf);
     if (!("page" in updates)) params.set("page", "1");
     router.push(`${currentPathname}?${params.toString()}`);
   }, [currentPathname, router, searchParams, serverPagination, shelf]);
@@ -268,7 +270,7 @@ export function GrantsListClient({
     <div className="min-w-0">
       <div className="mb-5 grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap sm:gap-3">
         <p className="col-span-2 text-sm text-muted-foreground">
-          {visibleCount} {shelf === "expired" ? "archived " : ""}grant{visibleCount !== 1 ? "s" : ""}
+          {visibleCount} {shelf === "expired" ? "archived " : ""}grant{visibleCount !== 1 ? "s" : ""}{shelf === "unconfirmed" ? " without a confirmed closing date" : ""}
           {totalPages > 1 && ` \u00b7 Page ${safePage} of ${totalPages}`}
         </p>
         <select
@@ -353,12 +355,14 @@ export function GrantsListClient({
       {displayGrants.length === 0 ? (
         <div className="rounded-lg border border-dashed bg-background p-8 text-center">
           <p className="font-semibold">
-            {shelf === "expired" ? "No expired grants found" : "No current grants found"}
+            {shelf === "expired" ? "No expired grants found" : shelf === "unconfirmed" ? "Every grant here has a confirmed closing date" : "No current grants found"}
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
             {shelf === "expired"
               ? "Expired opportunities will appear here after their deadline passes or their source link is marked unavailable."
-              : "Try changing the region, funder, or saved-grants filter."}
+              : shelf === "unconfirmed"
+                ? "Grants whose closing date we could not find on the funder's page appear here."
+                : "Try changing the region, funder, or saved-grants filter."}
           </p>
         </div>
       ) : (
@@ -377,6 +381,7 @@ export function GrantsListClient({
               amount={grant.amount}
               deadline={grant.deadline}
               openAllYear={grant.openAllYear}
+              dateUnconfirmed={grant.dateUnconfirmed}
               sectors={grant.sectors}
               regions={grant.regions}
               applicantTypes={grant.applicantTypes}
