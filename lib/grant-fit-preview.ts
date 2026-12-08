@@ -1,3 +1,4 @@
+import { documentKindsAsked, documentKindsHeld, fundersDocumentList, type ApplicationDocumentKind } from "@/lib/application-documents";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { grantMatchesFunderLocations, inferFunderLocationsFromProfile } from "@/lib/constants";
 import { isGrantActionableNow } from "@/lib/grant-actionability";
@@ -533,6 +534,9 @@ function resolveMatchSection(params: {
 function buildPreview(params: {
   grant: GrantFitPreviewGrant;
   profile?: Record<string, unknown> | null;
+  /** For "Time to apply": documents the business holds and the ones this application asks for. */
+  documentsHeld?: ApplicationDocumentKind[];
+  documentsAsked?: ApplicationDocumentKind[];
   userFunderLocations: string[];
   assessment: GrantFitAssessmentRow | null;
   intelligence: GrantIntelligence | null;
@@ -594,6 +598,9 @@ function buildPreview(params: {
         scoringSource: finalized.scoringSource,
         missingCriteria: finalized.missingCriteria,
         improvementPlan: params.assessment?.improvement_plan ?? null,
+        profileCompletion: params.profile ? Number(params.profile.completionScore ?? NaN) : null,
+        documentsHeld: params.documentsHeld ?? null,
+        documentsAsked: params.documentsAsked ?? null,
       });
   const decisionSignals = finalized.score == null
     ? null
@@ -662,7 +669,7 @@ export async function getGrantFitPreviews(options: {
     areasServed?: string | null;
   } | undefined);
 
-  const [intelligenceResult, assessmentResult, outcomeResult] = await Promise.all([
+  const [intelligenceResult, assessmentResult, outcomeResult, documentsResult] = await Promise.all([
     supabase
       .from("grant_ai_intelligence")
       .select("grant_id, status, model, confidence, reusable_summary, extracted_criteria, eligibility_criteria, hard_gates, applicant_types, sectors, regions, funding_purposes, semantic_tags, measurable_requirements, exclusions, freshness, scoring_hints, reusable_prompt, extraction_error")
@@ -684,7 +691,16 @@ export async function getGrantFitPreviews(options: {
           .order("reportedAt", { ascending: false })
           .limit(8)
       : Promise.resolve({ data: [], error: null }),
+    profileId
+      ? supabase.from("Document").select("name, category").eq("profileId", profileId)
+      : Promise.resolve({ data: [], error: null }),
   ]);
+  const documentsHeld = documentKindsHeld((documentsResult.data ?? []) as Array<{ name?: string | null; category?: string | null }>);
+  // The funder page's document list, from every reading (ready or not).
+  const fundersDocumentsByGrantId = new Map<string, string | null>();
+  for (const row of (intelligenceResult.data ?? []) as Array<{ grant_id: string; extracted_criteria?: unknown }>) {
+    fundersDocumentsByGrantId.set(row.grant_id, fundersDocumentList(row.extracted_criteria));
+  }
 
   if (intelligenceResult.error) {
     console.warn("[grant-fit-preview] grant intelligence lookup failed:", intelligenceResult.error.message);
@@ -711,6 +727,11 @@ export async function getGrantFitPreviews(options: {
     previews[grant.id] = buildPreview({
       grant,
       profile: options.profile,
+      documentsHeld,
+      documentsAsked: documentKindsAsked({
+        fundersDocumentList: fundersDocumentsByGrantId.get(grant.id) ?? null,
+        text: [grant.description, grant.eligibility].filter(Boolean).join(" "),
+      }),
       userFunderLocations,
       assessment: assessmentByGrantId.get(grant.id) ?? null,
       intelligence: intelligenceByGrantId.get(grant.id) ?? null,

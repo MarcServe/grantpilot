@@ -565,6 +565,7 @@ export default async function GrantDetailPage({
           funder={grant.funder}
           funding={summaryFunding}
           time={fitPreview?.effort?.estimatedTimeLabel ? fitPreview.effort.estimatedTimeLabel : null}
+          timeNote={fitPreview?.effort?.timeNote ?? null}
           deadline={{
             date: summaryDeadline.date || null,
             note: summaryDeadline.urgency || null,

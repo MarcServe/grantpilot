@@ -164,7 +164,7 @@ export function GrantCard({
       <dl className="mt-3 grid auto-cols-fr grid-flow-col gap-2 text-sm">
         {[
           { label: "Funding", value: funding || null },
-          { label: "Time to apply", value: effort?.estimatedTimeLabel ? effort.estimatedTimeLabel : null },
+          { label: "Time to apply", value: effort?.estimatedTimeLabel ? effort.estimatedTimeLabel : null, note: effort?.timeNote ?? null },
           { label: "Deadline", value: deadlineText, note: urgent ? urgencyLabel : closedEarly ? (urlStatus === "dead" ? "Funder page removed" : "Closed by the funder") : dateUnconfirmed && !deadline ? "See their website" : null },
         ].filter((fact) => fact.value).map((fact) => (
           <div key={fact.label} className={`min-w-0 rounded-lg px-2.5 py-2 ${fact.label === "Deadline" && urgent ? "bg-amber-50" : "bg-[#f4f8ff]"}`}>
