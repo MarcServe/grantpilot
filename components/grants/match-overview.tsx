@@ -207,7 +207,7 @@ function PickCard({ pick }: { pick: MatchOverviewPick }) {
         <div className="min-w-0 lg:border-l lg:pl-4">
           <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
             <Fact icon={PoundSterling} label="Funding" value={fundingLabel(grant)} />
-            <Fact icon={Clock} label="Application time" value={timeLabel(grant)} note="Estimated preparation" />
+            <Fact icon={Clock} label="Application time" value={timeLabel(grant)} note={grant.effort?.timeNote ?? "Estimated preparation"} />
             <Fact icon={Timer} label="Deadline" value={grant.deadline || grant.openAllYear ? deadline.date : null} note={deadline.urgency} />
           </div>
 

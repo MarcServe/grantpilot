@@ -88,4 +88,32 @@ assert.ok(isScoredCompetition({ funder: "UK Space Agency / European Space Agency
 // A large award is never "under an hour".
 assert.equal(estimateGrantEffort({ amount: 150_000, description: "Apply online.", applicationUrlQuality: "verified_direct" }).estimatedTimeLabel, "2–4 hours");
 
+// Phase 2: for this business. A complete Business DNA never makes a thin listing "Under 30 min".
+assert.equal(estimateGrantEffort({ amount: 10_000, description: "Grant for small businesses.", profileCompletion: 100 }).estimatedTimeLabel, "Under an hour");
+assert.equal(estimateGrantEffort({ ...simpleForm, profileCompletion: 100 }).estimatedTimeLabel, "Under 30 min");
+// US federal research grants are scored competitions.
+assert.equal(estimateGrantEffort({ name: "Developmental Sciences (DS)", funder: "U.S. National Science Foundation", profileCompletion: 100 }).estimatedTimeLabel, "A day or more");
+// Documents: one to make adds time and says so; one already held is named.
+const asksDeck = { description: "Grant for small businesses.", documentsAsked: ["pitch_deck"] as ["pitch_deck"] };
+assert.equal(estimateGrantEffort(asksDeck).timeNote, "Needs your pitch deck");
+assert.equal(estimateGrantEffort(asksDeck).estimatedTimeLabel, "1–2 hours");
+assert.equal(estimateGrantEffort({ ...asksDeck, documentsHeld: ["pitch_deck"] }).timeNote, "You have the pitch deck it asks for");
+assert.equal(estimateGrantEffort({ ...asksDeck, documentsHeld: ["pitch_deck"] }).estimatedTimeLabel, "Under an hour");
+assert.equal(estimateGrantEffort({ description: "Grant.", profileCompletion: 30 }).timeNote, "Fill in your Business DNA first");
+// Lighter parts of competitions: outline stages and small schemes take hours, not days.
+assert.equal(estimateGrantEffort({ name: "MRC Centre of Research Excellence: round five: outline application", funder: "Medical Research Council" }).estimatedTimeLabel, "2–4 hours");
+assert.equal(estimateGrantEffort({ name: "International Travel Award Scheme for the Biological Sciences", funder: "BBSRC" }).estimatedTimeLabel, "2–4 hours");
+assert.equal(estimateGrantEffort({ name: "Innovation voucher", funder: "Innovate UK", description: "A short application form." }).estimatedTimeLabel, "Under 30 min");
+assert.equal(estimateGrantEffort({ name: "Feasibility study", funder: "Innovate UK", amount: 20_000 }).estimatedTimeLabel, "2–4 hours");
+// A full competition stays at a day or more.
+assert.equal(estimateGrantEffort({ name: "EIC Accelerator 2026 - Short proposal", funder: "European Innovation Council" }).estimatedTimeLabel, "A day or more");
+
+// Personal changes are for the shown time only: ranking minutes do not move.
+assert.equal(
+  estimateGrantEffort({ ...asksDeck, documentsHeld: ["pitch_deck"], profileCompletion: 100 }).estimatedMinutes,
+  estimateGrantEffort({ description: "Grant for small businesses." }).estimatedMinutes,
+);
+// Your application: short form and a pitch deck you hold, complete profile.
+assert.equal(estimateGrantEffort({ ...simpleForm, documentsAsked: ["pitch_deck"], documentsHeld: ["pitch_deck"], profileCompletion: 95 }).estimatedTimeLabel, "Under 30 min");
+
 console.log("grant effort tests passed");

@@ -1,3 +1,5 @@
+import { listKinds, type ApplicationDocumentKind } from "@/lib/application-documents";
+
 export type GrantEffortBand = "Quick win" | "Standard" | "Heavy" | "Strategic";
 export type GrantRoatLabel = "Excellent" | "Good" | "Medium" | "Low";
 export type GrantPriorityLabel = "Apply today" | "Review this week" | "Build readiness first" | "Lower priority";
@@ -29,6 +31,11 @@ export interface GrantEffortInput {
   improvementPlan?: { gaps?: string[]; actions?: string[] } | null;
   firstTimeApplicantFriendly?: boolean | null;
   complexityHints?: string[] | null;
+  /** The business's Business DNA completion, 0-100. A complete profile means most answers are ready. */
+  profileCompletion?: number | null;
+  /** Documents the application asks for, and the ones the business already has in its Data Vault. */
+  documentsAsked?: ApplicationDocumentKind[] | null;
+  documentsHeld?: ApplicationDocumentKind[] | null;
 }
 
 export interface GrantEffortSignal {
@@ -39,6 +46,8 @@ export interface GrantEffortSignal {
   estimatedTimeLabel: string;
   /** Minutes of work the range is based on: the application only, not how sure we are of the link. */
   workMinutes: number;
+  /** One line on why, for this business: "You have the pitch deck it asks for", "Needs a business plan". */
+  timeNote: string | null;
   effortBand: GrantEffortBand;
   roatLabel: GrantRoatLabel;
   priorityLabel: GrantPriorityLabel;
@@ -87,8 +96,8 @@ export function timeRangeLabel(minutes: number): string {
  * Their listings are often a single line, so they are recognised by who runs them and where they
  * are applied for, not by their wording.
  */
-const COMPETITION_FUNDERS = /\b(innovate uk|ukri|uk research and innovation|epsrc|bbsrc|mrc|nerc|ahrc|esrc|stfc|medical research council|nihr|national institute for health (?:and care )?research|aria|advanced research and invention agency|horizon europe|european innovation council|eic\b|eureka|eurostars|dasa|defence and security accelerator|uk defence innovation|european space agency|\besa\b|uk space agency)/i;
-const COMPETITION_HOSTS = /(^|\.)(apply-for-innovation-funding\.service\.gov\.uk|ukri\.org|nihr\.ac\.uk|aria\.org\.uk|eic\.ec\.europa\.eu|ec\.europa\.eu|eurekanetwork\.org)$/i;
+const COMPETITION_FUNDERS = /\b(innovate uk|ukri|uk research and innovation|epsrc|bbsrc|mrc|nerc|ahrc|esrc|stfc|medical research council|nihr|national institute for health (?:and care )?research|aria|advanced research and invention agency|horizon europe|european innovation council|eic\b|eureka|eurostars|dasa|defence and security accelerator|uk defence innovation|european space agency|\besa\b|uk space agency|national science foundation|\bnsf\b|national institutes of health|\bnih\b|\bsbir\b|\bsttr\b|darpa|department of energy|\bnasa\b)/i;
+const COMPETITION_HOSTS = /(^|\.)(apply-for-innovation-funding\.service\.gov\.uk|ukri\.org|nihr\.ac\.uk|aria\.org\.uk|eic\.ec\.europa\.eu|ec\.europa\.eu|eurekanetwork\.org|grants\.gov|nsf\.gov|nih\.gov|sbir\.gov|darpa\.mil)$/i;
 const COMPETITION_NAMES = /\b(smart grants?|collaborative r&d|feasibility stud(?:y|ies)|sbri|knowledge transfer partnership|ktp|eic accelerator|eic pathfinder|eic transition)\b/i;
 
 function hostOf(url?: string | null): string {
@@ -104,10 +113,22 @@ export function isScoredCompetition(input: Pick<GrantEffortInput, "name" | "fund
   return [input.applicationUrl, input.detailUrl, input.directApplicationUrl].some((url) => COMPETITION_HOSTS.test(hostOf(url)));
 }
 
+/**
+ * Lighter parts of a competition: an outline or expression-of-interest stage, or a small scheme
+ * (travel awards, vouchers, small grants). A few hours, not days.
+ */
+const OUTLINE_STAGE = /\b(outline(?: stage| application| proposal)?|expressions? of interest|eoi|pre-?application|notice of intent|letter of intent|stage (?:one|1)\b|first stage)/i;
+const SMALL_SCHEME = /\b(travel (?:award|grant|fund)|award scheme|small grants?|vouchers?|bursar(?:y|ies)|networking (?:award|grant|fund))\b/i;
+const SMALL_AWARD = 25_000;
+const LIGHT_COMPETITION_MIN_MINUTES = 150;
+
 /** Floors for the shown time: an estimate that is too low costs more trust than one that is too high. */
 const COMPETITION_MIN_MINUTES = 8 * HOUR;
 const LARGE_AWARD = 100_000;
 const LARGE_AWARD_MIN_MINUTES = 150;
+/** Business DNA completion at which most answers are ready, and below which it needs work first. */
+const PROFILE_READY = 80;
+const PROFILE_THIN = 50;
 /** Loans ask for a business plan and cash flow forecast. */
 const LOAN_NAME = /\bloans?\b/i;
 
@@ -202,12 +223,47 @@ export function estimateGrantEffort(input: GrantEffortInput): GrantEffortSignal 
     reasons.push("Deadline is urgent");
   }
 
+  // For this business: documents to make take time; a complete Business DNA saves it.
+  const asked = [...new Set(input.documentsAsked ?? [])];
+  const heldSet = new Set(input.documentsHeld ?? []);
+  const toMake = asked.filter((kind) => !heldSet.has(kind));
+  const alreadyHeld = asked.filter((kind) => heldSet.has(kind));
+  const completion = typeof input.profileCompletion === "number" ? input.profileCompletion : null;
+  let personal = Math.min(60, toMake.length * 20);
+  if (toMake.length) reasons.push(`Needs your ${listKinds(toMake)}, not yet in your Data Vault`);
+  if (completion != null && completion >= PROFILE_READY) {
+    personal -= 15;
+    reasons.push("Your Business DNA already covers most answers");
+  } else if (completion != null && completion < PROFILE_THIN) {
+    personal += 15;
+    reasons.push("Your Business DNA needs filling in first");
+  }
+  const timeNote = toMake.length
+    ? `Needs your ${listKinds(toMake)}`
+    : alreadyHeld.length
+      ? `You have the ${listKinds(alreadyHeld)} it asks for`
+      : completion != null && completion < PROFILE_THIN
+        ? "Fill in your Business DNA first"
+        : null;
+
   const shortForm = SHORT_FORM_WORDING.test(text);
   if (shortForm) reasons.push("The listing describes a short application form");
-  let workMinutes = clamp(roundToFive(BASE_WORK_MINUTES + minutes - (shortForm ? 20 : 0)), 15, 360);
+  let workMinutes = clamp(roundToFive(BASE_WORK_MINUTES + minutes + personal - (shortForm ? 20 : 0)), 15, 360);
+  // Never "Under 30 min" without the listing saying the form is short, however ready the business.
+  if (!shortForm) workMinutes = Math.max(workMinutes, 35);
   if (isScoredCompetition(input)) {
-    workMinutes = Math.max(workMinutes, COMPETITION_MIN_MINUTES);
-    reasons.unshift("Scored competition: written answers, appendices and a project plan");
+    const label = `${input.name ?? ""} ${text}`;
+    if (OUTLINE_STAGE.test(String(input.name ?? ""))) {
+      workMinutes = Math.max(workMinutes, LIGHT_COMPETITION_MIN_MINUTES);
+      reasons.unshift("Outline or first stage of a scored competition");
+    } else if (SMALL_SCHEME.test(label) || (amount != null && amount <= SMALL_AWARD)) {
+      // A small scheme that says its form is short can be quicker still.
+      if (!shortForm) workMinutes = Math.max(workMinutes, LIGHT_COMPETITION_MIN_MINUTES);
+      reasons.unshift("Small award from a competition funder");
+    } else {
+      workMinutes = Math.max(workMinutes, COMPETITION_MIN_MINUTES);
+      reasons.unshift("Scored competition: written answers, appendices and a project plan");
+    }
   } else if ((amount != null && amount >= LARGE_AWARD) || LOAN_NAME.test(String(input.name ?? ""))) {
     workMinutes = Math.max(workMinutes, LARGE_AWARD_MIN_MINUTES);
   }
@@ -290,6 +346,7 @@ export function estimateGrantEffort(input: GrantEffortInput): GrantEffortSignal 
     estimatedMinutes: minutes,
     estimatedTimeLabel: timeRangeLabel(workMinutes),
     workMinutes,
+    timeNote,
     effortBand,
     roatLabel,
     priorityLabel,

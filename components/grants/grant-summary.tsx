@@ -44,6 +44,8 @@ export type GrantSummaryProps = {
   funder?: string | null;
   funding: string | null;
   time: string | null;
+  /** Why, for this business: "You have the pitch deck it asks for". */
+  timeNote?: string | null;
   deadline: { date: string | null; note?: string | null; urgent?: boolean };
   score: number | null;
   checks: FitChecks | null;
@@ -54,7 +56,7 @@ export type GrantSummaryProps = {
 };
 
 /** The top of a grant page: what it is, the three facts, the fit checks and what to do next. */
-export function GrantSummary({ name, funder, funding, time, deadline, score, checks, hideKeyItems = false, actions }: GrantSummaryProps) {
+export function GrantSummary({ name, funder, funding, time, timeNote, deadline, score, checks, hideKeyItems = false, actions }: GrantSummaryProps) {
   const summary = checks ? verdict(checks) : null;
   const metItems = checks?.keyItems.filter((item) => item.status === "met").length ?? 0;
   return (
@@ -81,7 +83,7 @@ export function GrantSummary({ name, funder, funding, time, deadline, score, che
 
       <div className="mt-4 grid gap-2 sm:grid-cols-3 sm:gap-3">
         <Fact icon={PoundSterling} label="Funding" value={funding} />
-        <Fact icon={Clock} label="Application time" value={time} note="Estimated preparation" />
+        <Fact icon={Clock} label="Application time" value={time} note={timeNote ?? "Estimated preparation"} />
         <Fact icon={Timer} label="Deadline" value={deadline.date} note={deadline.note} urgent={deadline.urgent} />
       </div>
 
