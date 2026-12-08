@@ -39,10 +39,10 @@ assert.ok(fundersCompatible(null, "Anyone"));
 // The record kept: the one with the funder's own link, then the soonest close.
 const weak = g("UK-Singapore CRD 2026", "Innovate UK", "2026-12-16", { id: "weak", applicationUrl: "https://grantup.co.uk/x" });
 const strong = g("UK-Singapore CRD 2026", "Innovate UK, part of UKRI", "2026-12-16", { id: "strong", applicationUrl: "https://apply-for-innovation-funding.service.gov.uk/competition/2299/overview" });
-assert.equal((preferredRecord([weak, strong]) as { id: string }).id, "strong");
+assert.equal((preferredRecord([weak, strong]) as unknown as { id: string }).id, "strong");
 const early = g("EIC Accelerator", "European Innovation Council", "2026-12-31", { id: "early" });
 const late = g("EIC Accelerator", "European Commission", "2027-11-04", { id: "late" });
-assert.equal((preferredRecord([late, early]) as { id: string }).id, "early");
+assert.equal((preferredRecord([late, early]) as unknown as { id: string }).id, "early");
 
 // Collapsing keeps order and one record per scheme.
 const list = [g("A unique scheme name", "X", "2027-01-01"), same[0][0], same[0][1], r1, r2];
