@@ -356,6 +356,9 @@ export default async function GrantsPage({
             deadline: g.deadline ?? null,
             openAllYear: shelf === "active" && isOpenAllYear(g),
             dateUnconfirmed: shelf === "unconfirmed",
+            // A grant on the Closed shelf whose stored deadline is still ahead was closed early by
+            // the funder (or its page removed): show that, not a future date that reads as open.
+            closedEarly: shelf === "expired" && Boolean(g.deadline) && new Date(g.deadline as string) >= startOfToday,
             sectors: g.sectors ?? [],
             regions: g.regions ?? [],
             applicantTypes: g.applicantTypes ?? [],

@@ -18,6 +18,8 @@ interface GrantCardProps {
   openAllYear?: boolean;
   /** No closing date found yet: the card asks the reader to check it with the funder. */
   dateUnconfirmed?: boolean;
+  /** Closed before its stored deadline (or its page removed): show "Closed", not the date. */
+  closedEarly?: boolean;
   sectors: string[];
   regions: string[];
   applicantTypes?: string[];
@@ -81,6 +83,8 @@ export function GrantCard({
   deadline,
   openAllYear,
   dateUnconfirmed,
+  closedEarly,
+  urlStatus,
   sectors,
   regions,
   applicantTypes,
@@ -100,7 +104,9 @@ export function GrantCard({
     .replace(/ · verify terms$/, "")
     .replace(/^Listed /, "")
     .replace(/GBP\s?/, "£");
-  const deadlineText = deadline
+  const deadlineText = closedEarly
+    ? "Closed"
+    : deadline
     ? cardDate(deadline)
     : openAllYear
       ? "Open all year"
@@ -159,7 +165,7 @@ export function GrantCard({
         {[
           { label: "Funding", value: funding || null },
           { label: "Time to apply", value: effort?.estimatedTimeLabel ? `~${effort.estimatedTimeLabel}` : null },
-          { label: "Deadline", value: deadlineText, note: urgent ? urgencyLabel : dateUnconfirmed && !deadline ? "See their website" : null },
+          { label: "Deadline", value: deadlineText, note: urgent ? urgencyLabel : closedEarly ? (urlStatus === "dead" ? "Funder page removed" : "Closed by the funder") : dateUnconfirmed && !deadline ? "See their website" : null },
         ].filter((fact) => fact.value).map((fact) => (
           <div key={fact.label} className={`min-w-0 rounded-lg px-2.5 py-2 ${fact.label === "Deadline" && urgent ? "bg-amber-50" : "bg-[#f4f8ff]"}`}>
             <dt className="text-[11px] font-medium text-muted-foreground">{fact.label}</dt>

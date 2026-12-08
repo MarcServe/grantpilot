@@ -38,6 +38,8 @@ interface GrantData {
   openAllYear?: boolean;
   /** On the "date not confirmed" shelf: no closing date found yet. */
   dateUnconfirmed?: boolean;
+  /** On the Closed shelf with a deadline still ahead: the funder closed it early. */
+  closedEarly?: boolean;
   sectors: string[];
   regions: string[];
   applicantTypes?: string[];
@@ -382,6 +384,7 @@ export function GrantsListClient({
               deadline={grant.deadline}
               openAllYear={grant.openAllYear}
               dateUnconfirmed={grant.dateUnconfirmed}
+              closedEarly={grant.closedEarly}
               sectors={grant.sectors}
               regions={grant.regions}
               applicantTypes={grant.applicantTypes}
