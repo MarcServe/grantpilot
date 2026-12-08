@@ -1,0 +1,2746 @@
+{
+  "name": "GrantsCopilot business data",
+  "id": "grantscopilot-business-data",
+  "categories": [
+    {
+      "id": 0,
+      "name": "Other",
+      "color": "#848484",
+      "size": 1,
+      "icon": "no-icon",
+      "labels": [],
+      "properties": [],
+      "hiddenLabels": [],
+      "caption": [
+        ""
+      ],
+      "createdAt": 1796703069398,
+      "lastEditedAt": 1796703069398
+    },
+    {
+      "id": 1,
+      "name": "Grant",
+      "color": "#4C8EDA",
+      "size": 2,
+      "icon": "no-icon",
+      "labels": [
+        "Grant"
+      ],
+      "properties": [
+        {
+          "name": "amount",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "applicantMaxAmount",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "applicantTypes",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "applicationUrl",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "applicationUrlConfidence",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "applicationUrlKind",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "applicationUrlQuality",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "applicationUrlQualityReason",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "applicationUrlVerifiedAt",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "createdAt",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "deadline",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "description",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "detailUrl",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "directApplicationUrl",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "eligibility",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "externalId",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "funder",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "funderLocations",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "funderSiteHost",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "funderSiteVerifiedAt",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "fundingValueEvidence",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "fundingValueType",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "id",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "name",
+          "exclude": false,
+          "isCaption": true,
+          "dataType": "string"
+        },
+        {
+          "name": "objectives",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "programmeTotalAmount",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "regions",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "repo",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "runId",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "sectors",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "source",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "updatedAt",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "url_checked_at",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "url_status",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        }
+      ],
+      "hiddenLabels": [],
+      "caption": [
+        ""
+      ],
+      "createdAt": 1796703069398,
+      "lastEditedAt": 1796703069398
+    },
+    {
+      "id": 2,
+      "name": "BusinessProfile",
+      "color": "#F79767",
+      "size": 3,
+      "icon": "no-icon",
+      "labels": [
+        "BusinessProfile"
+      ],
+      "properties": [
+        {
+          "name": "annualRevenue",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "areasServed",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "beneficiaryCount",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "beneficiaryGroups",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "boardMembers",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "businessName",
+          "exclude": false,
+          "isCaption": true,
+          "dataType": "string"
+        },
+        {
+          "name": "businessSizeBand",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "businessStage",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "businessType",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "cashReserves",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "charityNumber",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "co2Reduction",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "coFundingAvailable",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "coFundingCapacity",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "collaborationDetails",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "communityEngagement",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "completionScore",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "contractorCount",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "country",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "createdAt",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "deliverables",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "description",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "directorNames",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "directorProfiles",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "diversityInclusionImpact",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "documentReadiness",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "eligibilityFacts",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "employeeCount",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "exitStrategy",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "expectedEmployeeGrowth",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "expectedOutcomes",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "financialProjections",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "founderBackground",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "founderEmploymentStatus",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "funderLocations",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "fundingDetails",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "fundingMax",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "fundingMin",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "fundingPosition",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "fundingPurposes",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "fundingUrgency",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "geographicImpact",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "id",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "incorporationDate",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "innovationCapabilities",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "jobsCreated",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "keyAchievements",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "legalStructure",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "localAuthority",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "location",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "matchFundingDetails",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "milestones",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "missionStatement",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "operatingAddress",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "organisationId",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "partnerOrganisations",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "postcode",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "preferredContactMethod",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "preferredOpportunityTypes",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "previousGrantExperience",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "previousGrantHistory",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "previousGrants",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "primaryContactEmail",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "primaryContactLinkedIn",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "primaryContactName",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "primaryContactPhone",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "primaryContactRole",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "problemStatement",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "productivityImprovements",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "profitLoss",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "projectEndDate",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "projectObjectives",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "projectStartDate",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "projectSummary",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "projectSustainabilityPlan",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "projectTitle",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "proposedSolution",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "region",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "registeredAddress",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "registrationNumber",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "reimbursementReadiness",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "repo",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "revenueGrowthExpected",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "risksMitigation",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "runId",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "sector",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "socialImpact",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "sustainabilityInitiatives",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "teamExpertise",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "teamMembers",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "tradingName",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "tradingStartDate",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "updatedAt",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "vatNumber",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "websiteIntelligence",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "websiteUrl",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "yearEstablished",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        }
+      ],
+      "hiddenLabels": [],
+      "caption": [
+        ""
+      ],
+      "createdAt": 1796703069398,
+      "lastEditedAt": 1796703069398
+    },
+    {
+      "id": 3,
+      "name": "Organisation",
+      "color": "#C990C0",
+      "size": 2,
+      "icon": "no-icon",
+      "labels": [
+        "Organisation"
+      ],
+      "properties": [
+        {
+          "name": "communityAccessCodeId",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "communityAccessExpiresAt",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "communityAccessPlan",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "communityPartnerSlug",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "createdAt",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "id",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "name",
+          "exclude": false,
+          "isCaption": true,
+          "dataType": "string"
+        },
+        {
+          "name": "plan",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "preferredTimezone",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "repo",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "runId",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "stripeId",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "type",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "updatedAt",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        }
+      ],
+      "hiddenLabels": [],
+      "caption": [
+        ""
+      ],
+      "createdAt": 1796703069398,
+      "lastEditedAt": 1796703069398
+    },
+    {
+      "id": 4,
+      "name": "EligibilityAssessment",
+      "color": "#8DCC93",
+      "size": 1,
+      "icon": "no-icon",
+      "labels": [
+        "EligibilityAssessment"
+      ],
+      "properties": [
+        {
+          "name": "alignment",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "created_at",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "decision",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "grant_id",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "id",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "improvement_plan",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "met_criteria",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "missing_criteria",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "notified_at",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "organisation_id",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "profile_id",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "profile_overrides",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "reasons",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "repo",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "runId",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "score",
+          "exclude": false,
+          "isCaption": true,
+          "dataType": "string"
+        },
+        {
+          "name": "scoring_source",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "summary",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "updated_at",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        }
+      ],
+      "hiddenLabels": [],
+      "caption": [
+        ""
+      ],
+      "createdAt": 1796703069398,
+      "lastEditedAt": 1796703069398
+    },
+    {
+      "id": 5,
+      "name": "Criterion",
+      "color": "#FFC454",
+      "size": 1,
+      "icon": "no-icon",
+      "labels": [
+        "Criterion"
+      ],
+      "properties": [
+        {
+          "name": "fitArea",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "id",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "repo",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "runId",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "text",
+          "exclude": false,
+          "isCaption": true,
+          "dataType": "string"
+        }
+      ],
+      "hiddenLabels": [],
+      "caption": [
+        ""
+      ],
+      "createdAt": 1796703069398,
+      "lastEditedAt": 1796703069398
+    },
+    {
+      "id": 6,
+      "name": "FitArea",
+      "color": "#DA7194",
+      "size": 2,
+      "icon": "no-icon",
+      "labels": [
+        "FitArea"
+      ],
+      "properties": [
+        {
+          "name": "group",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "id",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "name",
+          "exclude": false,
+          "isCaption": true,
+          "dataType": "string"
+        },
+        {
+          "name": "proof",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "repo",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "runId",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "unresolved",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        }
+      ],
+      "hiddenLabels": [],
+      "caption": [
+        ""
+      ],
+      "createdAt": 1796703069398,
+      "lastEditedAt": 1796703069398
+    },
+    {
+      "id": 7,
+      "name": "Fact",
+      "color": "#F16667",
+      "size": 1,
+      "icon": "no-icon",
+      "labels": [
+        "Fact"
+      ],
+      "properties": [
+        {
+          "name": "category",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "confidence",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "evidence",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "id",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "label",
+          "exclude": false,
+          "isCaption": true,
+          "dataType": "string"
+        },
+        {
+          "name": "repo",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "runId",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "source",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "value",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        }
+      ],
+      "hiddenLabels": [],
+      "caption": [
+        ""
+      ],
+      "createdAt": 1796703069398,
+      "lastEditedAt": 1796703069398
+    },
+    {
+      "id": 8,
+      "name": "Region",
+      "color": "#57C7E3",
+      "size": 2,
+      "icon": "no-icon",
+      "labels": [
+        "Region"
+      ],
+      "properties": [
+        {
+          "name": "key",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "name",
+          "exclude": false,
+          "isCaption": true,
+          "dataType": "string"
+        },
+        {
+          "name": "repo",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "runId",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        }
+      ],
+      "hiddenLabels": [],
+      "caption": [
+        ""
+      ],
+      "createdAt": 1796703069398,
+      "lastEditedAt": 1796703069398
+    },
+    {
+      "id": 9,
+      "name": "Sector",
+      "color": "#D9C8AE",
+      "size": 1,
+      "icon": "no-icon",
+      "labels": [
+        "Sector"
+      ],
+      "properties": [
+        {
+          "name": "key",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "name",
+          "exclude": false,
+          "isCaption": true,
+          "dataType": "string"
+        },
+        {
+          "name": "repo",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "runId",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        }
+      ],
+      "hiddenLabels": [],
+      "caption": [
+        ""
+      ],
+      "createdAt": 1796703069398,
+      "lastEditedAt": 1796703069398
+    },
+    {
+      "id": 10,
+      "name": "Funder",
+      "color": "#569480",
+      "size": 2,
+      "icon": "no-icon",
+      "labels": [
+        "Funder"
+      ],
+      "properties": [
+        {
+          "name": "key",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "name",
+          "exclude": false,
+          "isCaption": true,
+          "dataType": "string"
+        },
+        {
+          "name": "repo",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "runId",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        }
+      ],
+      "hiddenLabels": [],
+      "caption": [
+        ""
+      ],
+      "createdAt": 1796703069398,
+      "lastEditedAt": 1796703069398
+    },
+    {
+      "id": 11,
+      "name": "ApplicantType",
+      "color": "#ECB5C9",
+      "size": 1,
+      "icon": "no-icon",
+      "labels": [
+        "ApplicantType"
+      ],
+      "properties": [
+        {
+          "name": "key",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "name",
+          "exclude": false,
+          "isCaption": true,
+          "dataType": "string"
+        },
+        {
+          "name": "repo",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "runId",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        }
+      ],
+      "hiddenLabels": [],
+      "caption": [
+        ""
+      ],
+      "createdAt": 1796703069398,
+      "lastEditedAt": 1796703069398
+    },
+    {
+      "id": 12,
+      "name": "Application",
+      "color": "#6DCE9E",
+      "size": 2,
+      "icon": "no-icon",
+      "labels": [
+        "Application"
+      ],
+      "properties": [
+        {
+          "name": "createdAt",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "createdById",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "filled_snapshot",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "focusNotes",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "grantId",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "id",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "organisationId",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "profileId",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "repo",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "runId",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "status",
+          "exclude": false,
+          "isCaption": true,
+          "dataType": "string"
+        },
+        {
+          "name": "submittedAt",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "updatedAt",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        }
+      ],
+      "hiddenLabels": [],
+      "caption": [
+        ""
+      ],
+      "createdAt": 1796703069398,
+      "lastEditedAt": 1796703069398
+    },
+    {
+      "id": 13,
+      "name": "ApplicationTask",
+      "color": "#A5ABB6",
+      "size": 1,
+      "icon": "no-icon",
+      "labels": [
+        "ApplicationTask"
+      ],
+      "properties": [
+        {
+          "name": "applicationId",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "createdAt",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "dueDate",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "grantId",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "id",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "name",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "organisationId",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "priority",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "repo",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "runId",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "slug",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "status",
+          "exclude": false,
+          "isCaption": true,
+          "dataType": "string"
+        },
+        {
+          "name": "updatedAt",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        }
+      ],
+      "hiddenLabels": [],
+      "caption": [
+        ""
+      ],
+      "createdAt": 1796703069398,
+      "lastEditedAt": 1796703069398
+    },
+    {
+      "id": 14,
+      "name": "ApplicationOutcome",
+      "color": "#FF756E",
+      "size": 1,
+      "icon": "no-icon",
+      "labels": [
+        "ApplicationOutcome"
+      ],
+      "properties": [
+        {
+          "name": "applicationId",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "createdAt",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "grantId",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "id",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "learningNotes",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "organisationId",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "outcome",
+          "exclude": false,
+          "isCaption": true,
+          "dataType": "string"
+        },
+        {
+          "name": "profileId",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "repo",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "reportedAt",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "reportedById",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "responseText",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "runId",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "updatedAt",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        }
+      ],
+      "hiddenLabels": [],
+      "caption": [
+        ""
+      ],
+      "createdAt": 1796703069398,
+      "lastEditedAt": 1796703069398
+    },
+    {
+      "id": 15,
+      "name": "SavedGrant",
+      "color": "#68BDF6",
+      "size": 1,
+      "icon": "no-icon",
+      "labels": [
+        "SavedGrant"
+      ],
+      "properties": [
+        {
+          "name": "applied_at",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "created_at",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "deferred_at",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "dismissed_at",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "grant_id",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "id",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "organisation_id",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "profile_id",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "repo",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "runId",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "status",
+          "exclude": false,
+          "isCaption": true,
+          "dataType": "string"
+        },
+        {
+          "name": "suppress_notifications",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "updated_at",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "viewed_at",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        }
+      ],
+      "hiddenLabels": [],
+      "caption": [
+        ""
+      ],
+      "createdAt": 1796703069398,
+      "lastEditedAt": 1796703069398
+    },
+    {
+      "id": 16,
+      "name": "Document",
+      "color": "#DE9BF9",
+      "size": 1,
+      "icon": "no-icon",
+      "labels": [
+        "Document"
+      ],
+      "properties": [
+        {
+          "name": "category",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "createdAt",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "id",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "name",
+          "exclude": false,
+          "isCaption": true,
+          "dataType": "string"
+        },
+        {
+          "name": "profileId",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "repo",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "runId",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "size",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "type",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "url",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        }
+      ],
+      "hiddenLabels": [],
+      "caption": [
+        ""
+      ],
+      "createdAt": 1796703069398,
+      "lastEditedAt": 1796703069398
+    },
+    {
+      "id": 17,
+      "name": "FounderFundingPack",
+      "color": "#FB95AF",
+      "size": 1,
+      "icon": "no-icon",
+      "labels": [
+        "FounderFundingPack"
+      ],
+      "properties": [
+        {
+          "name": "content",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "createdAt",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "createdById",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "id",
+          "exclude": false,
+          "isCaption": true,
+          "dataType": "string"
+        },
+        {
+          "name": "inputs",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "organisationId",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "profileId",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "repo",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "runId",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "status",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "type",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "updatedAt",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        }
+      ],
+      "hiddenLabels": [],
+      "caption": [
+        ""
+      ],
+      "createdAt": 1796703069398,
+      "lastEditedAt": 1796703069398
+    },
+    {
+      "id": 18,
+      "name": "GrantSource",
+      "color": "#FFD86E",
+      "size": 1,
+      "icon": "no-icon",
+      "labels": [
+        "GrantSource"
+      ],
+      "properties": [
+        {
+          "name": "adapter",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "claimed_at",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "country",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "crawl_frequency",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "created_at",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "enabled",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "endpoint",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "id",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "last_content_hash",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "last_crawl_error",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "last_crawl_result",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "last_crawl_status",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "last_crawled_at",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "repo",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "runId",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "source_name",
+          "exclude": false,
+          "isCaption": true,
+          "dataType": "string"
+        },
+        {
+          "name": "type",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "updated_at",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        }
+      ],
+      "hiddenLabels": [],
+      "caption": [
+        ""
+      ],
+      "createdAt": 1796703069398,
+      "lastEditedAt": 1796703069398
+    },
+    {
+      "id": 19,
+      "name": "GrantIntelligence",
+      "color": "#A3D9F5",
+      "size": 1,
+      "icon": "no-icon",
+      "labels": [
+        "GrantIntelligence"
+      ],
+      "properties": [
+        {
+          "name": "applicant_types",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "confidence",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "content_hash",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "created_at",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "eligibility_criteria",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "exclusions",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "extracted_at",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "extracted_criteria",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "freshness",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "funding_purposes",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "grant_id",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "hard_gates",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "id",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "measurable_requirements",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "model",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "regions",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "repo",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "reusable_summary",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "runId",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "scoring_hints",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "sectors",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "semantic_tags",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "status",
+          "exclude": false,
+          "isCaption": true,
+          "dataType": "string"
+        },
+        {
+          "name": "updated_at",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        }
+      ],
+      "hiddenLabels": [],
+      "caption": [
+        ""
+      ],
+      "createdAt": 1796703069398,
+      "lastEditedAt": 1796703069398
+    },
+    {
+      "id": 20,
+      "name": "GrantLink",
+      "color": "#B7E3C3",
+      "size": 1,
+      "icon": "no-icon",
+      "labels": [
+        "GrantLink"
+      ],
+      "properties": [
+        {
+          "name": "amount",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "application_form_url",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "created_at",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "deadline",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "discovered_at",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "error_message",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "filed_by_worker",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "funder",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "grant_id",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "grant_name",
+          "exclude": false,
+          "isCaption": true,
+          "dataType": "string"
+        },
+        {
+          "name": "homepage_url",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "id",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "repo",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "runId",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "status",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "updated_at",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        }
+      ],
+      "hiddenLabels": [],
+      "caption": [
+        ""
+      ],
+      "createdAt": 1796703069398,
+      "lastEditedAt": 1796703069398
+    },
+    {
+      "id": 21,
+      "name": "User",
+      "color": "#FFE081",
+      "size": 1,
+      "icon": "no-icon",
+      "labels": [
+        "User"
+      ],
+      "properties": [
+        {
+          "name": "createdAt",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "email",
+          "exclude": false,
+          "isCaption": true,
+          "dataType": "string"
+        },
+        {
+          "name": "id",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "phoneNumber",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "repo",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "runId",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "supabaseId",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "updatedAt",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "whatsappOptIn",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "whatsappOptInAt",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        }
+      ],
+      "hiddenLabels": [],
+      "caption": [
+        ""
+      ],
+      "createdAt": 1796703069398,
+      "lastEditedAt": 1796703069398
+    },
+    {
+      "id": 22,
+      "name": "Concept",
+      "color": "#9E7BCE",
+      "size": 3,
+      "icon": "no-icon",
+      "labels": [
+        "Concept"
+      ],
+      "properties": [
+        {
+          "name": "description",
+          "exclude": false,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "name",
+          "exclude": false,
+          "isCaption": true,
+          "dataType": "string"
+        },
+        {
+          "name": "repo",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        },
+        {
+          "name": "runId",
+          "exclude": true,
+          "isCaption": false,
+          "dataType": "string"
+        }
+      ],
+      "hiddenLabels": [],
+      "caption": [
+        ""
+      ],
+      "createdAt": 1796703069398,
+      "lastEditedAt": 1796703069398
+    }
+  ],
+  "relationshipTypes": [
+    {
+      "properties": [],
+      "name": "APPLIES_TO",
+      "id": "APPLIES_TO"
+    },
+    {
+      "properties": [],
+      "name": "ASSESSES",
+      "id": "ASSESSES"
+    },
+    {
+      "properties": [],
+      "name": "ATTACHES",
+      "id": "ATTACHES"
+    },
+    {
+      "properties": [],
+      "name": "CHECKED_AGAINST",
+      "id": "CHECKED_AGAINST"
+    },
+    {
+      "properties": [],
+      "name": "CREATED_BY",
+      "id": "CREATED_BY"
+    },
+    {
+      "properties": [],
+      "name": "DESCRIBES",
+      "id": "DESCRIBES"
+    },
+    {
+      "properties": [],
+      "name": "FOR_BUSINESS_PROFILE",
+      "id": "FOR_BUSINESS_PROFILE"
+    },
+    {
+      "properties": [],
+      "name": "FOR_GRANT",
+      "id": "FOR_GRANT"
+    },
+    {
+      "properties": [],
+      "name": "FOR_ORGANISATION",
+      "id": "FOR_ORGANISATION"
+    },
+    {
+      "properties": [],
+      "name": "FOR_PROFILE",
+      "id": "FOR_PROFILE"
+    },
+    {
+      "properties": [],
+      "name": "FOR_USER",
+      "id": "FOR_USER"
+    },
+    {
+      "properties": [],
+      "name": "GROUPED_INTO",
+      "id": "GROUPED_INTO"
+    },
+    {
+      "properties": [
+        {
+          "propertyKey": "kinds",
+          "type": "HAS_CRITERION",
+          "dataType": "string"
+        }
+      ],
+      "name": "HAS_CRITERION",
+      "id": "HAS_CRITERION"
+    },
+    {
+      "properties": [],
+      "name": "HAS_DOCUMENT",
+      "id": "HAS_DOCUMENT"
+    },
+    {
+      "properties": [],
+      "name": "HAS_FACT",
+      "id": "HAS_FACT"
+    },
+    {
+      "properties": [],
+      "name": "HAS_PROFILE",
+      "id": "HAS_PROFILE"
+    },
+    {
+      "properties": [],
+      "name": "INSTANCE_OF",
+      "id": "INSTANCE_OF"
+    },
+    {
+      "properties": [],
+      "name": "IN_SECTOR",
+      "id": "IN_SECTOR"
+    },
+    {
+      "properties": [],
+      "name": "LINK_FOR",
+      "id": "LINK_FOR"
+    },
+    {
+      "properties": [
+        {
+          "propertyKey": "as",
+          "type": "LOCATED_IN",
+          "dataType": "string"
+        }
+      ],
+      "name": "LOCATED_IN",
+      "id": "LOCATED_IN"
+    },
+    {
+      "properties": [
+        {
+          "propertyKey": "said",
+          "type": "MET",
+          "dataType": "string"
+        }
+      ],
+      "name": "MET",
+      "id": "MET"
+    },
+    {
+      "properties": [
+        {
+          "propertyKey": "said",
+          "type": "MISSING",
+          "dataType": "string"
+        }
+      ],
+      "name": "MISSING",
+      "id": "MISSING"
+    },
+    {
+      "properties": [],
+      "name": "NOTIFIES_ABOUT",
+      "id": "NOTIFIES_ABOUT"
+    },
+    {
+      "properties": [],
+      "name": "OFFERED_BY",
+      "id": "OFFERED_BY"
+    },
+    {
+      "properties": [
+        {
+          "propertyKey": "as",
+          "type": "OPEN_IN",
+          "dataType": "string"
+        }
+      ],
+      "name": "OPEN_IN",
+      "id": "OPEN_IN"
+    },
+    {
+      "properties": [],
+      "name": "OPEN_TO",
+      "id": "OPEN_TO"
+    },
+    {
+      "properties": [],
+      "name": "OUTCOME_OF",
+      "id": "OUTCOME_OF"
+    },
+    {
+      "properties": [],
+      "name": "PART_OF",
+      "id": "PART_OF"
+    },
+    {
+      "properties": [],
+      "name": "SAVES",
+      "id": "SAVES"
+    },
+    {
+      "properties": [
+        {
+          "propertyKey": "as",
+          "type": "SEEKS_FUNDING_IN",
+          "dataType": "string"
+        }
+      ],
+      "name": "SEEKS_FUNDING_IN",
+      "id": "SEEKS_FUNDING_IN"
+    },
+    {
+      "properties": [],
+      "name": "SUBMITS",
+      "id": "SUBMITS"
+    },
+    {
+      "properties": [],
+      "name": "TARGETS_SECTOR",
+      "id": "TARGETS_SECTOR"
+    },
+    {
+      "properties": [],
+      "name": "TASK_OF",
+      "id": "TASK_OF"
+    },
+    {
+      "properties": [],
+      "name": "USES_PROFILE",
+      "id": "USES_PROFILE"
+    }
+  ],
+  "palette": {
+    "colors": [
+      "#4C8EDA",
+      "#F79767",
+      "#C990C0",
+      "#8DCC93",
+      "#FFC454",
+      "#DA7194",
+      "#F16667",
+      "#57C7E3",
+      "#D9C8AE",
+      "#569480",
+      "#ECB5C9",
+      "#6DCE9E",
+      "#A5ABB6",
+      "#FF756E"
+    ],
+    "currentIndex": 0
+  },
+  "createdAt": 1796703069398,
+  "lastEditedAt": 1796703069398,
+  "templates": [],
+  "hiddenRelationshipTypes": [],
+  "hiddenCategories": [],
+  "hideUncategorisedData": true,
+  "parentPerspectiveId": null,
+  "version": "1.4.1"
+}
