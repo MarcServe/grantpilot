@@ -384,6 +384,7 @@ export function GrantsListClient({
               deadline={grant.deadline}
               openAllYear={grant.openAllYear}
               dateUnconfirmed={grant.dateUnconfirmed}
+              libraryView={searchParams?.toString() ?? ""}
               closedEarly={grant.closedEarly}
               sectors={grant.sectors}
               regions={grant.regions}

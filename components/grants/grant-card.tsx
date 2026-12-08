@@ -18,6 +18,8 @@ interface GrantCardProps {
   openAllYear?: boolean;
   /** No closing date found yet: the card asks the reader to check it with the funder. */
   dateUnconfirmed?: boolean;
+  /** The library's query string (tab, filters, page), so the grant page's "Back" returns to it. */
+  libraryView?: string;
   /** Closed before its stored deadline (or its page removed): show "Closed", not the date. */
   closedEarly?: boolean;
   sectors: string[];
@@ -83,6 +85,7 @@ export function GrantCard({
   deadline,
   openAllYear,
   dateUnconfirmed,
+  libraryView,
   closedEarly,
   urlStatus,
   sectors,
@@ -114,7 +117,8 @@ export function GrantCard({
         ? "Set by funder"
         : null;
   const urgent = urgencyLevel === "HIGH" || urgencyLevel === "MEDIUM";
-  const href = `/grants/${id}?from=grants`;
+  // Carry the library view (tab, filters, page) so "Back" returns to it.
+  const href = `/grants/${id}?from=grants${libraryView ? `&back=${encodeURIComponent(libraryView)}` : ""}`;
 
   return (
     <article className="flex min-w-0 flex-col rounded-2xl border bg-card p-4 shadow-sm transition-shadow hover:shadow-md">

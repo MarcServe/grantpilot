@@ -66,7 +66,24 @@ function resolveBackLink(
   if (from === "matches") return BACK_LINKS.matches;
   if (from === "dashboard") return BACK_LINKS.dashboard;
   if (from === "applications") return BACK_LINKS.applications;
-  return BACK_LINKS.grants;
+  return { ...BACK_LINKS.grants, href: libraryBackHref(searchParams?.back) };
+}
+
+/** Library settings a "Back" link may carry: anything else is dropped, so it only ever leads to the library. */
+const LIBRARY_VIEW_KEYS = ["shelf", "page", "pageSize", "sort", "region", "funder", "hideBroken", "hideExpired"] as const;
+
+/** The library view the reader came from (tab, filters, page), or the library's front page. */
+function libraryBackHref(raw?: string | string[]): string {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  if (!value) return BACK_LINKS.grants.href;
+  const from = new URLSearchParams(value);
+  const kept = new URLSearchParams();
+  for (const key of LIBRARY_VIEW_KEYS) {
+    const setting = from.get(key);
+    if (setting && setting.length <= 200) kept.set(key, setting);
+  }
+  const query = kept.toString();
+  return query ? `/grants?${query}` : BACK_LINKS.grants.href;
 }
 
 function closedEligibilityResult(freshness: GrantFreshnessStatus) {
