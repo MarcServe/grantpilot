@@ -84,7 +84,10 @@ function AreaTile({ area, grantId }: { area: FitArea; grantId: string }) {
         <div className="border-t border-black/5 px-3 pb-3 pt-2">
           {area.items.length > 0 && (
             <ul className="space-y-1.5">
-              {area.items.map((item, index) => {
+              {area.items
+                // A note from the funder's page with neither a quote nor a label has nothing to show.
+                .filter((item) => !item.info || Boolean(item.rule?.trim() || item.label?.trim()))
+                .map((item, index) => {
                 const itemStyle = item.info
                   ? { word: "From the funder's page", icon: "text-[#2167e8]", Icon: Info, tile: "" }
                   : STATUS[item.status];
@@ -94,7 +97,7 @@ function AreaTile({ area, grantId }: { area: FitArea; grantId: string }) {
                     <span className="min-w-0 [overflow-wrap:anywhere]">
                       <span className="sr-only">{itemStyle.word}: </span>
                       {item.info || (item.how === "answer" && item.rule)
-                        ? item.rule
+                        ? item.rule?.trim() || item.label
                         : item.how === "answer" && item.question && (item.status === "unknown" || item.answered)
                           ? item.question
                           : item.label}
