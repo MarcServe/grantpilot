@@ -577,7 +577,7 @@ export async function runClaimedGrantSource(input: {
  * Run due registry sources with per-source isolation. Failed sources are marked
  * attempted so one bad portal/feed cannot starve the rest of the registry.
  */
-export async function runDueGrantSources(options?: { limit?: number; skipAutoSeed?: boolean }): Promise<{
+export async function runDueGrantSources(options?: { limit?: number; skipAutoSeed?: boolean; timeBudgetMs?: number }): Promise<{
   dueCount: number;
   attempted: number;
   synced: number;
@@ -601,8 +601,14 @@ export async function runDueGrantSources(options?: { limit?: number; skipAutoSee
   let created = 0;
   let updated = 0;
   let failed = 0;
+  const startedAt = Date.now();
+  let attempted = 0;
 
   for (const source of selected) {
+    // Stop before the function's time limit. Claimed sources not reached are released when
+    // their claim expires (30 minutes) and are picked up by the next run.
+    if (options?.timeBudgetMs && Date.now() - startedAt > options.timeBudgetMs) break;
+    attempted++;
     try {
       const result = await runSourceAndUpsert(source);
       synced += result.synced;
@@ -646,7 +652,7 @@ export async function runDueGrantSources(options?: { limit?: number; skipAutoSee
 
   return {
     dueCount: selected.length,
-    attempted: selected.length,
+    attempted,
     synced,
     created,
     updated,

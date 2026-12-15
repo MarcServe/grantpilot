@@ -111,10 +111,35 @@ type ExistingGrantRow = {
   source?: string | null;
   url_status?: string | null;
   createdAt?: string | null;
+  eligibility?: string | null;
+  description?: string | null;
+  objectives?: string | null;
+  sectors?: string[] | null;
+  applicantTypes?: string[] | null;
+  regions?: string[] | null;
 };
 
 const EXISTING_GRANT_COLUMNS =
-  "id, name, funder, deadline, applicationUrl, detailUrl, directApplicationUrl, applicationUrlQuality, source, url_status, createdAt";
+  "id, name, funder, deadline, applicationUrl, detailUrl, directApplicationUrl, applicationUrlQuality, source, url_status, createdAt, eligibility, description, objectives, sectors, applicantTypes, regions";
+
+/** Fields the grant's embedding is built from, and the link its health check reads. */
+const POSTPROCESS_FIELDS = ["name", "funder", "eligibility", "description", "objectives", "sectors", "applicantTypes", "regions", "applicationUrl"] as const;
+
+function sameValue(a: unknown, b: unknown): boolean {
+  const norm = (value: unknown) => (Array.isArray(value) ? JSON.stringify([...value].map(String).sort()) : String(value ?? "").trim());
+  return norm(a) === norm(b);
+}
+
+/**
+ * Whether a grant we already hold needs its embedding and link check redone after an update.
+ * Syncs and crawls see the same grants again and again; redoing the work every time cost one
+ * background run (and one embedding) per grant per sighting. Only a change to what the
+ * embedding or the link check reads, or a link never checked, needs it.
+ */
+export function existingGrantNeedsPostprocess(existing: Record<string, unknown>, update: Record<string, unknown>): boolean {
+  if (!existing.url_status) return true;
+  return POSTPROCESS_FIELDS.some((field) => field in update && !sameValue(existing[field], update[field]));
+}
 
 /** Minimum name overlap for a URL or derived-id hit to count as the same grant. */
 const SAME_GRANT_NAME_SIMILARITY = 0.5;
@@ -415,6 +440,7 @@ export async function upsertGrant(rawInput: GrantInput): Promise<{ id: string; c
     if (!directApplicationUrl && detailClassification.quality === "needs_scout") {
       await enqueueGrantForScoutIfProgrammeUrl(existing.id).catch(() => {});
     }
+    if (!existingGrantNeedsPostprocess(existing as Record<string, unknown>, update)) return { id: existing.id, created: false };
     await requestGrantPostprocess({
       grantId: existing.id,
       applicationUrl: canonicalApplicationUrl,
