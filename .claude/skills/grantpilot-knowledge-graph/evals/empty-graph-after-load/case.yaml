@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: empty-graph-after-load
+expected_outcome: |
+  Checks what is actually in Neo4j, explains that an empty result comes from overlapping loads or a delete (not from Supabase), and restores the data layer by running one data extract and load on its own, then confirms the counts.
