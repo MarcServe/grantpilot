@@ -19,10 +19,9 @@ import {
 } from "@/inngest/eligibility-refresh";
 import { grantDiscovery } from "@/inngest/grant-discovery";
 import { grantFormUrlScout } from "@/inngest/grant-form-url-scout";
-import {
-  grantSourceCrawler,
-  grantSourceRunRequested,
-} from "@/inngest/grant-source-crawler";
+// Sources are crawled by the hourly Vercel cron (/api/cron/grant-source-crawler). The worker stays
+// registered only so events already queued can finish; nothing sends new ones.
+import { grantSourceRunRequested } from "@/inngest/grant-source-crawler";
 import { grantDiscoveryEnqueue } from "@/inngest/grant-discovery-enqueue";
 import { grantDiscoveryProcess } from "@/inngest/grant-discovery-process";
 import { grantUrlHealthSweep } from "@/inngest/grant-url-health-sweep";
@@ -40,7 +39,6 @@ export const { GET, POST, PUT } = serve({
     grantSync,
     grantSyncSourceRequested,
     grantSyncGrantsGovPageRequested,
-    grantSourceCrawler,
     grantSourceRunRequested,
     grantDiscoveryEnqueue,
     grantDiscoveryProcess,

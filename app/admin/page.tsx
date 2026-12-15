@@ -1,6 +1,7 @@
 import { SourceCoverageAudit } from "@/components/admin/source-coverage-audit";
 import { DeadlineSocialBulk } from "@/components/admin/deadline-social-bulk";
 import { TimeEstimateAccuracy } from "@/components/admin/time-estimate-accuracy";
+import { InngestUsage } from "@/components/admin/inngest-usage";
 import { DeadlineSocialPost } from "@/components/admin/deadline-social-post";
 import { AIProviderSettings } from "@/components/admin/ai-provider-settings";
 import Image from "next/image";
@@ -1936,6 +1937,8 @@ export default async function AdminPage({ searchParams }: { searchParams?: Admin
             <ProfileMatchAuditPanel />
 
             <TimeEstimateAccuracy />
+
+            <InngestUsage />
 
             <Card className="min-w-0 overflow-hidden">
               <CardHeader>
