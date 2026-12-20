@@ -39,6 +39,9 @@ export type InviteEmailInput = {
   businessName: string;
   note: string | null;
   link: string;
+  /** The inviting account's own branding, shown above the text in the HTML email. */
+  partnerName?: string | null;
+  partnerLogoUrl?: string | null;
 };
 
 /** The invite, exactly as the client will receive it. The adviser sees this before it's sent. */
@@ -53,8 +56,13 @@ export function inviteEmail(input: InviteEmailInput): { subject: string; text: s
     `This link works for ${INVITE_DAYS} days.`,
   ];
   const text = [...paragraphs.slice(0, -1), `Open your workspace: ${input.link}`, paragraphs[paragraphs.length - 1]].join("\n\n");
+  const logoUrl = input.partnerLogoUrl && /^https?:\/\//i.test(input.partnerLogoUrl.trim()) ? input.partnerLogoUrl.trim() : null;
+  const logoAlt = input.partnerName?.trim() || input.adviserOrganisation || input.adviserName;
+  const logo = logoUrl
+    ? `<p><img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(`${logoAlt} logo`)}" style="display:block;max-height:48px;max-width:200px;height:auto;width:auto;border:0"></p>\n`
+    : "";
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#071a3a;max-width:560px">
-${paragraphs.slice(0, -1).map((p) => `<p>${escapeHtml(p)}</p>`).join("\n")}
+${logo}${paragraphs.slice(0, -1).map((p) => `<p>${escapeHtml(p)}</p>`).join("\n")}
 <p><a href="${escapeHtml(input.link)}" style="display:inline-block;background:#2167e8;color:#fff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:8px">Open your workspace</a></p>
 <p style="color:#51627d;font-size:13px">${escapeHtml(paragraphs[paragraphs.length - 1])} If you weren't expecting this, you can ignore it.</p>
 </div>`;
