@@ -24,6 +24,12 @@ const nextConfig: NextConfig = {
       { source: "/support", destination: "/feedback", permanent: false },
       { source: "/help", destination: "/feedback", permanent: false },
       { source: "/book-demo", destination: "/feedback", permanent: false },
+      // Demo decks, one per funding blocker (Claude artifacts; each must be shared "anyone with the link").
+      // Temporary redirects, so a deck can be swapped without breaking links already sent.
+      { source: "/demo/complexity", destination: "https://claude.ai/artifact/HcnY9ZdBwRyiTZkvhZqKhM", permanent: false },
+      { source: "/demo/risk", destination: "https://claude.ai/artifact/BwuxYsz7kvcRC6Efp1P8yp", permanent: false },
+      { source: "/demo/time", destination: "https://claude.ai/artifact/Jfkj7UBi2waRDiuCfwjvbm", permanent: false },
+      { source: "/demo", destination: "/alternatives", permanent: false },
     ];
   },
   turbopack: {
