@@ -162,10 +162,10 @@ export default async function LandingPage() {
 
   return (
     <div className="min-h-screen overflow-hidden bg-[#f7fbff] text-[#071a3a]">
-      <header className="mx-auto flex max-w-[1480px] items-center justify-between gap-3 px-4 py-4 sm:px-6 sm:py-6 lg:px-10">
+      <header className="mx-auto flex max-w-[1480px] items-center justify-between gap-2 min-[400px]:gap-3 px-4 py-4 sm:px-6 sm:py-6 lg:px-10">
         <Link
           href="/"
-          className="flex min-w-0 items-center gap-2 sm:gap-3"
+          className="flex min-w-0 items-center gap-1.5 min-[400px]:gap-2 sm:gap-3"
           aria-label="GrantsCopilot home"
         >
           <Image
@@ -173,11 +173,11 @@ export default async function LandingPage() {
             alt=""
             width={88}
             height={88}
-            className="h-11 w-11 shrink-0 object-contain sm:h-16 sm:w-16"
+            className="h-9 w-9 shrink-0 object-contain min-[400px]:h-11 min-[400px]:w-11 sm:h-16 sm:w-16"
             priority
           />
           <div className="min-w-0 leading-none">
-            <div className="truncate text-[22px] font-black tracking-tight min-[420px]:text-[26px] sm:text-[30px]">
+            <div className="truncate text-[17px] font-black tracking-tight min-[360px]:text-[19px] min-[400px]:text-[22px] min-[420px]:text-[26px] sm:text-[30px]">
               Grants<span className="text-[#2468e8]">Copilot</span>
             </div>
             <div className="mt-1 hidden text-[12px] font-semibold text-[#071a3a] min-[430px]:block sm:text-[13px]">
@@ -204,10 +204,10 @@ export default async function LandingPage() {
             Dashboard
           </Link>
         ) : (
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 min-[430px]:gap-4">
             <Link
               href="/sign-in"
-              className="hidden text-[15px] font-bold text-[#071a3a] sm:inline-flex"
+              className="inline-flex h-10 shrink-0 items-center rounded-lg px-1.5 min-[400px]:px-2 text-[13px] font-bold text-[#071a3a] hover:bg-[#eef3fc] min-[430px]:h-11 min-[430px]:text-[14px] sm:h-auto sm:px-0 sm:text-[15px] sm:hover:bg-transparent sm:hover:underline"
             >
               Log in
             </Link>
