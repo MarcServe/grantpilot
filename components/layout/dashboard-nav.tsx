@@ -11,6 +11,7 @@ import {
   Landmark,
   Database,
   FileText,
+  Handshake,
   LayoutDashboard,
   LinkIcon,
   Menu,
@@ -55,6 +56,7 @@ const secondaryNavItems = [
     icon: Sparkles,
   },
   { href: "/founder-pack", label: "Founder Pack", icon: Sparkles },
+  { href: "/grants/advisers", label: "Find an adviser", icon: Handshake },
   { href: "/feedback", label: "Contact us", icon: MessagesSquare },
 ];
 
