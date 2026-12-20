@@ -57,11 +57,11 @@ async function MatchTiles({ matches, assessedCount }: { matches: Promise<TopMatc
 
 async function DeadlineTile({ matches }: { matches: Promise<TopMatches> }) {
   const soonest = (await matches).picks
-    .map((pick) => pick.grant.deadline)
-    .filter((deadline): deadline is string => Boolean(deadline))
-    .sort((a, b) => Date.parse(a) - Date.parse(b))[0];
-  const display = soonest ? grantDeadlineDisplay(soonest) : null;
-  return <NextDeadlineTile nextDeadline={display ? { date: display.date, note: display.urgency } : null} />;
+    .map((pick) => ({ deadline: pick.grant.deadline, grantId: pick.grant.grantId }))
+    .filter((item): item is { deadline: string; grantId: string } => Boolean(item.deadline))
+    .sort((a, b) => Date.parse(a.deadline) - Date.parse(b.deadline))[0];
+  const display = soonest ? grantDeadlineDisplay(soonest.deadline) : null;
+  return <NextDeadlineTile nextDeadline={soonest && display ? { date: display.date, note: display.urgency, grantId: soonest.grantId } : null} />;
 }
 
 export default async function DashboardPage() {

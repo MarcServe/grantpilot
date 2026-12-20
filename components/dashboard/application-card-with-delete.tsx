@@ -110,10 +110,14 @@ export function ApplicationCardWithDelete({
 
   return (
     <>
-      <Card className="group relative min-w-0 overflow-hidden rounded-2xl py-0 transition-shadow hover:shadow-md">
+      <Card className="group relative min-w-0 cursor-pointer overflow-hidden rounded-2xl py-0 transition-shadow hover:border-blue-300 hover:shadow-md">
         <span className={`absolute inset-y-0 left-0 w-1.5 ${STAGE_BAR[displayStatus] ?? "bg-slate-300"}`} aria-hidden="true" />
         <CardContent className="flex min-w-0 flex-col gap-3 p-4 pl-5 sm:flex-row sm:items-center sm:justify-between">
-          <Link href={`/applications/${id}`} className="min-w-0 sm:flex-1">
+          {/* The link covers the whole card (its ::after fills it); the buttons sit above it. */}
+          <Link
+            href={`/applications/${id}`}
+            className="min-w-0 rounded-sm after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-blue-600 sm:flex-1"
+          >
             <div className="min-w-0">
               <p className="break-words text-base font-bold leading-snug text-[#071a3a]">{grantName}</p>
               <p className="mt-1 break-words text-sm text-muted-foreground">{funder}</p>
@@ -136,7 +140,7 @@ export function ApplicationCardWithDelete({
               <Button
                 variant="outline"
                 size="sm"
-                className="h-8 min-w-0 max-w-full flex-1 gap-1 px-2 sm:flex-none"
+                className="relative z-10 h-8 min-w-0 max-w-full flex-1 gap-1 px-2 sm:flex-none"
                 onClick={handleMarkSubmitted}
                 disabled={markingSubmitted}
               >
@@ -147,7 +151,7 @@ export function ApplicationCardWithDelete({
             <Button
               variant="ghost"
               size="icon"
-              className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
+              className="relative z-10 h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
               onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen(true); }}
               title="Remove from list"
             >
