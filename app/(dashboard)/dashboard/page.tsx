@@ -4,11 +4,18 @@ import { ArrowRight, Building2, ChevronDown } from "lucide-react";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { getActiveOrg } from "@/lib/auth";
 import { EMPTY_TOP_MATCHES, loadTopMatches } from "@/lib/top-matches";
-import { getProfileBootstrapStatus } from "@/lib/profile-bootstrap-status";
 import { grantDeadlineDisplay } from "@/lib/grant-deadline-display";
 import { applicationNeedsOutcomeReminder } from "@/lib/outcome-feedback";
 import { planAllowsForOrg } from "@/lib/plan-features";
-import { FundingDashboard, type ApplicationProgress } from "@/components/dashboard/funding-dashboard";
+import {
+  FundingDashboard,
+  MatchCountTiles,
+  NextDeadlineTile,
+  StatTileSkeleton,
+  TopOptionsBody,
+  TopOptionsSkeleton,
+  type ApplicationProgress,
+} from "@/components/dashboard/funding-dashboard";
 import { ApplicationCardWithDelete } from "@/components/dashboard/application-card-with-delete";
 import { DashboardNotificationChannels } from "@/components/dashboard/notification-channels-card";
 
@@ -29,13 +36,40 @@ function withTimeout<T>(work: Promise<T>, fallback: T, ms: number): Promise<T> {
   });
 }
 
+type TopMatches = Awaited<ReturnType<typeof loadTopMatches>>;
+
+/** Streamed pieces: each waits for the match calculation; the rest of the page is already shown. */
+async function TopOptions({ matches }: { matches: Promise<TopMatches> }) {
+  return <TopOptionsBody picks={(await matches).picks} />;
+}
+
+async function MatchTiles({ matches, assessedCount }: { matches: Promise<TopMatches>; assessedCount: number }) {
+  const m = await matches;
+  return (
+    <MatchCountTiles
+      checkedCount={Math.max(assessedCount, m.scannedCount)}
+      matchedCount={m.matchedCount}
+      matchedCountIsMinimum={m.matchedCountIsMinimum}
+      allChecksMetCount={m.allChecksMetCount}
+    />
+  );
+}
+
+async function DeadlineTile({ matches }: { matches: Promise<TopMatches> }) {
+  const soonest = (await matches).picks
+    .map((pick) => pick.grant.deadline)
+    .filter((deadline): deadline is string => Boolean(deadline))
+    .sort((a, b) => Date.parse(a) - Date.parse(b))[0];
+  const display = soonest ? grantDeadlineDisplay(soonest) : null;
+  return <NextDeadlineTile nextDeadline={display ? { date: display.date, note: display.urgency } : null} />;
+}
+
 export default async function DashboardPage() {
   const { org, orgId, user } = await getActiveOrg();
   const rawUser = user as Record<string, unknown> | undefined;
   const supabase = getSupabaseAdmin();
   const profile = org.profiles?.[0];
   const profileId = (profile as { id?: string } | undefined)?.id;
-  const completionScore = profile?.completionScore ?? 0;
 
   const displayName =
     profile?.businessName?.trim() ||
@@ -64,9 +98,10 @@ export default async function DashboardPage() {
     );
   }
 
+  // Started now, awaited only inside the streamed pieces below: the page does not wait for it.
+  const matches = withTimeout(loadTopMatches(orgId, profileId), EMPTY_TOP_MATCHES, 20_000);
+
   const [
-    matches,
-    bootstrapStatus,
     checkedCountResult,
     totalApplicationsResult,
     activeApplicationsResult,
@@ -75,8 +110,6 @@ export default async function DashboardPage() {
     outcomeRows,
     latestAssessmentResult,
   ] = await Promise.all([
-    withTimeout(loadTopMatches(orgId, profileId), EMPTY_TOP_MATCHES, 20_000),
-    getProfileBootstrapStatus({ supabase, organisationId: orgId, profileId, completionScore }).catch(() => null),
     supabase
       .from("EligibilityAssessment")
       .select("grant_id", { count: "exact", head: true })
@@ -118,13 +151,7 @@ export default async function DashboardPage() {
   const inReview = activeApplicationsResult.count ?? 0;
   const submitted = submittedApplicationsResult.count ?? 0;
   const progress: ApplicationProgress = { draft: Math.max(total - inReview - submitted, 0), inReview, submitted };
-  const checkedCount = Math.max(checkedCountResult.count ?? 0, matches.scannedCount);
-
-  const soonest = matches.picks
-    .map((pick) => pick.grant.deadline)
-    .filter((deadline): deadline is string => Boolean(deadline))
-    .sort((a, b) => Date.parse(a) - Date.parse(b))[0];
-  const soonestDisplay = soonest ? grantDeadlineDisplay(soonest) : null;
+  const assessedCount = checkedCountResult.count ?? 0;
 
   const outcomeByApplicationId = new Map<string, string>();
   for (const row of outcomeRows.data ?? []) {
@@ -154,14 +181,22 @@ export default async function DashboardPage() {
     <div className="min-w-0 space-y-4 sm:space-y-5">
       <FundingDashboard
         displayName={displayName}
-        picks={matches.picks}
-        checkedCount={checkedCount}
-        matchedCount={matches.matchedCount}
-        matchedCountIsMinimum={matches.matchedCountIsMinimum}
-        allChecksMetCount={matches.allChecksMetCount}
-        queuedCount={bootstrapStatus?.showStatus ? bootstrapStatus.pending + bootstrapStatus.running : 0}
         progress={progress}
-        nextDeadline={soonestDisplay ? { date: soonestDisplay.date, note: soonestDisplay.urgency } : null}
+        topOptions={
+          <Suspense fallback={<TopOptionsSkeleton />}>
+            <TopOptions matches={matches} />
+          </Suspense>
+        }
+        matchTiles={
+          <Suspense fallback={<><StatTileSkeleton label="Grants searched" /><StatTileSkeleton label="Grants matched" /></>}>
+            <MatchTiles matches={matches} assessedCount={assessedCount} />
+          </Suspense>
+        }
+        deadlineTile={
+          <Suspense fallback={<StatTileSkeleton label="Next deadline" />}>
+            <DeadlineTile matches={matches} />
+          </Suspense>
+        }
       />
 
       {recentApplications.length > 0 && (
@@ -210,7 +245,7 @@ export default async function DashboardPage() {
               whatsappAlertsEnabled={planAllowsForOrg(org, "whatsapp_opportunity_alerts")}
               preferredTimezone={(org as { preferredTimezone?: string | null }).preferredTimezone ?? null}
               lastEligibilityRun={(latestAssessmentResult.data?.updated_at as string | undefined) ?? null}
-              eligibilityGrantCount={checkedCount}
+              eligibilityGrantCount={assessedCount}
             />
           </Suspense>
         </div>
