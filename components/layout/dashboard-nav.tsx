@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  ClipboardCheck,
   BarChart3,
   BriefcaseBusiness,
   Landmark,
@@ -40,6 +41,7 @@ const primaryNavItems = [
     icon: MessageSquareReply,
   },
   { href: "/profile", label: "My Profile", icon: UserRound },
+  { href: "/business-check", label: "Business Check", icon: ClipboardCheck },
   { href: "/data-vault", label: "Data Vault", icon: Database },
   { href: "/intelligence", label: "Intelligence", icon: BarChart3 },
   { href: "/settings", label: "Settings", icon: Settings },

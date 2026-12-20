@@ -18,6 +18,7 @@ import {
 } from "@/components/dashboard/funding-dashboard";
 import { ApplicationCardWithDelete } from "@/components/dashboard/application-card-with-delete";
 import { FundingPlanCard } from "@/components/dashboard/funding-plan-card";
+import { BusinessCheckCard } from "@/components/dashboard/business-check-card";
 import { SituationSync } from "@/components/dashboard/situation-sync";
 import { loadFundingSituation } from "@/lib/funding-situation";
 import { DashboardNotificationChannels } from "@/components/dashboard/notification-channels-card";
@@ -211,6 +212,10 @@ export default async function DashboardPage() {
       <SituationSync />
       <Suspense fallback={null}>
         <FundingPlan profileId={profileId} />
+      </Suspense>
+
+      <Suspense fallback={null}>
+        <BusinessCheckCard organisationId={orgId} profileId={profileId} />
       </Suspense>
 
       {recentApplications.length > 0 && (
