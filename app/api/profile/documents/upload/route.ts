@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { cleanLabel } from "@/lib/custom-documents";
 import { getActiveOrg } from "@/lib/auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { requestEligibilityRefresh } from "@/lib/eligibility-refresh-trigger";
@@ -85,6 +86,11 @@ export async function POST(request: Request) {
     const formData = await request.formData();
     const file = formData.get("file") as File | null;
     const category = (formData.get("category") as string) || null;
+    // The business's own name for the document; required for "Other", so it never stays a bare file name.
+    const label = cleanLabel(formData.get("label"));
+    if (category === "other" && !label) {
+      return NextResponse.json({ error: "Say what this document is, e.g. “Letter of support from the council”." }, { status: 400 });
+    }
     if (!file || !(file instanceof File)) {
       return NextResponse.json(
         { error: "No file provided" },
@@ -131,11 +137,17 @@ export async function POST(request: Request) {
       size: file.size,
     };
     if (category && category.trim()) docInsert.category = category.trim();
-    const { data: document, error: docError } = await supabase
+    if (label) docInsert.label = label;
+    let { data: document, error: docError } = await supabase
       .from("Document")
       .insert(docInsert)
-      .select("id, name, url, type, size, category")
+      .select("*")
       .single();
+    // Before migration 080 there is no label column: save the document without it.
+    if (docError && label && /label/.test(docError.message ?? "")) {
+      delete docInsert.label;
+      ({ data: document, error: docError } = await supabase.from("Document").insert(docInsert).select("*").single());
+    }
 
     if (docError || !document) {
       console.error("[documents/upload] Document insert error:", docError);
@@ -155,6 +167,7 @@ export async function POST(request: Request) {
         type: document.type,
         size: document.size,
         category: (document as { category?: string }).category ?? null,
+        label: (document as { label?: string | null }).label ?? null,
       },
     });
   } catch (err) {

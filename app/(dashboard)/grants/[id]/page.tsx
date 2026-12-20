@@ -15,6 +15,8 @@ import { isResearchResource } from "@/lib/grant-actionability";
 import { criteriaEnabled } from "@/lib/criteria-flags";
 import { CriteriaPanel } from "@/components/grants/criteria-panel";
 import { PreparationChecklist } from "@/components/grants/preparation-checklist";
+import { CustomDocuments } from "@/components/grants/custom-documents";
+import { fundersDocumentList } from "@/lib/application-documents";
 import { notFound } from "next/navigation";
 import { GrantSection, GrantSummary, GrantTag, GrantTagKey } from "@/components/grants/grant-summary";
 import { deriveFitChecks, type FitCheckProfile } from "@/lib/fit-checks";
@@ -401,12 +403,15 @@ export default async function GrantDetailPage({
 
   // The twelve fit areas, from the funder's published rules and the checks above.
   let fitAreas: FitAreasResult | null = null;
+  // The documents the funder's own page lists, as a start for the business's document list.
+  let funderDocuments: string | null = null;
   if (summaryChecks && initialEligibilityResult) {
     const { data: intelligenceRow } = await supabase
       .from("grant_ai_intelligence")
       .select("status, eligibility_criteria, hard_gates, exclusions, fitReading:extracted_criteria->fitReading")
       .eq("grant_id", grant.id)
       .maybeSingle();
+    funderDocuments = fundersDocumentList({ fitReading: (intelligenceRow as { fitReading?: unknown } | null)?.fitReading });
     // The company's public record, cached for a day. Only looked up for a registered company.
     const restoredProfile = restoreReadinessMetadata(profile as Record<string, unknown>);
     const companyNumber = String(restoredProfile.registrationNumber ?? "").trim();
@@ -661,6 +666,7 @@ export default async function GrantDetailPage({
         />
 
         {fitAreas && <FitAreaGrid result={fitAreas} grantId={grant.id} grantName={grant.name} sourceUrl={detailUrl || null} />}
+        {profileId && <CustomDocuments grantId={grant.id} funderList={funderDocuments} />}
 
         {(fitPreview?.targetSummary || grant.description || grant.objectives) && (
           <GrantSection title="What it funds" defaultOpen>
