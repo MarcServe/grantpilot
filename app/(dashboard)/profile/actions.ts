@@ -99,7 +99,7 @@ async function loadProfileDocuments(profileId: string) {
   const supabase = getSupabaseAdmin();
   const { data } = await supabase
     .from("Document")
-    .select("id, name, url, type, size, category, createdAt")
+    .select("*")
     .eq("profileId", profileId)
     .order("createdAt", { ascending: false })
     .limit(PROFILE_DOCUMENT_BATCH_SIZE);

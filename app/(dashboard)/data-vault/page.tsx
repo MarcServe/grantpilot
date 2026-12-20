@@ -16,6 +16,7 @@ type RawDocument = {
   type?: string;
   size?: number;
   category?: string | null;
+  label?: string | null;
 };
 
 export default async function DataVaultPage() {
@@ -28,7 +29,8 @@ export default async function DataVaultPage() {
   const documents = Array.isArray(profile.documents)
     ? profile.documents.map((document: RawDocument) => ({
         id: String(document.id ?? ""),
-        name: String(document.name ?? "Untitled document"),
+        // The business's own name for the document, when it gave one.
+        name: String(document.label?.trim() || document.name || "Untitled document"),
         url: String(document.url ?? ""),
         type: String(document.type ?? ""),
         size: Number(document.size ?? 0),

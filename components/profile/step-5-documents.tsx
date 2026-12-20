@@ -15,11 +15,13 @@ interface DocumentItem {
   type: string;
   size: number;
   category?: string | null;
+  /** The business's own name for the document. */
+  label?: string | null;
 }
 
 interface Step5Props {
   documents: DocumentItem[];
-  onUpload: (file: File, category?: string | null) => Promise<void>;
+  onUpload: (file: File, category?: string | null, label?: string | null) => Promise<void>;
   onRemove: (id: string) => Promise<void>;
   onBack: () => void;
   onComplete: () => void;
@@ -48,6 +50,8 @@ export function Step5Documents({
 }: Step5Props) {
   const [uploading, setUploading] = useState(false);
   const [uploadCategory, setUploadCategory] = useState<string>("");
+  const [uploadLabel, setUploadLabel] = useState<string>("");
+  const labelRequired = uploadCategory === "other";
 
   const handleFileChange = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -61,15 +65,22 @@ export function Step5Documents({
         return;
       }
 
+      if (uploadCategory === "other" && !uploadLabel.trim()) {
+        alert("Say what this document is first, e.g. “Letter of support from the council”.");
+        e.target.value = "";
+        return;
+      }
+
       setUploading(true);
       try {
-        await onUpload(file, uploadCategory || undefined);
+        await onUpload(file, uploadCategory || undefined, uploadLabel.trim() || undefined);
+        setUploadLabel("");
       } finally {
         setUploading(false);
         e.target.value = "";
       }
     },
-    [onUpload, uploadCategory]
+    [onUpload, uploadCategory, uploadLabel]
   );
 
   return (
@@ -121,6 +132,18 @@ export function Step5Documents({
               );
             })}
           </select>
+          <Label htmlFor="document-upload-label" className="mt-2 text-xs text-muted-foreground">
+            What is this document?{labelRequired ? " (needed for “Other”)" : " (optional)"}
+          </Label>
+          <input
+            id="document-upload-label"
+            name="label"
+            value={uploadLabel}
+            onChange={(e) => setUploadLabel(e.target.value)}
+            maxLength={120}
+            placeholder="e.g. Letter of support from Bristol City Council"
+            className="w-full max-w-sm rounded-md border border-input bg-background px-3 py-2 text-sm"
+          />
         </div>
         <div className="text-center">
           <Upload className="mx-auto h-8 w-8 text-muted-foreground" />
@@ -162,7 +185,8 @@ export function Step5Documents({
                     <FileText className="h-5 w-5 text-muted-foreground" />
                   )}
                   <div>
-                    <p className="text-sm font-medium">{doc.name}</p>
+                    <p className="text-sm font-medium">{doc.label?.trim() || doc.name}</p>
+                    {doc.label?.trim() && <p className="text-xs text-muted-foreground">{doc.name}</p>}
                     <p className="text-xs text-muted-foreground">
                       {formatFileSize(doc.size)}
                       {doc.category ? ` · ${getCategoryLabel(doc.category)}` : ""}

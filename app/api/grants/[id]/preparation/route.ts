@@ -36,7 +36,7 @@ export async function GET(
     .eq("grant_id", id);
   const documents = await db
     .from("Document")
-    .select("id,name")
+    .select("*")
     .eq("profileId", activeProfileId);
   if (checks.error || documents.error)
     return NextResponse.json(
@@ -53,7 +53,10 @@ export async function GET(
           c.source_version === doc?.sourceVersion &&
           doc?.workload.some((w) => w.id === c.requirement_id),
       ),
-      documents: documents.data ?? [],
+      documents: ((documents.data ?? []) as Array<{ id: string; name: string; label?: string | null }>).map((doc) => ({
+        id: doc.id,
+        name: doc.label?.trim() || doc.name,
+      })),
     },
     { headers: { "Cache-Control": "no-store" } },
   );

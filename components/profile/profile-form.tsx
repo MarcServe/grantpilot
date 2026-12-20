@@ -279,11 +279,12 @@ export function ProfileForm({
     });
   }
 
-  async function handleUpload(file: File, category?: string | null) {
+  async function handleUpload(file: File, category?: string | null, label?: string | null) {
     try {
       const formData = new FormData();
       formData.set("file", file);
       if (category) formData.set("category", category);
+      if (label) formData.set("label", label);
 
       const res = await fetch("/api/profile/documents/upload", {
         method: "POST",
@@ -308,6 +309,7 @@ export function ProfileForm({
             type: data.document.type,
             size: data.document.size,
             category: data.document.category ?? null,
+            label: data.document.label ?? null,
           },
         ]);
         toast.success("Document uploaded");
