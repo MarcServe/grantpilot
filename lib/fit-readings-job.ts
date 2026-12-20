@@ -156,7 +156,8 @@ export async function grantsNeedingFitReading(db: Db, limit: number, now = new D
     if (!data || data.length < 500) break;
   }
   const usable = collapseDuplicates(
-    rows.filter((grant) => isGrantRecommendableNow(grant) && resolveGrantSourceLinks(grant).directUrl) as Array<GrantRow & { name: string }>,
+    // Grants with a placeholder date are still read, so the funder page can confirm the real one.
+    rows.filter((grant) => isGrantRecommendableNow(grant, new Date(), { allowPlaceholderDeadline: true }) && resolveGrantSourceLinks(grant).directUrl) as Array<GrantRow & { name: string }>,
   );
   const uk: Waiting[] = [];
   const otherPages: Waiting[] = [];
