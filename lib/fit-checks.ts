@@ -1,4 +1,5 @@
 import { fundingGap } from "@/lib/eligibility-score-guards";
+import { accountsStrain, readCheckSummary } from "@/lib/business-check/flags";
 import { resolveGrantFundingValue } from "@/lib/grant-value";
 
 /**
@@ -47,6 +48,8 @@ export type FitCheckProfile = {
   coFundingCapacity?: string | null;
   coFundingAvailable?: string | null;
   reimbursementReadiness?: string | null;
+  /** Key traits of the business's latest business check (its filed accounts). */
+  businessCheckSummary?: unknown;
 };
 
 export type FitCheckGrant = {
@@ -161,6 +164,9 @@ function termsCheck(input: FitCheckInput): FitCheck {
     `${input.profile.coFundingCapacity ?? ""} ${input.profile.coFundingAvailable ?? ""}`.trim(),
   );
   if (needsMatch && noCoFunding) return { status: "fail", reason: "Needs match funding you don't have" };
+  // The business's filed accounts (from its business check) show strain: flag, don't fail.
+  const strain = accountsStrain(readCheckSummary(input.profile as Record<string, unknown>));
+  if (needsMatch && strain) return { status: "check", reason: `Match funding needed; your accounts show ${strain}` };
   if (needsMatch) return { status: "check", reason: "Match funding required" };
   if (repayable) return { status: "check", reason: "Repayable: check rate and security" };
   if (paidInArrears) return { status: "check", reason: "Paid in arrears" };
