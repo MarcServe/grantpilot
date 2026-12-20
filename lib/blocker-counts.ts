@@ -3,6 +3,7 @@ import { minimumTradingMonths } from "@/lib/company-record";
 import { grantMatchesFunderLocations } from "@/lib/constants";
 import { isRepayable, MATCH_FUNDING_WORDING } from "@/lib/fit-checks";
 import { isGrantRecommendableNow } from "@/lib/grant-actionability";
+import { collapseDuplicates, preferredRecord } from "@/lib/grant-duplicates";
 import { isGovernmentFunder } from "@/lib/government-funders";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
@@ -187,7 +188,7 @@ const GRANT_COLUMNS =
   "id,name,funder,amount,deadline,deadlineType,eligibility,description,objectives,regions,funderLocations,applicationUrl,detailUrl,directApplicationUrl,applicationUrlQuality,applicationUrlKind,source,url_status,opportunityType,funderSiteHost";
 const PAGE = 500;
 
-type GrantRow = CountableGrant & { id: string; funderLocations?: string[] | null; regions?: string[] | null } & Record<string, unknown>;
+type GrantRow = CountableGrant & { id: string; deadline?: string | null; funderLocations?: string[] | null; regions?: string[] | null } & Record<string, unknown>;
 
 export async function countOpenUkOptions(): Promise<BlockerCounts> {
   const supabase = getSupabaseAdmin();
@@ -217,7 +218,13 @@ export async function countOpenUkOptions(): Promise<BlockerCounts> {
     }
   }
 
-  return tallyCounts(grants.map((grant) => ({ traits: grantTraits(grant, readings.get(grant.id) ?? null), hasReading: readings.has(grant.id) })));
+  // One programme listed twice (two sources, two rounds) is one option: count it once, keeping
+  // the copy whose funder page has been read.
+  const distinct = collapseDuplicates(grants, (group) => {
+    const read = group.filter((grant) => readings.has(grant.id));
+    return preferredRecord(read.length > 0 ? read : group);
+  });
+  return tallyCounts(distinct.map((grant) => ({ traits: grantTraits(grant, readings.get(grant.id) ?? null), hasReading: readings.has(grant.id) })));
 }
 
 /** Counted at most once a day; the pages show the date they were counted. */
