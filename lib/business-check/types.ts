@@ -62,6 +62,20 @@ export type CheckSummary = {
   outstandingCharges: number;
   hasPastGrants: boolean;
   accountsPeriodEnd: string | null;
+  /** The values behind the facts, kept with the check to fill a Business DNA. Not copied to the profile. */
+  record?: CheckRecord;
+};
+
+/** Public-record values a Business DNA can be filled from. */
+export type CheckRecord = {
+  companyType: string | null;
+  incorporatedOn: string | null;
+  registeredOffice: string | null;
+  sic: string[];
+  employees: number | null;
+  turnover: number | null;
+  accountsPeriodEnd: string | null;
+  awards: Array<{ title: string; funder: string; startYear: number | null; endYear: number | null; companyGrant: number | null; lead: boolean }>;
 };
 
 export type BusinessCheckResult = {

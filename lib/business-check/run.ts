@@ -38,7 +38,8 @@ export async function runBusinessCheck(rawNumber: string, audience: CheckAudienc
   if (accounts && newerPaperAccounts) {
     gaps.push(`Newer accounts (${newerPaperAccounts.description}) exist only as a scanned or PDF document, so the figures shown are from an earlier year.`);
   }
-  const grants = grantFacts(await historyPromise, company.name);
+  const history = await historyPromise;
+  const grants = grantFacts(history, company.name);
   facts.push(...grants.facts, ...ipFacts(company.name));
   gaps.push(...grants.gaps);
   gaps.push("Grants from charities, trusts and councils (360Giving) are not included yet; UKRI and Innovate UK awards are.");
@@ -53,6 +54,25 @@ export async function runBusinessCheck(rawNumber: string, audience: CheckAudienc
     facts,
     analysis,
     gaps,
-    summary: summarise(facts, number, accounts?.periodEnd ?? null, checkedAt),
+    summary: {
+      ...summarise(facts, number, accounts?.periodEnd ?? null, checkedAt),
+      record: {
+        companyType: company.type,
+        incorporatedOn: company.incorporatedOn,
+        registeredOffice: company.registeredOffice,
+        sic: company.sic,
+        employees: accounts?.employees ?? null,
+        turnover: accounts?.turnover ?? null,
+        accountsPeriodEnd: accounts?.periodEnd ?? null,
+        awards: (history?.awards ?? []).map((award) => ({
+          title: award.title,
+          funder: award.funder,
+          startYear: award.startDate ? Number(award.startDate.slice(0, 4)) || null : null,
+          endYear: award.endDate ? Number(award.endDate.slice(0, 4)) || null : null,
+          companyGrant: award.companyGrant,
+          lead: award.lead,
+        })),
+      },
+    },
   };
 }

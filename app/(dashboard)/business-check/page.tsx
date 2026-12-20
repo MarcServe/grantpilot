@@ -7,6 +7,9 @@ import { isFresh, latestCheck } from "@/lib/business-check/store";
 import { CheckReport } from "@/components/business-check/check-report";
 import { RunCheckButton } from "@/components/business-check/run-check-button";
 import { PrintButton } from "@/components/business-check/print-button";
+import { ProfileFillPanel } from "@/components/business-check/profile-fill-panel";
+import { profileUpdatesFromCheck } from "@/lib/business-check/profile-fill";
+import { getSupabaseAdmin } from "@/lib/supabase";
 
 export const metadata: Metadata = { title: "Business check | GrantsCopilot" };
 export const dynamic = "force-dynamic";
@@ -17,6 +20,11 @@ export default async function BusinessCheckPage() {
   const profileId = (profile as { id?: string } | null)?.id ?? undefined;
   const companyNumber = normaliseCompanyNumber(String((profile as { registrationNumber?: string | null } | null)?.registrationNumber ?? ""));
   const check = profileId ? await latestCheck(orgId, { profileId, audience: "self" }) : null;
+  // What the check can add to the Business DNA, against the full profile row.
+  const { data: fullProfile } = check && profileId
+    ? await getSupabaseAdmin().from("BusinessProfile").select("*").eq("id", profileId).eq("organisationId", orgId).maybeSingle()
+    : { data: null };
+  const fillPlan = check && fullProfile ? profileUpdatesFromCheck(check, fullProfile as Record<string, unknown>) : null;
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">
@@ -47,6 +55,10 @@ export default async function BusinessCheckPage() {
         </span>
         <span className="shrink-0 font-semibold text-blue-700">Client checks →</span>
       </Link>
+
+      {check && fillPlan && (fillPlan.fill.length > 0 || fillPlan.differs.length > 0) && (
+        <ProfileFillPanel checkId={check.id} fill={fillPlan.fill} differs={fillPlan.differs} />
+      )}
 
       {check ? (
         <CheckReport check={check} />

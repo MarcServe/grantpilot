@@ -326,3 +326,23 @@ export function summarise(facts: CheckFact[], companyNumber: string, accountsPer
     accountsPeriodEnd,
   };
 }
+
+/** What a business can do about a finding on its own check: a link to the place that fixes it. */
+export type FactAction = { label: string; href: string; external?: boolean };
+
+const profileLink = (step: number, field: string) => `/profile?step=${step}&field=${field}`;
+
+/** The next step for an amber or red finding, or null when there is nothing to do in the app. */
+export function factAction(fact: Pick<CheckFact, "id" | "rating">, companyNumber: string): FactAction | null {
+  if (fact.rating !== "amber" && fact.rating !== "red") return null;
+  const companiesHouse = `https://find-and-update.company-information.service.gov.uk/company/${encodeURIComponent(companyNumber)}/filing-history`;
+  if (fact.id === "filings" || fact.id === "accounts-age") return { label: "File with Companies House", href: "https://www.gov.uk/file-your-company-annual-accounts", external: true };
+  if (fact.id === "strike-off") return { label: "See the record at Companies House", href: companiesHouse, external: true };
+  if (fact.id === "employees") return { label: "Say who will deliver the work", href: profileLink(6, "teamExpertise") };
+  if (fact.id === "net-assets" || fact.id === "cash" || fact.id === "working-capital") return { label: "Say how you'll cover costs", href: profileLink(4, "coFundingCapacity") };
+  if (fact.id.startsWith("psc-")) return { label: "Check your business type", href: profileLink(1, "businessType") };
+  if (fact.id === "director-changes") return { label: "Update your team", href: profileLink(6, "teamExpertise") };
+  if (fact.id === "charges") return { label: "Say whether you'd give security", href: profileLink(4, "personalGuarantee") };
+  if (fact.id === "grants-live") return { label: "Add your current grant", href: profileLink(3, "previousGrants") };
+  return null;
+}
