@@ -10,7 +10,8 @@ import { Bell } from "lucide-react";
 import { UserNav } from "@/components/layout/user-nav";
 import { DashboardNav } from "@/components/layout/dashboard-nav";
 import { getActiveOrg } from "@/lib/auth";
-import { hasClientsView, isAdviserAccount } from "@/lib/account-type";
+import { hasClientsView, isAdviserAccount, ownMembership } from "@/lib/account-type";
+import { ClientContextBar } from "@/components/clients/client-context-bar";
 import { fetchApplicationsNeedingOutcome } from "@/lib/outcome-feedback";
 import { PLAN_LIMITS } from "@/lib/plans";
 import { resolveEffectivePlanForOrg } from "@/lib/plan-features";
@@ -60,6 +61,24 @@ async function pendingOutcomeCount(orgId: string): Promise<number> {
 
 function clientsModeFor(memberships: unknown[]): "none" | "clients" | "adviser" {
   return isAdviserAccount(memberships) ? "adviser" : hasClientsView(memberships) ? "clients" : "none";
+}
+
+/** Whose business is open, when it's a client's: a bar on every page with the way back. */
+async function ClientContext() {
+  const { org, role, user } = await getActiveOrg();
+  const active = org.profiles?.[0] as { id?: string; businessName?: string | null; isClient?: boolean } | undefined;
+  const inWorkspace = role === "ADVISER";
+  if (!inWorkspace && active?.isClient !== true) return null;
+  const own = ownMembership(user.memberships) as { organisationId?: string; organisation?: { profiles?: Array<{ id?: string; isClient?: boolean; createdAt?: string }> } } | undefined;
+  const ownProfile = (own?.organisation?.profiles ?? []).filter((p) => !p.isClient).sort((a, b) => String(a.createdAt ?? "").localeCompare(String(b.createdAt ?? "")))[0];
+  return (
+    <ClientContextBar
+      kind={inWorkspace ? "workspace" : "profile"}
+      clientName={active?.businessName?.trim() || String((org as { name?: string }).name ?? "your client")}
+      ownOrganisationId={String(own?.organisationId ?? "")}
+      ownProfileId={ownProfile?.id ?? null}
+    />
+  );
 }
 
 async function SidebarNavWithProfileStrength() {
@@ -182,6 +201,9 @@ export default function DashboardLayout({
         </header>
 
         <main className="mx-auto w-full min-w-0 max-w-[1280px] px-3 py-5 sm:px-7 sm:py-7 lg:px-8">
+          <Suspense fallback={null}>
+            <ClientContext />
+          </Suspense>
           {children}
         </main>
       </div>

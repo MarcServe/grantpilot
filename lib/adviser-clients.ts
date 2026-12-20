@@ -179,12 +179,12 @@ const chunk = <T,>(items: T[], size = 200) => Array.from({ length: Math.ceil(ite
 /** Load every client of an adviser account, as table rows. Tables added later are optional. */
 export async function loadAdviserClients(organisationId: string, advisedOrganisationIds: string[]): Promise<ClientRow[]> {
   const db = getSupabaseAdmin();
-  const columns = "id, organisationId, businessName, registrationNumber, businessCheckSummary, updatedAt, isClient, createdAt";
+  const columns = "id, organisationId, businessName, registrationNumber, businessCheckSummary, businessCheckId, updatedAt, isClient, createdAt";
   const own = await db.from("BusinessProfile").select(columns).eq("organisationId", organisationId).eq("isClient", true);
   const advised = advisedOrganisationIds.length
     ? await db.from("BusinessProfile").select(columns).in("organisationId", advisedOrganisationIds).order("createdAt", { ascending: true })
     : { data: [] as unknown[], error: null };
-  type P = { id: string; organisationId: string; businessName: string | null; registrationNumber: string | null; businessCheckSummary?: unknown; updatedAt?: string | null; isClient?: boolean };
+  type P = { id: string; organisationId: string; businessName: string | null; registrationNumber: string | null; businessCheckSummary?: unknown; businessCheckId?: string | null; updatedAt?: string | null; isClient?: boolean };
   const firstPerOrg = new Map<string, P>();
   for (const row of (advised.data ?? []) as P[]) if (!row.isClient && !firstPerOrg.has(row.organisationId)) firstPerOrg.set(row.organisationId, row);
   const profiles: ClientInputs["profiles"] = [
@@ -212,6 +212,17 @@ export async function loadAdviserClients(organisationId: string, advisedOrganisa
   for (const part of chunk(grantIds)) {
     const { data } = await db.from("Grant").select("id, deadline").in("id", part);
     for (const grant of (data ?? []) as Array<{ id: string; deadline: string | null }>) grantDeadlines.set(grant.id, grant.deadline);
+  }
+  // A client profile made from an adviser's check points at that check (businessCheckId); the
+  // check itself isn't tied to the profile, so read those too.
+  const byCheckId = new Map<string, string>();
+  for (const profile of profiles as Array<P & { location: string }>) if (profile.businessCheckId) byCheckId.set(profile.businessCheckId, profile.id);
+  if (byCheckId.size) {
+    const { data } = await db.from("BusinessCheck").select("id, facts, createdAt").in("id", [...byCheckId.keys()]);
+    for (const row of (data ?? []) as Array<{ id: string; facts: Array<{ rating?: string }>; createdAt: string }>) {
+      checks.push({ profileId: byCheckId.get(row.id)!, facts: row.facts, createdAt: row.createdAt });
+    }
+    checks.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
   const checkRisks = new Map<string, { red: number; amber: number }>();
   for (const check of checks) {

@@ -1,3 +1,7 @@
+import { Suspense } from "react";
+import { LoadingNotice } from "@/components/ui/loading-notice";
+import { GrantBackLinkPlaceholder } from "@/components/grants/grant-back-link-placeholder";
+
 function SkeletonLine({ className = "" }: { className?: string }) {
   return <div className={`animate-pulse rounded bg-[#eef3fb] ${className}`} />;
 }
@@ -5,7 +9,10 @@ function SkeletonLine({ className = "" }: { className?: string }) {
 export default function GrantDetailLoading() {
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 sm:p-6">
-      <SkeletonLine className="mb-6 h-4 w-36" />
+      <Suspense fallback={<SkeletonLine className="mb-6 h-4 w-36" />}>
+        <GrantBackLinkPlaceholder />
+      </Suspense>
+      <LoadingNotice text="Loading this grant: its fit checks, terms and what to prepare…" className="mb-4" />
       <section className="rounded-2xl border bg-white p-4 shadow-sm sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-3">

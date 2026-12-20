@@ -33,6 +33,8 @@ import { PLAN_LIMITS } from "@/lib/plans";
 import { getCheck } from "@/lib/business-check/store";
 import { countProfiles, isMissingColumn } from "@/lib/client-profiles";
 import { profileUpdateRow, profileUpdatesFromCheck } from "@/lib/business-check/profile-fill";
+import { runBusinessCheck } from "@/lib/business-check/run";
+import type { BusinessCheckResult } from "@/lib/business-check/types";
 import { PLAN_CAPABILITY_MESSAGES } from "@/lib/plan-features";
 import {
   getOrganisationPlanKey,
@@ -776,7 +778,17 @@ export async function createClientProfileFromCheck(checkId: string) {
     };
   }
 
-  const fill = profileUpdateRow(profileUpdatesFromCheck(check, {}), []);
+  // A check saved before checks kept their record values (company type, dates, SIC, employees,
+  // past grants) can only offer the name and number: read the public record again for those.
+  let source: Pick<BusinessCheckResult, "companyNumber" | "companyName" | "summary" | "checkedAt"> = check;
+  if (!check.summary.record) {
+    try {
+      source = await runBusinessCheck(check.companyNumber, "adviser", { analyse: false });
+    } catch (error) {
+      console.warn("[client-profile] fresh record", error);
+    }
+  }
+  const fill = profileUpdateRow(profileUpdatesFromCheck(source, {}), []);
   const { record: _record, ...traits } = check.summary;
   void _record;
   const id = crypto.randomUUID();
