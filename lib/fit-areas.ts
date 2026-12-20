@@ -1,4 +1,5 @@
-import type { FitChecks, FitStatus } from "@/lib/fit-checks";
+import { MATCH_FUNDING_WORDING, type FitChecks, type FitStatus } from "@/lib/fit-checks";
+import { accountsLabel, accountsStrain, readCheckSummary } from "@/lib/business-check/flags";
 import type { FitReading } from "@/lib/fit-terms-reader";
 import { minimumTradingMonths, monthsBetween, normaliseCompanyNumber, type CompanyRecord } from "@/lib/company-record";
 
@@ -407,6 +408,59 @@ function termItems(input: FitAreasInput): Array<{ area: FitAreaId; item: Omit<Fi
   return out;
 }
 
+/**
+ * Clashes between the grant's terms and the business's own filed accounts (from its business
+ * check): match funding or payment after spending when the accounts show net liabilities or
+ * little cash, and loans when they show net liabilities. Flagged as checks, never as fails.
+ */
+function accountsItems(input: FitAreasInput): Array<{ area: FitAreaId; item: Omit<FitAreaItem, "how"> & { how: FitItemResolve } }> {
+  const summary = readCheckSummary(input.profile);
+  const strain = accountsStrain(summary);
+  if (!summary || !strain) return [];
+  const terms = input.reading?.terms ?? {};
+  const text = String(input.grant?.text ?? "").toLowerCase();
+  const accounts = accountsLabel(summary);
+  const out: Array<{ area: FitAreaId; item: Omit<FitAreaItem, "how"> & { how: FitItemResolve } }> = [];
+
+  const share = terms.matchFunding?.percent;
+  const needsMatch = share != null ? share > 0 : MATCH_FUNDING_WORDING.test(text);
+  if (needsMatch) {
+    const label = `This grant needs match funding, and ${accounts} show ${strain}`;
+    out.push({
+      area: "G07",
+      item: {
+        label,
+        rule: terms.matchFunding?.quote,
+        status: "unknown",
+        how: "none",
+        advice: `${label}. Show the funder where your share will come from: a letter from a parent company, investor or lender helps. See your business check.`,
+      },
+    });
+  }
+  const timing = terms.paymentTiming?.kind;
+  if (timing === "in_arrears" || (timing == null && PAID_IN_ARREARS.test(text))) {
+    const label = `This grant pays after you spend, and ${accounts} show ${strain}`;
+    out.push({
+      area: "G07",
+      item: {
+        label,
+        rule: terms.paymentTiming?.quote,
+        status: "unknown",
+        how: "none",
+        advice: `${label}. Plan how you'll cover the project's costs until each claim is paid. See your business check.`,
+      },
+    });
+  }
+  if (input.repayable && summary.netLiabilities) {
+    const label = `A lender will see net liabilities in ${accounts}`;
+    out.push({
+      area: "G09",
+      item: { label, status: "unknown", how: "none", advice: `${label}. Expect questions on affordability, and possibly a guarantee or security. See your business check.` },
+    });
+  }
+  return out;
+}
+
 /** A short stable id for a check, from its meaningful words, so rewording noise does not orphan an answer. */
 export function fitItemKey(text: string): string {
   const basis = tokens(text).sort().join(" ") || text.toLowerCase().trim();
@@ -622,6 +676,8 @@ export function deriveFitAreas(input: FitAreasInput): FitAreasResult {
   for (const { area, item } of companyItems(input)) add(area, item);
   // The business's own terms: timing, guarantees, paying first.
   for (const { area, item } of termItems(input)) add(area, item);
+  // Clashes with the business's own filed accounts, from its business check.
+  for (const { area, item } of accountsItems(input)) add(area, item);
   if (input.repayable) {
     // Without a profile to read terms from, the guarantee is put to the business directly.
     if (!input.profile) add("G06", { label: "A personal guarantee or security is acceptable to you", status: "unknown", how: "answer" });

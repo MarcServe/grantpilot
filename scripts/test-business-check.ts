@@ -4,6 +4,9 @@ import { parseCharges, parseControlPeople, parseFilingHistory, parseOfficers } f
 import { buildFacts, summarise } from "../lib/business-check/rules";
 import { verifyAnalysis } from "../lib/business-check/analyse";
 import type { CompanyRecord } from "../lib/company-record";
+import { deriveFitAreas } from "../lib/fit-areas";
+import { deriveFitChecks } from "../lib/fit-checks";
+import { readCheckSummary } from "../lib/business-check/flags";
 
 // --- Inline XBRL accounts (structure as filed at Companies House; figures from a real filing) ---
 const ixbrl = `<html><body>
@@ -125,5 +128,31 @@ assert.equal(verified.risks[0].detail, "Net liabilities", "fact ids are removed 
 assert.deepEqual(verified.supportRoutes[0].factIds, ["net-assets"], "unknown ids are removed");
 assert.equal(verified.questions.length, 1);
 assert.equal(verifyAnalysis({}, ids), null);
+
+// --- Phase 2: clashes with the business's filed accounts are flagged, never failed ---
+const recent = { ...summary, checkedAt: new Date().toISOString() };
+const strained = { legalStructure: "Private limited company", businessCheckSummary: recent };
+const healthy = { legalStructure: "Private limited company", businessCheckSummary: { ...recent, netLiabilities: false, lowCash: false } };
+const base = { checks: null, rules: [], exclusions: [], met: [], missing: [], repayable: false };
+const matchGrant = { text: "Applicants must provide match funding of 50% of eligible project costs. Grants are paid in arrears." };
+const labels = (r: ReturnType<typeof deriveFitAreas>) => r.areas.flatMap((a) => a.items.map((i) => `${a.id}|${i.status}|${i.label}`));
+
+const flagged = labels(deriveFitAreas({ ...base, profile: strained, grant: matchGrant }));
+assert.ok(flagged.some((l) => /^G07\|unknown\|This grant needs match funding, and your accounts to 31 December 2025 show net liabilities and little cash/.test(l)), "match funding clash flagged");
+assert.ok(flagged.some((l) => /^G07\|unknown\|This grant pays after you spend/.test(l)), "arrears clash flagged");
+assert.ok(!flagged.some((l) => /accounts .*\|fail\|/.test(l)), "never a fail");
+assert.ok(!labels(deriveFitAreas({ ...base, profile: healthy, grant: matchGrant })).some((l) => /your accounts/.test(l)), "healthy accounts: no flag");
+assert.ok(!labels(deriveFitAreas({ ...base, profile: { legalStructure: "Private limited company" }, grant: matchGrant })).some((l) => /your accounts/.test(l)), "no check: no flag");
+assert.ok(!labels(deriveFitAreas({ ...base, profile: strained, grant: { text: "Funding for digital adoption." } })).some((l) => /your accounts/.test(l)), "no match funding or arrears: no flag");
+const loanFlags = labels(deriveFitAreas({ ...base, repayable: true, profile: strained, grant: { text: "A loan for growth." } }));
+assert.ok(loanFlags.some((l) => /^G09\|unknown\|A lender will see net liabilities/.test(l)), "loan clash flagged");
+const reading = { version: 1, sourceUrl: "x", readAt: "x", rules: [], terms: { matchFunding: { value: "0%", quote: "The grant covers 100% of eligible costs", percent: 0 } } };
+assert.ok(!labels(deriveFitAreas({ ...base, profile: strained, grant: matchGrant, reading: reading as never })).some((l) => /needs match funding, and your accounts/.test(l)), "a funder-page reading of 0% match funding wins over the listing");
+
+const grantForChecks = { name: "Example Fund", funder: "Example", amount: 100000, deadline: "2027-06-30", eligibility: "Match funding of 50% is required.", description: "", objectives: "" };
+const termsFlag = deriveFitChecks({ profile: { location: "Bristol", fundingMin: 50000, fundingMax: 100000, businessCheckSummary: recent }, grant: grantForChecks, missing: [], score: 80, scoringSource: "openai" });
+assert.equal(termsFlag.terms.status, "check");
+assert.match(termsFlag.terms.reason, /your accounts show net liabilities and little cash/);
+assert.equal(readCheckSummary({ businessCheckSummary: { ...recent, checkedAt: "2020-01-01T00:00:00Z" } }), null, "a stale check is not used");
 
 console.log("business check: all checks passed");
