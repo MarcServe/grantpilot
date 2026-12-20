@@ -7,6 +7,8 @@ import type { CompanyRecord } from "../lib/company-record";
 import { deriveFitAreas } from "../lib/fit-areas";
 import { deriveFitChecks } from "../lib/fit-checks";
 import { readCheckSummary } from "../lib/business-check/flags";
+import { awardsFromCsv, companyShare, normaliseOrgName, parseCsv } from "../lib/business-check/grants-history";
+import { grantFacts, ipFacts } from "../lib/business-check/rules";
 
 // --- Inline XBRL accounts (structure as filed at Companies House; figures from a real filing) ---
 const ixbrl = `<html><body>
@@ -154,5 +156,50 @@ const termsFlag = deriveFitChecks({ profile: { location: "Bristol", fundingMin: 
 assert.equal(termsFlag.terms.status, "check");
 assert.match(termsFlag.terms.reason, /your accounts show net liabilities and little cash/);
 assert.equal(readCheckSummary({ businessCheckSummary: { ...recent, checkedAt: "2020-01-01T00:00:00Z" } }), null, "a stale check is not used");
+
+// --- Phase 3: past public grants (Gateway to Research) and IP links ---
+assert.equal(normaliseOrgName("G S A (ENVIRONMENTAL) LIMITED"), "gsa environmental");
+assert.equal(normaliseOrgName("GSA Environmental Ltd"), "gsa environmental");
+assert.equal(normaliseOrgName("A & B Smith Ltd"), "a and b smith");
+assert.notEqual(normaliseOrgName("GSA Environmental Ltd"), normaliseOrgName("GSA Environmental Services Ltd"), "a different company is not matched");
+assert.deepEqual(parseCsv('A,B\n"x, ""quoted""",2\n'), [{ A: 'x, "quoted"', B: "2" }]);
+
+const csv = [
+  "FundingOrgName,ProjectReference,LeadOrgName,ProjectCategory,Title,StartDate,EndDate,AwardPounds,Status,GTRProjectUrl,ProjectId",
+  '"Innovate UK","10084832","EXAMPLE LIMITED","Collaborative R&D","Recovery project","2023-11-01T00:00:00Z","2025-04-30T00:00:00Z","497096","Closed","/find-research-and-innovation/project/p1","p1"',
+  '"Innovate UK","511122","University of Lincoln","Knowledge Transfer Partnership","KTP","2018-02-01T00:00:00Z","2020-04-30T00:00:00Z","101978","Closed","/find-research-and-innovation/project/p2","p2"',
+].join("\n");
+const parsedAwards = awardsFromCsv(csv);
+assert.equal(parsedAwards.length, 2);
+assert.equal(parsedAwards[0].awardValue, 497096);
+assert.equal(parsedAwards[0].startDate, "2023-11-01");
+assert.equal(parsedAwards[0].url, "https://gtr.ukri.org/find-research-and-innovation/project/p1");
+
+const share = companyShare(
+  { participantValues: [{ organisationName: "EXAMPLE LIMITED", role: "LEAD_PARTICIPANT" }, { organisationName: "Example Ltd", role: "LEAD_PARTICIPANT", grantOffer: 317863.99, projectCost: 454092 }, { organisationName: "University", grantOffer: 1 }] },
+  "EXAMPLE LIMITED",
+);
+assert.deepEqual(share, { grant: 317863.99, costs: 454092, lead: true });
+
+parsedAwards[0].companyGrant = 317863.99;
+parsedAwards[0].companyCosts = 454092;
+parsedAwards[0].lead = true;
+const history = { matchedOrganisations: [{ id: "o1", name: "EXAMPLE LIMITED", postcode: null, url: "https://gtr.ukri.org/o1" }], awards: parsedAwards, searchUrl: "https://gtr.ukri.org/s" };
+const gf = grantFacts(history, "EXAMPLE LIMITED", now);
+const record = gf.facts.find((f) => f.id === "grants-record");
+assert.ok(record && record.rating === "green");
+assert.match(record.value, /2 UKRI awards since 2018|2 UKRI awards since 2023/);
+assert.match(gf.facts.find((f) => f.id === "grant-0")!.value, /£317,864 to the company towards £454,092 of its costs \(30% paid by the company\)/);
+assert.match(gf.facts.find((f) => f.id === "grant-1")!.value, /led by University of Lincoln\); £101,978 in total/);
+assert.ok(!gf.facts.some((f) => f.id === "grants-live"), "a project that ended over 6 months ago is not flagged");
+const live = grantFacts({ ...history, awards: [{ ...parsedAwards[0], endDate: "2027-03-31" }] }, "EXAMPLE LIMITED", now);
+assert.equal(live.facts.find((f) => f.id === "grants-live")?.rating, "amber");
+assert.equal(grantFacts({ ...history, awards: [] }, "EXAMPLE LIMITED", now).facts[0].id, "grants-none");
+assert.equal(grantFacts(null, "EXAMPLE LIMITED", now).gaps.length, 1, "an unreachable service is a gap, not 'no grants'");
+assert.equal(summarise([...facts, ...gf.facts], "01234567", null, now.toISOString()).hasPastGrants, true);
+assert.equal(summarise(facts, "01234567", null, now.toISOString()).hasPastGrants, false);
+const ip = ipFacts("EXAMPLE LIMITED");
+assert.equal(ip.length, 2);
+assert.ok(ip.every((f) => f.rating === "info" && /^https:\/\//.test(f.source.url)), "IP is offered as links, never claimed");
 
 console.log("business check: all checks passed");

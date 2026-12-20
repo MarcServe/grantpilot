@@ -2,6 +2,7 @@ import type { CompanyRecord } from "@/lib/company-record";
 import { CH_PAGE } from "@/lib/business-check/companies-house";
 import type { AccountsFigures, CheckFact, CheckSummary } from "@/lib/business-check/types";
 import type { RegisterPages } from "@/lib/business-check/companies-house";
+import type { GrantsHistory } from "@/lib/business-check/grants-history";
 
 /**
  * Turns public records into rated facts. No AI here: every rating is a rule a person can check,
@@ -201,6 +202,100 @@ export function buildFacts(input: RuleInput): { facts: CheckFact[]; gaps: string
   return { facts, gaps };
 }
 
+const year = (iso: string | null) => (iso ? iso.slice(0, 4) : "");
+
+/** "fully funded" or "30% paid by the company": the share of its costs the company met itself. */
+function ownShare(grant: number, costs: number): string {
+  const share = Math.round((1 - grant / costs) * 100);
+  return share <= 0 ? "fully funded" : `${share}% paid by the company`;
+}
+
+/**
+ * Past public grants from UKRI's Gateway to Research. A track record helps; a live or recent
+ * Innovate UK project matters because some competitions limit how many projects one business holds.
+ */
+export function grantFacts(history: GrantsHistory | null, companyName: string, now = new Date()): { facts: CheckFact[]; gaps: string[] } {
+  if (!history) return { facts: [], gaps: ["UKRI's Gateway to Research could not be reached, so past public grants were not checked."] };
+  const facts: CheckFact[] = [];
+  const gtr = { name: "UKRI Gateway to Research", url: history.matchedOrganisations[0]?.url ?? history.searchUrl };
+  if (history.awards.length === 0) {
+    facts.push({
+      id: "grants-none",
+      section: "grants",
+      label: "Past UKRI and Innovate UK awards",
+      value: `None found under the name ${companyName}`,
+      rating: "info",
+      source: { name: "UKRI Gateway to Research", url: history.searchUrl },
+    });
+    return { facts, gaps: [] };
+  }
+  const own = history.awards.reduce((sum, award) => sum + (award.companyGrant ?? 0), 0);
+  const first = history.awards[history.awards.length - 1]?.startDate;
+  const funders = [...new Set(history.awards.map((a) => a.funder).filter(Boolean))];
+  facts.push({
+    id: "grants-record",
+    section: "grants",
+    label: "Public funding track record",
+    value: `${history.awards.length} UKRI award${history.awards.length === 1 ? "" : "s"} since ${year(first ?? null)} (${funders.join(", ")})${own > 0 ? `; ${gbp(own)} granted to the company where the records show its share` : ""}`,
+    rating: "green",
+    source: gtr,
+  });
+  for (const [index, award] of history.awards.slice(0, 8).entries()) {
+    const share =
+      award.companyGrant != null
+        ? `; ${gbp(award.companyGrant)} to the company${award.companyCosts ? ` towards ${gbp(award.companyCosts)} of its costs (${ownShare(award.companyGrant, award.companyCosts)})` : ""}`
+        : award.awardValue != null
+          ? `; ${gbp(award.awardValue)} in total`
+          : "";
+    facts.push({
+      id: `grant-${index}`,
+      section: "grants",
+      label: `${award.funder} ${award.category}`.trim(),
+      value: `“${award.title}” (${year(award.startDate)}${award.endDate && year(award.endDate) !== year(award.startDate) ? `–${year(award.endDate)}` : ""}, ${award.lead ? "led by the company" : `led by ${award.leadOrgName}`})${share}`,
+      rating: "info",
+      source: { name: "UKRI Gateway to Research", url: award.url },
+    });
+  }
+  const live = history.awards.find(
+    (award) => /innovate uk/i.test(award.funder) && award.endDate && monthsSince(award.endDate, now) <= 6,
+  );
+  if (live) {
+    facts.push({
+      id: "grants-live",
+      section: "grants",
+      label: "Recent Innovate UK project",
+      value: `“${live.title}” ${new Date(`${live.endDate}T00:00:00Z`) > now ? "runs" : "ran"} until ${ukDate(live.endDate!)}`,
+      rating: "amber",
+      why: "Some Innovate UK competitions limit how many projects one business can lead at once, or ask for a completed project report first: check the competition rules.",
+      source: { name: "UKRI Gateway to Research", url: live.url },
+    });
+  }
+  return { facts, gaps: [] };
+}
+
+/** Patents and trademarks: ready-made searches until an automatic search is switched on. */
+export function ipFacts(companyName: string): CheckFact[] {
+  const plain = companyName.replace(/\b(limited|ltd|plc|llp)\b\.?/gi, "").replace(/\s+/g, " ").trim();
+  return [
+    {
+      id: "ip-patents",
+      section: "ip",
+      label: "Patents",
+      value: `Not searched automatically yet: check Espacenet for patents with ${plain} as applicant`,
+      rating: "info",
+      source: { name: "Espacenet (European Patent Office)", url: `https://worldwide.espacenet.com/patent/search?q=${encodeURIComponent(`pa="${plain}"`)}` },
+    },
+    {
+      id: "ip-trademarks",
+      section: "ip",
+      label: "Trademarks",
+      value: `Not searched automatically yet: search the UK trade marks register for ${plain}`,
+      rating: "info",
+      source: { name: "UK Intellectual Property Office", url: "https://www.gov.uk/search-for-trademark" },
+    },
+  ];
+}
+
 export function summarise(facts: CheckFact[], companyNumber: string, accountsPeriodEnd: string | null, checkedAt: string): CheckSummary {
   const has = (id: string, rating: CheckFact["rating"]) => facts.some((f) => f.id === id && f.rating === rating);
   const charges = facts.find((f) => f.id === "charges");
@@ -211,7 +306,7 @@ export function summarise(facts: CheckFact[], companyNumber: string, accountsPer
     lowCash: has("cash", "amber") || has("cash", "red"),
     overdueFilings: has("filings", "red"),
     outstandingCharges: charges && charges.rating === "amber" ? Number(charges.value.match(/^(\d+) outstanding/)?.[1] ?? 0) : 0,
-    hasPastGrants: facts.some((f) => f.section === "grants" && f.rating !== "info"),
+    hasPastGrants: facts.some((f) => f.id === "grants-record"),
     accountsPeriodEnd,
   };
 }
