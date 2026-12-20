@@ -12,6 +12,8 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 import { canAct } from "@/lib/permissions";
 import { RemoveAdviserButton } from "@/components/settings/remove-adviser-button";
 import { AccountTypeForm } from "@/components/clients/account-type-form";
+import { BrandingSettings } from "@/components/settings/branding-settings";
+import { loadPartnerBrand } from "@/lib/partner-branding";
 
 export default async function SettingsPage() {
   let active;
@@ -33,6 +35,8 @@ export default async function SettingsPage() {
     since: row.createdAt,
     email: (Array.isArray(row.User) ? row.User[0]?.email : row.User?.email) ?? "An adviser",
   }));
+  // Partner branding: owners and admins only, and hidden until migration 082 adds the columns.
+  const brand = canAct(role, "manage_people") ? await loadPartnerBrand(orgId) : null;
   const userRow = user as {
     email?: string | null;
     name?: string | null;
@@ -138,6 +142,8 @@ export default async function SettingsPage() {
           </div>
         </CardContent>
       </Card>
+
+      {brand?.supported && <BrandingSettings brandName={brand.brandName} brandLogoUrl={brand.brandLogoUrl} />}
 
       <NotificationPreferences
         defaultValues={{

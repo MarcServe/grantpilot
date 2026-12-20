@@ -2,6 +2,7 @@ import Link from "next/link";
 import { verifyStartApplicationToken } from "@/lib/start-application-token";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { StartApplicationForm } from "@/components/start-application/start-application-form";
+import { BrandMark } from "@/components/brand/brand-mark";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,7 @@ export default async function StartApplicationPage({
   if (!token?.trim()) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-muted/30 p-4">
+        <BrandMark className="mb-6" />
         <div className="w-full max-w-md rounded-lg border bg-card p-6 text-center shadow-sm">
           <h1 className="text-lg font-semibold text-foreground">Invalid link</h1>
           <p className="mt-2 text-sm text-muted-foreground">
@@ -31,6 +33,7 @@ export default async function StartApplicationPage({
   if (!payload) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-muted/30 p-4">
+        <BrandMark className="mb-6" />
         <div className="w-full max-w-md rounded-lg border bg-card p-6 text-center shadow-sm">
           <h1 className="text-lg font-semibold text-foreground">Link expired or invalid</h1>
           <p className="mt-2 text-sm text-muted-foreground">
@@ -54,6 +57,7 @@ export default async function StartApplicationPage({
   if (!grant) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-muted/30 p-4">
+        <BrandMark className="mb-6" />
         <div className="w-full max-w-md rounded-lg border bg-card p-6 text-center shadow-sm">
           <h1 className="text-lg font-semibold text-foreground">Grant not found</h1>
           <p className="mt-2 text-sm text-muted-foreground">
@@ -69,6 +73,7 @@ export default async function StartApplicationPage({
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-muted/30 p-4">
+        <BrandMark className="mb-6" />
       <div className="w-full max-w-md rounded-lg border bg-card p-6 shadow-sm">
         <h1 className="text-lg font-semibold text-foreground">Prepare with GrantsCopilot</h1>
         <p className="mt-2 text-sm text-muted-foreground">

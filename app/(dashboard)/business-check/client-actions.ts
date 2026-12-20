@@ -6,6 +6,7 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 import { sendEmail } from "@/lib/email";
 import { INVITE_DAYS, inviteEmail, inviteLink, newInviteToken, validInviteEmail } from "@/lib/client-invites";
 import { canAct } from "@/lib/permissions";
+import { loadPartnerBrand } from "@/lib/partner-branding";
 
 type InviteForm = { profileId: string; email: string; adviserName: string; note?: string };
 
@@ -24,7 +25,14 @@ async function loadClientProfile(profileId: string) {
     .eq("id", profileId)
     .maybeSingle();
   if (!profile || (profile as { isClient?: boolean }).isClient !== true) return { error: "That client profile was not found." } as const;
-  return { orgId, orgName: String((org as { name?: string }).name ?? ""), profile: profile as { id: string; businessName: string } } as const;
+  const brand = await loadPartnerBrand(orgId);
+  return {
+    orgId,
+    orgName: String((org as { name?: string }).name ?? ""),
+    profile: profile as { id: string; businessName: string },
+    partnerName: brand.brandName,
+    partnerLogoUrl: brand.brandLogoUrl,
+  } as const;
 }
 
 function checkForm(form: InviteForm): string | null {
@@ -47,6 +55,8 @@ export async function previewClientInvite(form: InviteForm) {
     businessName: loaded.profile.businessName,
     note: form.note?.trim() || null,
     link: inviteLink(appUrl(), "…"),
+    partnerName: loaded.partnerName,
+    partnerLogoUrl: loaded.partnerLogoUrl,
   });
   return { to: form.email.trim(), subject: email.subject, text: email.text };
 }
@@ -83,6 +93,8 @@ export async function sendClientInvite(form: InviteForm) {
     businessName: loaded.profile.businessName,
     note: form.note?.trim() || null,
     link: inviteLink(appUrl(), token),
+    partnerName: loaded.partnerName,
+    partnerLogoUrl: loaded.partnerLogoUrl,
   });
   const sent = await sendEmail(form.email.trim(), email.subject, email.html);
   if (!sent.success) {
