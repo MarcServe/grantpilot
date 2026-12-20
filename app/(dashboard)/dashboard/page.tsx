@@ -3,6 +3,8 @@ import { Suspense } from "react";
 import { ArrowRight, Building2, ChevronDown } from "lucide-react";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { getActiveOrg } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { isAdviserAccount } from "@/lib/account-type";
 import { EMPTY_TOP_MATCHES, loadTopMatches } from "@/lib/top-matches";
 import { grantDeadlineDisplay } from "@/lib/grant-deadline-display";
 import { applicationNeedsOutcomeReminder } from "@/lib/outcome-feedback";
@@ -74,8 +76,13 @@ async function FundingPlan({ profileId }: { profileId: string }) {
   return situation ? <FundingPlanCard situation={situation} /> : null;
 }
 
-export default async function DashboardPage() {
-  const { org, orgId, user } = await getActiveOrg();
+export default async function DashboardPage({ searchParams }: { searchParams?: Promise<{ own?: string }> }) {
+  const { org, orgId, user, role } = await getActiveOrg();
+  // An adviser account's home is its client list, unless it opened a client, is working in a
+  // client's workspace, or asked for its own business dashboard (?own=1).
+  const own = (await searchParams)?.own === "1";
+  const activeIsClient = (org.profiles?.[0] as { isClient?: unknown } | undefined)?.isClient === true;
+  if (!own && role !== "ADVISER" && !activeIsClient && isAdviserAccount(user.memberships)) redirect("/clients");
   const rawUser = user as Record<string, unknown> | undefined;
   const supabase = getSupabaseAdmin();
   const profile = org.profiles?.[0];

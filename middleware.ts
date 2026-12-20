@@ -11,6 +11,7 @@ const protectedPaths = [
   "/billing",
   "/data-vault",
   "/business-check",
+  "/clients",
   "/feedback",
   "/intelligence",
   "/founder-pack",
