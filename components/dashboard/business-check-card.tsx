@@ -28,7 +28,7 @@ export async function BusinessCheckCard({ organisationId, profileId }: { organis
       </div>
       {!check ? (
         <p className="mt-1 text-sm text-muted-foreground">
-          See what funders will find in your public records (Companies House and filed accounts) before you apply.
+          See what funders will find in your public records (Companies House, filed accounts and past public grants) before you apply.
         </p>
       ) : top.length === 0 ? (
         <p className="mt-1 text-sm text-muted-foreground">No risks found in your public records. Your filings and accounts look in order.</p>

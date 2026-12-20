@@ -141,7 +141,7 @@ export function CheckReport({ check }: { check: SavedBusinessCheck }) {
       )}
 
       <p className="text-xs text-muted-foreground">
-        Built from public records (Companies House register and filed accounts) on {checkedOn}. Ratings are a guide to what funders look at, not a decision;
+        Built from public records (the Companies House register, filed accounts and UKRI’s Gateway to Research) on {checkedOn}. Ratings are a guide to what funders look at, not a decision;
         check the records before relying on them.
       </p>
     </div>

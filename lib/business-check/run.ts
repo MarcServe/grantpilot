@@ -1,7 +1,8 @@
 import { fetchCompanyRecord, normaliseCompanyNumber } from "@/lib/company-record";
 import { fetchDocument, fetchRegisterPages } from "@/lib/business-check/companies-house";
 import { latestAccountsAnyFormat, latestAccountsFiling, parseAccounts } from "@/lib/business-check/accounts";
-import { buildFacts, summarise } from "@/lib/business-check/rules";
+import { buildFacts, grantFacts, ipFacts, summarise } from "@/lib/business-check/rules";
+import { fetchGrantsHistory } from "@/lib/business-check/grants-history";
 import { analyseFacts } from "@/lib/business-check/analyse";
 import type { BusinessCheckResult, CheckAudience } from "@/lib/business-check/types";
 
@@ -17,6 +18,7 @@ export async function runBusinessCheck(rawNumber: string, audience: CheckAudienc
   if (!number) throw new BusinessCheckError("That doesn't look like a Companies House number.", "invalid_number");
   const [company, register] = await Promise.all([fetchCompanyRecord(number), fetchRegisterPages(number)]);
   if (!company) throw new BusinessCheckError("Companies House has no company with that number.", "not_found");
+  const historyPromise = fetchGrantsHistory(company.name).catch(() => null);
 
   const filings = register.filings ?? [];
   const latest = latestAccountsFiling(filings);
@@ -36,7 +38,10 @@ export async function runBusinessCheck(rawNumber: string, audience: CheckAudienc
   if (accounts && newerPaperAccounts) {
     gaps.push(`Newer accounts (${newerPaperAccounts.description}) exist only as a scanned or PDF document, so the figures shown are from an earlier year.`);
   }
-  gaps.push("Past public grants, patents and trademarks are not yet included in this check.");
+  const grants = grantFacts(await historyPromise, company.name);
+  facts.push(...grants.facts, ...ipFacts(company.name));
+  gaps.push(...grants.gaps);
+  gaps.push("Grants from charities, trusts and councils (360Giving) are not included yet; UKRI and Innovate UK awards are.");
 
   const checkedAt = new Date().toISOString();
   const analysis = options.analyse === false ? null : await analyseFacts(facts, audience, company.name);
