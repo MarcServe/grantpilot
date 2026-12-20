@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, Briefcase } from "lucide-react";
 import { getActiveOrg } from "@/lib/auth";
 import { listChecks } from "@/lib/business-check/store";
+import { clientProfileIdsByCompany } from "@/lib/client-profiles";
 import { RunCheckButton } from "@/components/business-check/run-check-button";
 
 export const metadata: Metadata = { title: "Client checks | GrantsCopilot" };
@@ -14,7 +15,7 @@ export const dynamic = "force-dynamic";
  */
 export default async function ClientChecksPage() {
   const { orgId } = await getActiveOrg();
-  const checks = await listChecks(orgId, "adviser", 50);
+  const [checks, clientProfiles] = await Promise.all([listChecks(orgId, "adviser", 50), clientProfileIdsByCompany(orgId)]);
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">
@@ -62,6 +63,7 @@ export default async function ClientChecksPage() {
                       <span className="block text-xs text-muted-foreground">
                         {check.companyNumber} · {new Date(check.checkedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })} · {risks} risk
                         {risks === 1 ? "" : "s"}, {toCheck} to check
+                        {clientProfiles.has(check.companyNumber) && <span className="ml-1 font-semibold text-blue-700">· Client profile</span>}
                       </span>
                     </span>
                     <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />

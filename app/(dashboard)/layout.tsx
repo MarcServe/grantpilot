@@ -36,6 +36,7 @@ async function loadAccountNavData() {
       completionScore: Number(
         profile.completionScore ?? profile.completion_score ?? 0,
       ),
+      isClient: profile.isClient === true,
     })),
   };
 }
