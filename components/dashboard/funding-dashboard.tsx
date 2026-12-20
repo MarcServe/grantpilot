@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import {
   ArrowRight,
   BarChart3,
@@ -28,16 +29,110 @@ export type ApplicationProgress = { draft: number; inReview: number; submitted: 
 
 export type FundingDashboardProps = {
   displayName: string;
-  picks: MatchOverviewPick[];
+  /**
+   * The parts that need the match calculation. They arrive as their own streamed pieces
+   * (wrapped in Suspense by the page), so the rest of the dashboard shows straight away.
+   */
+  topOptions: ReactNode;
+  matchTiles: ReactNode;
+  deadlineTile: ReactNode;
+  progress: ApplicationProgress;
+  /** The soonest closing date among the top options, already formatted. */
+};
+
+/** The list of top options, or the empty state when nothing fits well enough. */
+export function TopOptionsBody({ picks }: { picks: MatchOverviewPick[] }) {
+  return picks.length > 0 ? (
+    <>
+      <ul className="divide-y">
+        {picks.map((pick) => (
+          <OptionRow key={pick.grant.grantId} pick={pick} />
+        ))}
+      </ul>
+      <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 border-t px-1 pt-2 text-xs text-muted-foreground sm:px-2">
+        <span className="inline-flex items-center gap-1"><StatusIcon status="met" /> Met</span>
+        <span className="inline-flex items-center gap-1"><StatusIcon status="check" /> Needs checking</span>
+        <span className="inline-flex items-center gap-1"><StatusIcon status="fail" /> Fails</span>
+        <span>Purpose fit is not confirmed eligibility.</span>
+      </p>
+    </>
+  ) : (
+    <div className="px-1 py-6 sm:px-2">
+      <p className="text-base font-semibold text-[#071a3a]">No strong matches today</p>
+      <p className="mt-1 max-w-md text-sm text-muted-foreground">
+        Nothing fits your business well enough to recommend right now. You will only hear from us when something does.
+      </p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Link href="/profile" className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">
+          Sharpen your Business DNA <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
+        <Link href="/grants" className="inline-flex items-center rounded-lg border px-4 py-2 text-sm font-semibold hover:bg-muted">
+          Browse the Grant Library
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+/** Shown while the top options are worked out. */
+export function TopOptionsSkeleton() {
+  return (
+    <div className="space-y-3 px-1 py-2 sm:px-2" role="status" aria-label="Finding your top funding options">
+      {[0, 1, 2].map((row) => (
+        <div key={row} className="space-y-2 border-b pb-3 last:border-b-0">
+          <div className="h-4 w-2/3 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+          <div className="h-3 w-1/2 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+          <div className="flex gap-2">
+            <div className="h-6 w-20 animate-pulse rounded-full bg-muted motion-reduce:animate-none" />
+            <div className="h-6 w-20 animate-pulse rounded-full bg-muted motion-reduce:animate-none" />
+          </div>
+        </div>
+      ))}
+      <p className="text-xs text-muted-foreground">Finding your top funding options…</p>
+    </div>
+  );
+}
+
+/** "Grants searched" and "Grants matched". */
+export function MatchCountTiles({ checkedCount, matchedCount, matchedCountIsMinimum, allChecksMetCount }: {
   checkedCount: number;
   matchedCount: number;
   matchedCountIsMinimum: boolean;
   allChecksMetCount: number;
-  queuedCount: number;
-  progress: ApplicationProgress;
-  /** The soonest closing date among the top options, already formatted. */
-  nextDeadline: { date: string; note: string } | null;
-};
+}) {
+  return (
+    <>
+      <StatTile icon={Search} label="Grants searched" value={checkedCount.toLocaleString("en-GB")}>
+        Scored against your business
+      </StatTile>
+      <StatTile icon={Layers} label="Grants matched" value={`${matchedCount}${matchedCountIsMinimum ? "+" : ""}`}>
+        {allChecksMetCount} {allChecksMetCount === 1 ? "meets" : "meet"} all fit checks
+      </StatTile>
+    </>
+  );
+}
+
+export function NextDeadlineTile({ nextDeadline }: { nextDeadline: { date: string; note: string } | null }) {
+  return (
+    <StatTile icon={Timer} label="Next deadline" value={nextDeadline?.date ?? "None"}>
+      {nextDeadline?.note ?? "Among your top options"}
+    </StatTile>
+  );
+}
+
+/** A tile's shape while its number is worked out. */
+export function StatTileSkeleton({ label }: { label: string }) {
+  return (
+    <div className="flex min-w-0 gap-3 rounded-2xl border bg-card p-3 sm:p-4" role="status" aria-label={`Loading ${label.toLowerCase()}`}>
+      <span className="hidden h-10 w-10 shrink-0 animate-pulse rounded-xl bg-muted motion-reduce:animate-none sm:block" />
+      <div className="min-w-0 flex-1">
+        <div className="text-xs font-medium text-muted-foreground sm:text-sm">{label}</div>
+        <div className="mt-1 h-6 w-16 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+        <div className="mt-1.5 h-3 w-24 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+      </div>
+    </div>
+  );
+}
 
 function CheckChip({ label, check }: { label: string; check: FitCheck }) {
   return (
@@ -172,14 +267,10 @@ const QUICK_LINKS = [
 
 export function FundingDashboard({
   displayName,
-  picks,
-  checkedCount,
-  matchedCount,
-  matchedCountIsMinimum,
-  allChecksMetCount,
-  queuedCount,
+  topOptions,
+  matchTiles,
+  deadlineTile,
   progress,
-  nextDeadline,
 }: FundingDashboardProps) {
   const totalApplications = progress.draft + progress.inReview + progress.submitted;
 
@@ -201,36 +292,7 @@ export function FundingDashboard({
               View all
             </Link>
           </div>
-          {picks.length > 0 ? (
-            <>
-              <ul className="divide-y">
-                {picks.map((pick) => (
-                  <OptionRow key={pick.grant.grantId} pick={pick} />
-                ))}
-              </ul>
-              <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 border-t px-1 pt-2 text-xs text-muted-foreground sm:px-2">
-                <span className="inline-flex items-center gap-1"><StatusIcon status="met" /> Met</span>
-                <span className="inline-flex items-center gap-1"><StatusIcon status="check" /> Needs checking</span>
-                <span className="inline-flex items-center gap-1"><StatusIcon status="fail" /> Fails</span>
-                <span>Purpose fit is not confirmed eligibility.</span>
-              </p>
-            </>
-          ) : (
-            <div className="px-1 py-6 sm:px-2">
-              <p className="text-base font-semibold text-[#071a3a]">No strong matches today</p>
-              <p className="mt-1 max-w-md text-sm text-muted-foreground">
-                Nothing fits your business well enough to recommend right now. You will only hear from us when something does.
-              </p>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Link href="/profile" className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">
-                  Sharpen your Business DNA <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
-                <Link href="/grants" className="inline-flex items-center rounded-lg border px-4 py-2 text-sm font-semibold hover:bg-muted">
-                  Browse the Grant Library
-                </Link>
-              </div>
-            </div>
-          )}
+          {topOptions}
         </section>
 
         <section aria-labelledby="application-progress" className="min-w-0 rounded-2xl border bg-card p-4 shadow-sm">
@@ -250,18 +312,11 @@ export function FundingDashboard({
       </div>
 
       <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
-        <StatTile icon={Search} label="Grants searched" value={checkedCount.toLocaleString("en-GB")}>
-          Scored against your business
-        </StatTile>
-        <StatTile icon={Layers} label="Grants matched" value={`${matchedCount}${matchedCountIsMinimum ? "+" : ""}`}>
-          {allChecksMetCount} {allChecksMetCount === 1 ? "meets" : "meet"} all fit checks
-        </StatTile>
+        {matchTiles}
         <StatTile icon={BarChart3} label="Applications" value={String(totalApplications)}>
           {progress.inReview} in review, {progress.submitted} submitted
         </StatTile>
-        <StatTile icon={Timer} label="Next deadline" value={nextDeadline?.date ?? "None"}>
-          {nextDeadline?.note ?? "Among your top options"}
-        </StatTile>
+        {deadlineTile}
       </div>
 
       <nav aria-label="Quick links" className="grid grid-cols-2 gap-2 rounded-2xl border bg-card p-2 sm:gap-3 sm:p-3 lg:grid-cols-4">
