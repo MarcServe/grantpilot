@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Briefcase } from "lucide-react";
 import { getActiveOrg } from "@/lib/auth";
 import { listChecks } from "@/lib/business-check/store";
 import { clientProfileIdsByCompany } from "@/lib/client-profiles";
+import { OpenWorkspaceButton } from "@/components/business-check/open-workspace-button";
 import { RunCheckButton } from "@/components/business-check/run-check-button";
 
 export const metadata: Metadata = { title: "Client checks | GrantsCopilot" };
@@ -14,7 +15,14 @@ export const dynamic = "force-dynamic";
  * the person preparing to meet it, with the checks already run listed below.
  */
 export default async function ClientChecksPage() {
-  const { orgId } = await getActiveOrg();
+  const { orgId, user } = await getActiveOrg();
+  // Clients who accepted an invite: their own workspaces, which this user advises.
+  const clientWorkspaces = user.memberships
+    .filter((m) => (m as { role?: string }).role === "ADVISER")
+    .map((membership) => {
+      const m = membership as { organisationId?: string; organisation?: { name?: string; profiles?: Array<{ businessName?: string | null }> } };
+      return { id: String(m.organisationId ?? ""), name: m.organisation?.profiles?.[0]?.businessName?.trim() || m.organisation?.name?.trim() || "Client workspace" };
+    });
   const [checks, clientProfiles] = await Promise.all([listChecks(orgId, "adviser", 50), clientProfileIdsByCompany(orgId)]);
 
   return (
@@ -45,6 +53,21 @@ export default async function ClientChecksPage() {
           <RunCheckButton audience="adviser" needsNumber />
         </div>
       </section>
+
+      {clientWorkspaces.length > 0 && (
+        <section aria-labelledby="client-workspaces" className="rounded-2xl border bg-card p-5 shadow-sm">
+          <h2 id="client-workspaces" className="text-lg font-bold text-[#071a3a]">Client workspaces</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Clients who accepted your invite. Open one to prepare applications with them.</p>
+          <ul className="mt-2 divide-y">
+            {clientWorkspaces.map((workspace) => (
+              <li key={workspace.id} className="flex items-center justify-between gap-3 py-3">
+                <span className="truncate font-semibold text-[#071a3a]">{workspace.name}</span>
+                <OpenWorkspaceButton organisationId={workspace.id} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section aria-labelledby="past-client-checks" className="rounded-2xl border bg-card p-5 shadow-sm">
         <h2 id="past-client-checks" className="text-lg font-bold text-[#071a3a]">Checks you’ve run</h2>

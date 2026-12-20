@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getActiveOrg } from "@/lib/auth";
+import { ADVISER_BLOCKED_MESSAGE, canAct } from "@/lib/permissions";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
 /**
@@ -12,7 +13,8 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ): Promise<NextResponse> {
   try {
-    const { orgId } = await getActiveOrg();
+    const { orgId, role } = await getActiveOrg();
+    if (!canAct(role, "delete_application")) return NextResponse.json({ error: ADVISER_BLOCKED_MESSAGE }, { status: 403 });
     const { id: applicationId } = await params;
     const supabase = getSupabaseAdmin();
 

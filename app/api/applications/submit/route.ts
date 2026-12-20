@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getActiveOrg } from "@/lib/auth";
+import { ADVISER_BLOCKED_MESSAGE, canAct } from "@/lib/permissions";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { notifyOrgMembers } from "@/lib/notify";
 import { markGrantUserState } from "@/lib/grant-user-state";
@@ -12,7 +13,8 @@ const submitSchema = z.object({
 
 export async function POST(req: Request): Promise<NextResponse> {
   try {
-    const { orgId } = await getActiveOrg();
+    const { orgId, role } = await getActiveOrg();
+    if (!canAct(role, "submit_application")) return NextResponse.json({ error: ADVISER_BLOCKED_MESSAGE }, { status: 403 });
 
     const body = await req.json();
     const parsed = submitSchema.safeParse(body);

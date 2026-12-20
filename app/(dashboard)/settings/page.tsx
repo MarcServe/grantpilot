@@ -8,6 +8,9 @@ import { NotificationPreferences } from "@/components/profile/notification-prefe
 import { NotificationTimezone } from "@/components/billing/notification-timezone";
 import { PortalCredentialsManager } from "@/components/settings/portal-credentials";
 import { planAllowsForOrg } from "@/lib/plan-features";
+import { getSupabaseAdmin } from "@/lib/supabase";
+import { canAct } from "@/lib/permissions";
+import { RemoveAdviserButton } from "@/components/settings/remove-adviser-button";
 
 export default async function SettingsPage() {
   let active;
@@ -17,7 +20,18 @@ export default async function SettingsPage() {
     redirect("/sign-in");
   }
 
-  const { user, org, role } = active;
+  const { user, org, role, orgId } = active;
+  // Advisers the business invited in, for the owner to see and remove.
+  const { data: adviserRows } = await getSupabaseAdmin()
+    .from("OrganisationMember")
+    .select("id, createdAt, User(email)")
+    .eq("organisationId", orgId)
+    .eq("role", "ADVISER");
+  const advisers = ((adviserRows ?? []) as Array<{ id: string; createdAt: string; User?: { email?: string } | { email?: string }[] | null }>).map((row) => ({
+    id: row.id,
+    since: row.createdAt,
+    email: (Array.isArray(row.User) ? row.User[0]?.email : row.User?.email) ?? "An adviser",
+  }));
   const userRow = user as {
     email?: string | null;
     name?: string | null;
@@ -48,6 +62,42 @@ export default async function SettingsPage() {
         <h1 className="text-2xl font-bold tracking-tight text-[#071a3a]">Settings</h1>
         <p className="mt-1 text-muted-foreground">Your account, alerts and billing.</p>
       </div>
+
+      {(role === "ADVISER" || advisers.length > 0) && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <UserRound className="h-4 w-4" />
+              People with access
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3 text-sm">
+            {role === "ADVISER" ? (
+              <p className="text-muted-foreground">
+                You’re working in {String((org as { name?: string }).name ?? "this business")}’s workspace as their adviser. You can prepare and review; only they can submit,
+                approve, pay or change who has access. Switch back to your own account from the menu at the top right.
+              </p>
+            ) : (
+              <>
+                <p className="text-muted-foreground">Advisers you accepted an invite from. They can prepare and review with you, but only you can submit, approve or pay.</p>
+                <ul className="divide-y rounded-xl border">
+                  {advisers.map((adviser) => (
+                    <li key={adviser.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
+                      <span>
+                        <span className="font-semibold text-[#071a3a]">{adviser.email}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          Adviser since {new Date(adviser.since).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}
+                        </span>
+                      </span>
+                      {canAct(role, "manage_people") && <RemoveAdviserButton memberId={adviser.id} email={adviser.email} />}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>

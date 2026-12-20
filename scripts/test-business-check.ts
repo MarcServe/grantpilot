@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { canAct } from "../lib/permissions";
+import { hashInviteToken, inviteEmail, isInviteUsable, inviteLink, newInviteToken, sameEmail, validInviteEmail } from "../lib/client-invites";
 import { isClientProfile, isMissingColumn } from "../lib/client-profiles";
 import { PLAN_LIMITS } from "../lib/plans";
 import { legalStructureFor, profileUpdateRow, profileUpdatesFromCheck, townFrom } from "../lib/business-check/profile-fill";
@@ -314,6 +316,58 @@ assert.deepEqual(strict?.risks.map((r) => r.title), ["Thin balance sheet"], "a r
   for (let i = 1; i < order.length; i++) assert.ok(PLAN_LIMITS[order[i]].clientProfiles > PLAN_LIMITS[order[i - 1]].clientProfiles);
   assert.deepEqual(order.map((plan) => PLAN_LIMITS[plan].clientProfiles), [1, 3, 10, 25, 100]);
   console.log("client profiles: ok");
+}
+
+// --- Advisers in a client's workspace: prepare and review, never decide ---
+{
+  for (const action of ["submit_application", "approve_application", "billing", "manage_people", "delete_application"] as const) {
+    assert.equal(canAct("ADVISER", action), false, `an adviser can't ${action}`);
+    assert.equal(canAct("OWNER", action), true, `the owner can ${action}`);
+    assert.equal(canAct("VIEWER", action), false);
+  }
+  assert.equal(canAct("MEMBER", "submit_application"), true, "members keep what they could do before");
+  assert.equal(canAct("MEMBER", "billing"), false, "billing stays with owners and admins");
+  assert.equal(canAct("ADMIN", "manage_people"), true);
+  assert.equal(canAct("adviser", "submit_application"), false, "case does not matter");
+  console.log("adviser permissions: ok");
+}
+
+// --- Client invites: hashed tokens, the exact email, the right person ---
+{
+  const first = newInviteToken();
+  const second = newInviteToken();
+  assert.notEqual(first.token, second.token);
+  assert.equal(first.token.length >= 40, true, "32 random bytes");
+  assert.equal(hashInviteToken(first.token), first.tokenHash);
+  assert.notEqual(first.tokenHash, first.token, "only the hash is stored");
+  assert.equal(inviteLink("https://www.grantscopilot.com/", "abc"), "https://www.grantscopilot.com/invite?token=abc");
+  assert.equal(validInviteEmail("founder@example.co.uk"), true);
+  assert.equal(validInviteEmail("not an email"), false);
+  assert.equal(sameEmail(" Founder@Example.co.uk", "founder@example.co.uk"), true);
+  assert.equal(sameEmail("a@example.com", "b@example.com"), false);
+  assert.equal(sameEmail(null, "b@example.com"), false);
+
+  const email = inviteEmail({
+    adviserName: "Sam Adviser",
+    adviserOrganisation: "Example Growth",
+    businessName: "EXAMPLE TESTING LIMITED",
+    note: "Great to meet <you>",
+    link: "https://www.grantscopilot.com/invite?token=abc",
+  });
+  assert.equal(email.subject, "Sam Adviser has prepared your GrantsCopilot workspace");
+  assert.match(email.text, /Sam Adviser \(Example Growth\) has set up a GrantsCopilot workspace for EXAMPLE TESTING LIMITED/);
+  assert.match(email.text, /Only you can submit, approve or pay, and you can remove their access at any time/);
+  assert.match(email.text, /Open your workspace: https:\/\/www\.grantscopilot\.com\/invite\?token=abc/);
+  assert.match(email.html, /Great to meet &lt;you&gt;/, "the note is escaped in the email");
+  assert.doesNotMatch(email.html, /<you>/);
+  const noNote = inviteEmail({ adviserName: "Sam", adviserOrganisation: "Sam", businessName: "X LTD", note: null, link: "https://x/invite?token=1" });
+  assert.doesNotMatch(noNote.text, /Their note/);
+  assert.match(noNote.text, /^Sam has set up/, "no organisation repeated when it is the same as the name");
+  assert.equal(isInviteUsable({ status: "pending", expiresAt: "2027-01-01T00:00:00Z" }, Date.parse("2026-12-20T00:00:00Z")), true);
+  assert.equal(isInviteUsable({ status: "pending", expiresAt: "2026-12-01T00:00:00Z" }, Date.parse("2026-12-20T00:00:00Z")), false, "expired");
+  assert.equal(isInviteUsable({ status: "accepted", expiresAt: "2027-01-01T00:00:00Z" }, Date.parse("2026-12-20T00:00:00Z")), false, "already used");
+  assert.equal(isInviteUsable(null), false);
+  console.log("client invites: ok");
 }
 
 console.log("business check: all checks passed");

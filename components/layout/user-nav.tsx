@@ -16,6 +16,10 @@ import {
 import { Building2, Check, ChevronDown, LogOut, Plus, User } from "lucide-react";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
 import { switchBusinessProfile } from "@/app/(dashboard)/profile/actions";
+import { switchWorkspace } from "@/app/(dashboard)/business-check/client-actions";
+
+/** A workspace the user can work in: their own, or a client's they were invited into as adviser. */
+type UserNavWorkspace = { id: string; name: string; adviser: boolean; active: boolean };
 
 type UserNavProfile = {
   id: string;
@@ -39,11 +43,13 @@ export function UserNav({
   profiles = [],
   activeProfileId,
   profileLimit = 1,
+  workspaces = [],
 }: {
   accountName?: string | null;
   profiles?: UserNavProfile[];
   activeProfileId?: string | null;
   profileLimit?: number;
+  workspaces?: UserNavWorkspace[];
 }) {
   const router = useRouter();
   const [user, setUser] = useState<SupabaseUser | null>(null);
@@ -88,6 +94,20 @@ export function UserNav({
     });
   }
 
+  function handleSwitchWorkspace(workspaceId: string) {
+    if (isSwitching) return;
+    startTransition(async () => {
+      const result = await switchWorkspace(workspaceId);
+      if (result.error) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success("Workspace switched");
+      router.push("/dashboard");
+      router.refresh();
+    });
+  }
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -114,6 +134,26 @@ export function UserNav({
             <p className="text-xs text-muted-foreground">{user.email}</p>
           </div>
         </div>
+        {workspaces.length > 1 ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel className="text-xs font-bold uppercase text-muted-foreground">Workspaces</DropdownMenuLabel>
+            {workspaces.map((workspace) => (
+              <DropdownMenuItem
+                key={workspace.id}
+                disabled={workspace.active || isSwitching}
+                onSelect={() => handleSwitchWorkspace(workspace.id)}
+                className="items-start gap-2"
+              >
+                {workspace.active ? <Check className="mt-0.5 h-4 w-4 text-[#18a45f]" /> : <Building2 className="mt-0.5 h-4 w-4" />}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{workspace.name}</span>
+                  <span className="block text-xs text-muted-foreground">{workspace.adviser ? "Client · you advise" : "Your account"}</span>
+                </span>
+              </DropdownMenuItem>
+            ))}
+          </>
+        ) : null}
         {profiles.length > 0 ? (
           <>
             <DropdownMenuSeparator />
