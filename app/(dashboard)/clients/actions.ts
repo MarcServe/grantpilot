@@ -1,0 +1,50 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { getActiveOrg } from "@/lib/auth";
+import { getSupabaseAdmin } from "@/lib/supabase";
+import { ownMembership } from "@/lib/account-type";
+
+/** Set the account up as an adviser, incubator or partner (AGENCY), or back to a business (FOUNDER). */
+export async function setAccountType(kind: "adviser" | "business", organisationName?: string) {
+  const { user } = await getActiveOrg();
+  const own = ownMembership(user.memberships);
+  if (!own?.organisationId || (own.role !== "OWNER" && own.role !== "ADMIN")) return { error: "Only the account owner can change this." };
+  const update: Record<string, unknown> = { type: kind === "adviser" ? "AGENCY" : "FOUNDER" };
+  const name = String(organisationName ?? "").replace(/\s+/g, " ").trim();
+  if (name) {
+    if (name.length > 120) return { error: "Keep the organisation name under 120 characters." };
+    update.name = name;
+  }
+  const { error } = await getSupabaseAdmin().from("Organisation").update(update).eq("id", own.organisationId);
+  if (error) return { error: error.message };
+  revalidatePath("/", "layout");
+  return { success: true, href: kind === "adviser" ? "/clients" : "/dashboard" };
+}
+
+/** The adviser's own account and the client organisations they advise, for checks below. */
+async function adviserScope() {
+  const { user } = await getActiveOrg();
+  const own = ownMembership(user.memberships);
+  const advised = (user.memberships as Array<{ role?: string; organisationId?: string }>).filter((m) => m.role === "ADVISER").map((m) => String(m.organisationId));
+  return { ownOrgId: own?.organisationId ? String(own.organisationId) : null, advised };
+}
+
+/** Set a client's cohort and private note, kept on the adviser's account. */
+export async function saveClientNotes(profileId: string, cohort: string | null, notes: string | null) {
+  const { ownOrgId, advised } = await adviserScope();
+  if (!ownOrgId) return { error: "We couldn't find your account." };
+  const db = getSupabaseAdmin();
+  const { data: profile } = await db.from("BusinessProfile").select("id, organisationId, isClient").eq("id", profileId).maybeSingle();
+  const row = profile as { organisationId?: string; isClient?: boolean } | null;
+  const yours = row && ((row.organisationId === ownOrgId && row.isClient === true) || advised.includes(String(row.organisationId)));
+  if (!yours) return { error: "That client was not found." };
+  const cleanCohort = String(cohort ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || null;
+  const cleanNotes = String(notes ?? "").trim().slice(0, 1000) || null;
+  const { error } = await db
+    .from("adviser_clients")
+    .upsert({ adviser_org_id: ownOrgId, profile_id: profileId, cohort: cleanCohort, notes: cleanNotes, updated_at: new Date().toISOString() }, { onConflict: "adviser_org_id,profile_id" });
+  if (error) return { error: /adviser_clients/.test(error.message) ? "Cohorts are being switched on. Please try again shortly." : error.message };
+  revalidatePath("/clients");
+  return { success: true };
+}

@@ -11,6 +11,7 @@ import { planAllowsForOrg } from "@/lib/plan-features";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { canAct } from "@/lib/permissions";
 import { RemoveAdviserButton } from "@/components/settings/remove-adviser-button";
+import { AccountTypeForm } from "@/components/clients/account-type-form";
 import { BrandingSettings } from "@/components/settings/branding-settings";
 import { loadPartnerBrand } from "@/lib/partner-branding";
 import { AdviserListingSettings } from "@/components/settings/adviser-listing-settings";
@@ -71,6 +72,23 @@ export default async function SettingsPage() {
         <h1 className="text-2xl font-bold tracking-tight text-[#071a3a]">Settings</h1>
         <p className="mt-1 text-muted-foreground">Your account, alerts and billing.</p>
       </div>
+
+      {role !== "ADVISER" && canAct(role, "manage_people") && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <UserRound className="h-4 w-4" />
+              Account type
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <AccountTypeForm
+              current={String((org as { type?: string }).type ?? "").toUpperCase() === "AGENCY" ? "adviser" : "business"}
+              defaultName={String((org as { name?: string }).name ?? "")}
+            />
+          </CardContent>
+        </Card>
+      )}
 
       {(role === "ADVISER" || advisers.length > 0) && (
         <Card>

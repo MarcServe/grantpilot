@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Users,
   ClipboardCheck,
   BarChart3,
   BriefcaseBusiness,
@@ -69,21 +70,33 @@ function isActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/** Adviser accounts start from their clients; anyone with clients gets a Clients link. */
+function withClients(items: typeof primaryNavItems, mode: "none" | "clients" | "adviser"): typeof primaryNavItems {
+  if (mode === "none") return items;
+  const clients = { href: "/clients", label: "Clients", icon: Users } as (typeof primaryNavItems)[number];
+  const renamed = items.map((item) =>
+    mode === "adviser" && item.href === "/business-check" ? ({ ...item, href: "/business-check/clients", label: "Client checks" } as (typeof primaryNavItems)[number]) : item,
+  );
+  return mode === "adviser" ? [clients, ...renamed] : [renamed[0], clients, ...renamed.slice(1)];
+}
+
 function NavLinks({
   className,
   onLinkClick,
   compact = false,
   pendingOutcomes = 0,
+  clientsMode = "none",
 }: {
   className?: string;
   onLinkClick?: () => void;
   compact?: boolean;
   pendingOutcomes?: number;
+  clientsMode?: "none" | "clients" | "adviser";
 }) {
   const pathname = usePathname();
   const currentPathname = pathname ?? "";
   const router = useRouter();
-  const groups = [primaryNavItems, secondaryNavItems];
+  const groups = [withClients(primaryNavItems, clientsMode), secondaryNavItems];
 
   return (
     <>
@@ -147,11 +160,14 @@ export function DashboardNav({
   profileStrength = 0,
   placement = "sidebar",
   pendingOutcomes = 0,
+  clientsMode = "none",
 }: {
   profileStrength?: number;
   placement?: DashboardNavPlacement;
   /** Submitted applications still waiting for the user to record a result. */
   pendingOutcomes?: number;
+  /** "adviser": an adviser account (Clients first); "clients": anyone else with clients. */
+  clientsMode?: "none" | "clients" | "adviser";
 }) {
   const [open, setOpen] = useState(false);
   const score = Math.max(0, Math.min(100, Math.round(profileStrength)));
@@ -180,7 +196,7 @@ export function DashboardNav({
           </SheetHeader>
           {/* The sheet is full height, so the link list must scroll on short screens. */}
           <nav className="mt-6 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-6 [-webkit-overflow-scrolling:touch]">
-            <NavLinks compact onLinkClick={() => setOpen(false)} pendingOutcomes={pendingOutcomes} />
+            <NavLinks compact onLinkClick={() => setOpen(false)} pendingOutcomes={pendingOutcomes} clientsMode={clientsMode} />
           </nav>
         </SheetContent>
       </Sheet>
@@ -190,7 +206,7 @@ export function DashboardNav({
   return (
     <>
       <nav className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto [-webkit-overflow-scrolling:touch] pr-0.5">
-        <NavLinks pendingOutcomes={pendingOutcomes} />
+        <NavLinks pendingOutcomes={pendingOutcomes} clientsMode={clientsMode} />
       </nav>
 
       <Link

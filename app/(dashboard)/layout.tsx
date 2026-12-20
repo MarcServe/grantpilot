@@ -10,6 +10,7 @@ import { Bell } from "lucide-react";
 import { UserNav } from "@/components/layout/user-nav";
 import { DashboardNav } from "@/components/layout/dashboard-nav";
 import { getActiveOrg } from "@/lib/auth";
+import { hasClientsView, isAdviserAccount } from "@/lib/account-type";
 import { fetchApplicationsNeedingOutcome } from "@/lib/outcome-feedback";
 import { PLAN_LIMITS } from "@/lib/plans";
 import { resolveEffectivePlanForOrg } from "@/lib/plan-features";
@@ -57,8 +58,12 @@ async function pendingOutcomeCount(orgId: string): Promise<number> {
   }
 }
 
+function clientsModeFor(memberships: unknown[]): "none" | "clients" | "adviser" {
+  return isAdviserAccount(memberships) ? "adviser" : hasClientsView(memberships) ? "clients" : "none";
+}
+
 async function SidebarNavWithProfileStrength() {
-  const { org, orgId } = await getActiveOrg();
+  const { org, orgId, user } = await getActiveOrg();
   const profile = org.profiles?.[0];
   const profileStrength = profile ? criteriaProfileCompletionScore(profile) : 0;
 
@@ -67,14 +72,15 @@ async function SidebarNavWithProfileStrength() {
       profileStrength={profileStrength}
       placement="sidebar"
       pendingOutcomes={await pendingOutcomeCount(orgId)}
+      clientsMode={clientsModeFor(user.memberships)}
     />
   );
 }
 
 /** The phone menu, with the same outcome count as the sidebar. */
 async function HeaderNavWithOutcomeCount() {
-  const { orgId } = await getActiveOrg();
-  return <DashboardNav profileStrength={0} placement="header" pendingOutcomes={await pendingOutcomeCount(orgId)} />;
+  const { orgId, user } = await getActiveOrg();
+  return <DashboardNav profileStrength={0} placement="header" pendingOutcomes={await pendingOutcomeCount(orgId)} clientsMode={clientsModeFor(user.memberships)} />;
 }
 
 export default function DashboardLayout({
