@@ -9,6 +9,9 @@ import type { GrantsHistory } from "@/lib/business-check/grants-history";
  * and every fact names the record it came from.
  */
 
+/** Net assets below this are a very small balance sheet. */
+const SMALL_BALANCE_SHEET = 1_000;
+
 const gbp = (value: number) => `${value < 0 ? "−" : ""}£${Math.abs(Math.round(value)).toLocaleString("en-GB")}`;
 const ukDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
@@ -88,8 +91,13 @@ export function buildFacts(input: RuleInput): { facts: CheckFact[]; gaps: string
         section: "accounts",
         label: "Net assets",
         value: `${accounts.netAssets < 0 ? "Net liabilities" : "Net assets"} of ${gbp(Math.abs(accounts.netAssets))} at ${period}${fell}`,
-        rating: accounts.netAssets < 0 ? "red" : "green",
-        why: accounts.netAssets < 0 ? "Funders test financial viability; a business that owes more than it owns may need a parent guarantee or new investment first." : undefined,
+        rating: accounts.netAssets < 0 ? "red" : accounts.netAssets < SMALL_BALANCE_SHEET ? "amber" : "green",
+        why:
+          accounts.netAssets < 0
+            ? "Funders test financial viability; a business that owes more than it owns may need a parent guarantee or new investment first."
+            : accounts.netAssets < SMALL_BALANCE_SHEET
+              ? "A very small balance sheet: funders may ask how you'll cover project costs, especially for grants paid in arrears or needing match funding."
+              : undefined,
         source: src,
       });
     }
@@ -124,7 +132,15 @@ export function buildFacts(input: RuleInput): { facts: CheckFact[]; gaps: string
       });
     }
     if (accounts.employees != null) {
-      facts.push({ id: "employees", section: "accounts", label: "Employees", value: `Average of ${accounts.employees} employee${accounts.employees === 1 ? "" : "s"} in the year to ${period}`, rating: "info", source: src });
+      facts.push({
+        id: "employees",
+        section: "accounts",
+        label: "Employees",
+        value: `Average of ${accounts.employees} employee${accounts.employees === 1 ? "" : "s"} in the year to ${period}`,
+        rating: accounts.employees === 0 ? "amber" : "info",
+        why: accounts.employees === 0 ? "No employees on the accounts: be ready to show who will deliver the project (directors, contractors or planned hires)." : undefined,
+        source: src,
+      });
     }
     const age = monthsSince(accounts.periodEnd, now);
     if (age > 21) {
