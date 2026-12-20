@@ -60,7 +60,7 @@ export default async function NavigateComplexityPage() {
               : "Explore open UK funding options and get guidance on complex eligibility, from poor credit to company age."}
           </p>
           <div className="mt-6">
-            <SituationHelper />
+            <SituationHelper resultsTargetId="situation-results" />
           </div>
         </div>
 
@@ -76,6 +76,9 @@ export default async function NavigateComplexityPage() {
           </div>
         </div>
       </section>
+
+      {/* The funding plan appears here, full width, once the visitor runs the helper. */}
+      <div id="situation-results" className="mx-auto max-w-[1480px] px-4 empty:hidden sm:px-6 lg:px-10 [&:not(:empty)]:mb-10" />
 
       {proof.length > 0 && (
         <section aria-label="What's open to you" className="mx-auto max-w-[1480px] px-4 sm:px-6 lg:px-10">
