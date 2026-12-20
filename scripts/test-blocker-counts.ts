@@ -92,4 +92,9 @@ assert.equal(statedTradingYears("trading for six years"), 6);
 assert.equal(statedTradingYears("incorporated 18 months"), 1.5);
 assert.equal(checklistFor(["poor_credit"]).length, 2, "one per circumstance plus the evidence item");
 
+// Time to apply: a scored competition is never quick, whatever the listing says.
+const competition = grantTraits(grant({ name: "Smart Grant", funder: "Innovate UK", applicationUrl: "https://apply-for-innovation-funding.service.gov.uk/competition/1" }));
+assert.equal(competition.quickToApply, false);
+assert.equal(typeof counts.quickToApply, "number");
+
 console.log("blocker counts: all checks passed");

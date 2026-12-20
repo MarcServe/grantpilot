@@ -272,6 +272,33 @@ export default async function LandingPage() {
           </dl>
         </section>
 
+        <section aria-labelledby="holding-back-title" className="mx-auto max-w-[1480px] px-4 pb-4 sm:px-6 lg:px-10">
+          <h2 id="holding-back-title" className="text-xl font-black text-[#071a3a] sm:text-2xl">What&apos;s holding you back?</h2>
+          <div className="mt-3 grid gap-3 md:grid-cols-3">
+            {[
+              { href: "/save-time", title: "No time to search and apply", body: "Matched every day, with the forms filled in for you." },
+              { href: "/navigate-complexity", title: "A complex situation", body: "Poor credit, company age, no match funding or a past rejection." },
+              { href: "/reduce-risk", title: "Worried about the risk", body: "No personal guarantee, government-backed, and a 1:1 adviser." },
+            ].map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="group flex items-start justify-between gap-3 rounded-2xl border border-[#d8e2f2] bg-white p-4 shadow-sm transition-colors hover:border-[#9db8e8]"
+              >
+                <span>
+                  <span className="block font-black text-[#071a3a]">{item.title}</span>
+                  <span className="mt-0.5 block text-sm text-[#51627d]">{item.body}</span>
+                </span>
+                <span aria-hidden="true" className="mt-0.5 text-[#2167e8] transition-transform group-hover:translate-x-0.5">→</span>
+              </Link>
+            ))}
+          </div>
+          <p className="mt-3 text-sm text-[#51627d]">
+            Comparing your options?{" "}
+            <Link href="/alternatives" className="font-bold text-[#2167e8] hover:underline">See how GrantsCopilot compares</Link>.
+          </p>
+        </section>
+
         <section id="get-started" className="mx-auto max-w-[1480px] px-4 py-8 sm:px-6 sm:py-10 lg:px-10" aria-labelledby="thirty-mins-title">
           <div className="rounded-[24px] bg-[linear-gradient(115deg,#e7f1ff,#ffffff)] p-5 shadow-[0_18px_50px_rgba(7,26,58,0.08)] sm:p-8 lg:p-10">
             <h2 id="thirty-mins-title" className="mx-auto max-w-3xl text-center text-[clamp(1.75rem,5vw,2.75rem)] font-black leading-tight text-[#071a3a]">
@@ -636,6 +663,9 @@ export default async function LandingPage() {
             </Link>
             <Link href="/refund" className="hover:text-[#2167e8]">
               Refund policy
+            </Link>
+            <Link href="/partners" className="hover:text-[#2167e8]">
+              Partners
             </Link>
             <Link
               href={isSignedIn ? "/dashboard" : "/sign-in"}

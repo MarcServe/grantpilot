@@ -34,7 +34,11 @@ export function MarketingShell({ children }: { children: ReactNode }) {
         <div className="mx-auto flex max-w-[1480px] flex-col gap-4 px-4 py-8 text-sm font-semibold text-[#51627d] sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-10">
           <p>© 2026 GrantsCopilot. Funding intelligence for founders and SMEs.</p>
           <nav aria-label="Footer" className="flex flex-wrap gap-4">
+            <Link href="/save-time" className="hover:text-[#2167e8]">Save time</Link>
             <Link href="/navigate-complexity" className="hover:text-[#2167e8]">Complex situations</Link>
+            <Link href="/reduce-risk" className="hover:text-[#2167e8]">Reduce risk</Link>
+            <Link href="/alternatives" className="hover:text-[#2167e8]">Compare</Link>
+            <Link href="/partners" className="hover:text-[#2167e8]">Partners</Link>
             <Link href="/how-it-works" className="hover:text-[#2167e8]">How it works</Link>
             <Link href="/privacy" className="hover:text-[#2167e8]">Privacy</Link>
             <Link href="/terms" className="hover:text-[#2167e8]">Terms</Link>
