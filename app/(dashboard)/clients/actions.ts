@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getActiveOrg } from "@/lib/auth";
+import { getActiveOrg, setActiveOrgCookie, setActiveProfileCookie } from "@/lib/auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { ownMembership } from "@/lib/account-type";
 
@@ -18,6 +18,12 @@ export async function setAccountType(kind: "adviser" | "business", organisationN
   }
   const { error } = await getSupabaseAdmin().from("Organisation").update(update).eq("id", own.organisationId);
   if (error) return { error: error.message };
+  // Back in your own account, on your own business: not on a client profile left open.
+  await setActiveOrgCookie(String(own.organisationId));
+  const ownProfiles = ((own as { organisation?: { profiles?: Array<{ id?: string; isClient?: boolean; createdAt?: string }> } }).organisation?.profiles ?? [])
+    .filter((p) => !p.isClient)
+    .sort((a, b) => String(a.createdAt ?? "").localeCompare(String(b.createdAt ?? "")));
+  if (kind === "business" && ownProfiles[0]?.id) await setActiveProfileCookie(ownProfiles[0].id);
   revalidatePath("/", "layout");
   return { success: true, href: kind === "adviser" ? "/clients" : "/dashboard" };
 }

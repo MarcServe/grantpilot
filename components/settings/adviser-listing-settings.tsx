@@ -14,7 +14,8 @@ const STATUS_TEXT: Record<string, { label: string; tone: string; detail: string 
   none: { label: "Not listed", tone: "bg-slate-100 text-slate-700", detail: "Save your listing to send it to GrantsCopilot for approval." },
   pending: { label: "Waiting for approval", tone: "bg-amber-100 text-amber-900", detail: "GrantsCopilot checks every adviser before businesses can see them. We’ll email you when it’s live." },
   approved: { label: "Listed", tone: "bg-emerald-100 text-emerald-800", detail: "Businesses can find you on Find an adviser and on grant pages in your areas." },
-  rejected: { label: "Not approved", tone: "bg-red-100 text-red-800", detail: "Your listing wasn’t approved. Update it and save to send it again, or reply to our email." },
+  // Used both when a listing is declined and when an approved one is taken down.
+  rejected: { label: "Not showing", tone: "bg-red-100 text-red-800", detail: "Businesses can’t see your listing: it wasn’t approved, or GrantsCopilot took it down. Update it and save to send it again, or reply to our email." },
 };
 
 function toggle<T extends string>(list: T[], key: T): T[] {
@@ -31,7 +32,9 @@ export function AdviserListingSettings({ listing }: { listing: OwnListing }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
-  const status = STATUS_TEXT[listing.status ?? "none"];
+  // The badge follows the latest save straight away, before the page itself refreshes.
+  const [currentStatus, setCurrentStatus] = useState(listing.status);
+  const status = STATUS_TEXT[currentStatus ?? "none"];
 
   async function save() {
     setBusy(true);
@@ -41,6 +44,7 @@ export function AdviserListingSettings({ listing }: { listing: OwnListing }) {
     setBusy(false);
     if (result.error) return setError(result.error);
     setSaved(result.status === "approved" ? "Listing updated." : "Sent to GrantsCopilot for approval.");
+    setCurrentStatus((result.status as typeof listing.status) ?? "pending");
     router.refresh();
   }
 

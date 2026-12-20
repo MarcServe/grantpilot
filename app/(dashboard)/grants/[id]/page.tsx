@@ -66,10 +66,13 @@ function resolveBackLink(
   const rawFrom = searchParams?.from;
   const from = Array.isArray(rawFrom) ? rawFrom[0] : rawFrom;
 
-  if (from === "matches") return BACK_LINKS.matches;
   if (from === "dashboard") return BACK_LINKS.dashboard;
   if (from === "applications") return BACK_LINKS.applications;
-  return { ...BACK_LINKS.grants, href: libraryBackHref(searchParams?.back) };
+  // Only a Grant Library card says it came from the library (from=grants). Anything else, such as
+  // a match email, a refresh or a link opened directly, goes back to the business's matches;
+  // the full library is offered beside it.
+  if (from === "grants" || searchParams?.back) return { ...BACK_LINKS.grants, href: libraryBackHref(searchParams?.back) };
+  return BACK_LINKS.matches;
 }
 
 /** Library settings a "Back" link may carry: anything else is dropped, so it only ever leads to the library. */

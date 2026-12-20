@@ -1,6 +1,9 @@
+import { LoadingNotice } from "@/components/ui/loading-notice";
+
 export default function DashboardLoading() {
   return (
     <div className="min-w-0 space-y-6 sm:space-y-7">
+      <LoadingNotice />
       <section className="overflow-hidden rounded-[26px] bg-white shadow-[0_24px_70px_rgba(7,26,58,0.08)]">
         <div className="grid min-w-0 gap-0 xl:grid-cols-[minmax(0,1fr)_360px]">
           <div className="min-w-0 p-4 sm:p-8">
