@@ -146,3 +146,12 @@ body:has([data-slot="sheet-content"][data-state="open"], [data-slot="dialog-cont
   :is(#talkweb-widget-container, #talkweb-launcher-handle, #talkweb-minimized-bar) {
   display: none !important;
 }
+
+/* Printing a business check (Save as PDF): the report only, colours kept, no widgets. */
+@media print {
+  @page { margin: 14mm; }
+  body { background: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  [data-print-hidden] { display: none !important; }
+  #talkweb-widget-container, #talkweb-launcher-handle, #talkweb-minimized-bar, nextjs-portal { display: none !important; }
+  .print-avoid-break { break-inside: avoid; }
+}

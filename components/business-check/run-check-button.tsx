@@ -9,7 +9,21 @@ import { Loader2, RefreshCw, Search } from "lucide-react";
  * Runs the business check. Asks for a company number when the Business DNA has none.
  * A recent check (under 30 days) is reused unless "refresh" is pressed.
  */
-export function RunCheckButton({ needsNumber, refresh = false, label }: { needsNumber?: boolean; refresh?: boolean; label?: string }) {
+export function RunCheckButton({
+  needsNumber,
+  refresh = false,
+  label,
+  audience = "self",
+  companyNumber,
+}: {
+  needsNumber?: boolean;
+  refresh?: boolean;
+  label?: string;
+  /** "adviser": check a client's company and open the saved check. */
+  audience?: "self" | "adviser";
+  /** For "run again" on a saved client check. */
+  companyNumber?: string;
+}) {
   const router = useRouter();
   const [number, setNumber] = useState("");
   const [state, setState] = useState<"idle" | "running">("idle");
@@ -22,12 +36,16 @@ export function RunCheckButton({ needsNumber, refresh = false, label }: { needsN
     const res = await fetch("/api/business-check", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ audience: "self", refresh, companyNumber: needsNumber ? number : undefined }),
+      body: JSON.stringify({ audience, refresh, companyNumber: needsNumber ? number : companyNumber }),
     }).catch(() => null);
     const data = res ? await res.json().catch(() => ({})) : {};
     setState("idle");
     if (!res?.ok) {
       setError({ text: data.error ?? "We couldn't finish the check just now. Please try again.", upgrade: data.upgradeHref });
+      return;
+    }
+    if (audience === "adviser" && data.check?.id) {
+      router.push(`/business-check/${data.check.id}`);
       return;
     }
     router.refresh();
@@ -59,7 +77,7 @@ export function RunCheckButton({ needsNumber, refresh = false, label }: { needsN
         }
       >
         {state === "running" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : refresh ? <RefreshCw className="h-4 w-4" aria-hidden="true" /> : <Search className="h-4 w-4" aria-hidden="true" />}
-        {state === "running" ? "Checking public records…" : label ?? (refresh ? "Run again" : "Run my business check")}
+        {state === "running" ? "Checking public records…" : label ?? (refresh ? "Run again" : audience === "adviser" ? "Check this company" : "Run my business check")}
       </button>
       {error && (
         <p role="alert" className="text-sm font-medium text-red-700">
