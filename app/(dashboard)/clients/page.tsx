@@ -4,6 +4,8 @@ import { Download, Users, Plus } from "lucide-react";
 import { getActiveOrg } from "@/lib/auth";
 import { deadlinesWithin, loadAdviserClients, pageNow, sortClients } from "@/lib/adviser-clients";
 import { ClientsTable } from "@/components/clients/clients-table";
+import { AdviserRequestsInbox } from "@/components/clients/adviser-requests-inbox";
+import { canRespond, loadAdviserInbox } from "@/lib/adviser-requests";
 
 export const metadata: Metadata = { title: "Clients | GrantsCopilot" };
 export const dynamic = "force-dynamic";
@@ -20,7 +22,9 @@ export default async function ClientsPage({ searchParams }: { searchParams: Sear
   const own = memberships.find((m) => m.role === "OWNER") ?? memberships.find((m) => m.role === "ADMIN") ?? memberships.find((m) => m.role !== "ADVISER");
   const ownOrganisationId = String(own?.organisationId ?? "");
   const advised = memberships.filter((m) => m.role === "ADVISER").map((m) => String(m.organisationId));
-  const all = ownOrganisationId ? await loadAdviserClients(ownOrganisationId, advised) : [];
+  const [all, inbox] = ownOrganisationId
+    ? await Promise.all([loadAdviserClients(ownOrganisationId, advised), loadAdviserInbox(ownOrganisationId)])
+    : [[], { supported: false, requests: [] }];
 
   const order = params.sort === "name" || params.sort === "matches" ? params.sort : "deadline";
   const cohorts = [...new Set(all.map((row) => row.cohort).filter((c): c is string => Boolean(c)))].sort();
@@ -59,6 +63,8 @@ export default async function ClientsPage({ searchParams }: { searchParams: Sear
           </Link>
         </div>
       </header>
+
+      {inbox.supported && <AdviserRequestsInbox requests={inbox.requests} canAnswer={canRespond(own?.role)} />}
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
         {[
