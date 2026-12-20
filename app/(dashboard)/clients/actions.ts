@@ -21,3 +21,30 @@ export async function setAccountType(kind: "adviser" | "business", organisationN
   revalidatePath("/", "layout");
   return { success: true, href: kind === "adviser" ? "/clients" : "/dashboard" };
 }
+
+/** The adviser's own account and the client organisations they advise, for checks below. */
+async function adviserScope() {
+  const { user } = await getActiveOrg();
+  const own = ownMembership(user.memberships);
+  const advised = (user.memberships as Array<{ role?: string; organisationId?: string }>).filter((m) => m.role === "ADVISER").map((m) => String(m.organisationId));
+  return { ownOrgId: own?.organisationId ? String(own.organisationId) : null, advised };
+}
+
+/** Set a client's cohort and private note, kept on the adviser's account. */
+export async function saveClientNotes(profileId: string, cohort: string | null, notes: string | null) {
+  const { ownOrgId, advised } = await adviserScope();
+  if (!ownOrgId) return { error: "We couldn't find your account." };
+  const db = getSupabaseAdmin();
+  const { data: profile } = await db.from("BusinessProfile").select("id, organisationId, isClient").eq("id", profileId).maybeSingle();
+  const row = profile as { organisationId?: string; isClient?: boolean } | null;
+  const yours = row && ((row.organisationId === ownOrgId && row.isClient === true) || advised.includes(String(row.organisationId)));
+  if (!yours) return { error: "That client was not found." };
+  const cleanCohort = String(cohort ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || null;
+  const cleanNotes = String(notes ?? "").trim().slice(0, 1000) || null;
+  const { error } = await db
+    .from("adviser_clients")
+    .upsert({ adviser_org_id: ownOrgId, profile_id: profileId, cohort: cleanCohort, notes: cleanNotes, updated_at: new Date().toISOString() }, { onConflict: "adviser_org_id,profile_id" });
+  if (error) return { error: /adviser_clients/.test(error.message) ? "Cohorts are being switched on. Please try again shortly." : error.message };
+  revalidatePath("/clients");
+  return { success: true };
+}

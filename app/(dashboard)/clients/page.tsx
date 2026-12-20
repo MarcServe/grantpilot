@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Users, Plus } from "lucide-react";
+import { Download, Users, Plus } from "lucide-react";
 import { getActiveOrg } from "@/lib/auth";
 import { deadlinesWithin, loadAdviserClients, pageNow, sortClients } from "@/lib/adviser-clients";
 import { ClientsTable } from "@/components/clients/clients-table";
@@ -45,9 +45,19 @@ export default async function ClientsPage({ searchParams }: { searchParams: Sear
           </h1>
           <p className="text-sm text-muted-foreground">Every business you advise: their best grants, what’s due, and who the next step waits on.</p>
         </div>
-        <Link href="/business-check/clients" className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700">
-          <Plus className="h-4 w-4" aria-hidden="true" /> Add a client
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          {all.length > 0 && (
+            <a
+              href={`/api/clients/export${params.cohort ? `?cohort=${encodeURIComponent(params.cohort)}` : ""}`}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border bg-card px-4 text-sm font-semibold hover:bg-muted"
+            >
+              <Download className="h-4 w-4" aria-hidden="true" /> Export CSV{params.cohort ? ` (${params.cohort})` : ""}
+            </a>
+          )}
+          <Link href="/business-check/clients" className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700">
+            <Plus className="h-4 w-4" aria-hidden="true" /> Add a client
+          </Link>
+        </div>
       </header>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
@@ -96,7 +106,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Sear
           {rows.length === 0 ? (
             <p className="text-sm text-muted-foreground">No clients match these filters.</p>
           ) : (
-            <ClientsTable rows={rows} ownOrganisationId={ownOrganisationId} now={now} />
+            <ClientsTable rows={rows} ownOrganisationId={ownOrganisationId} now={now} cohorts={cohorts} />
           )}
         </>
       )}
