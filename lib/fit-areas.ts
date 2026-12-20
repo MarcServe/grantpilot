@@ -87,6 +87,10 @@ export type FitAreaItem = {
   info?: boolean;
   /** The business's answer to the same check on another grant: offered, never counted until accepted. */
   suggestion?: FitAnswerSuggestion;
+  /** The grant whose identical rule the business already answered; that answer settles this one. */
+  answeredOn?: string;
+  /** Settled from the Business DNA (e.g. where the business is based), with no question needed. */
+  fromProfile?: string;
 };
 
 /** An answer the business gave to the same (or an almost identically worded) check on another grant. */
@@ -121,6 +125,8 @@ const KEY_ITEM_SOURCES: Record<string, { step: number; field: string; fields: st
   "Size and revenue": { step: 3, field: "employeeCount", fields: ["employeeCount", "annualRevenue"], question: "Your staff numbers and turnover are within this grant's limits" },
   "Permitted spending": { step: 4, field: "fundingPurposes", fields: ["fundingPurposes", "fundingDetails"], question: "What you want funding for is something this grant pays for" },
   "No match funding": { step: 4, field: "coFundingCapacity", fields: ["coFundingCapacity", "coFundingAvailable"], question: "You can cover any match funding or upfront costs this grant asks for" },
+  // With a funding target in the Business DNA, what's left unknown is the grant's award size.
+  "Award covers target": { step: 4, field: "fundingMin", fields: ["fundingMin", "fundingMax"], question: "The award on offer covers the amount you need" },
 };
 
 function hasValue(value: unknown): boolean {
@@ -512,22 +518,57 @@ function tokens(text: string): string[] {
   return [...new Set(text.toLowerCase().replace(/[^a-z0-9£€$%]+/g, " ").split(" ").filter((word) => word.length >= 2 && !STOP_WORDS.has(word)))];
 }
 
+/** A check about "this grant" depends on the grant, so an answer to it never carries to another. */
+const GRANT_RELATIVE = /\bthis (grant|funder|scheme|programme|program|competition|fund|call)\b/i;
+
+const UK_PLACE = /\b(uk|u\.k\.|united kingdom|great britain|britain|england|scotland|wales|northern ireland)\b/i;
+/** Places a UK business is in. "EU" and "member states" are not: the UK left the EU. */
+const UK_RULE_PLACES = /\b(uk|u\.k\.|united kingdom|great britain|britain|europe)\b/i;
+const NOT_UK = /\b(eu|e\.u\.|european union|member states?|eea|schengen|horizon europe associated)\b/i;
+/** Narrower places, which the area-served check judges instead. */
+const SUB_UK = /\b(england|scotland|wales|northern ireland|london|county|council|city|region|borough|shire|local)\b/i;
+
+/**
+ * A funder rule that only asks where the business is ("must operate in the UK or Europe"),
+ * judged from the Business DNA. Returns the place it was judged from, or null to leave it open.
+ */
+export function locationRuleMet(rule: string, profile?: Record<string, unknown> | null): string | null {
+  if (!profile) return null;
+  const text = rule.toLowerCase();
+  if (!/\b(located|based|operat\w*|registered|established|incorporated|headquartered|trading|resident)\b[^.]{0,30}\bin\b/.test(text)) return null;
+  if (!UK_RULE_PLACES.test(text) || NOT_UK.test(text) || SUB_UK.test(text)) return null;
+  // Anything else in the rule (a sector, a size, an age) needs the business's own answer.
+  const rest = text
+    .replace(new RegExp(UK_RULE_PLACES.source, "gi"), " ")
+    .replace(/\b(applicants?|businesses|business|companies|company|organisations?|organizations?|smes?|must|be|is|are|the|a|an|or|and|in|located|based|operat\w*|registered|established|incorporated|headquartered|trading|resident|eligible|only|within|to|apply|either|europe|european countries|countries)\b/g, " ")
+    .replace(/[^a-z]+/g, " ")
+    .trim();
+  if (rest.length > 0) return null;
+  const where = [profile.location, profile.country, profile.region].map((value) => String(value ?? "").trim()).find((value) => UK_PLACE.test(value));
+  return where ?? null;
+}
+
 /**
  * The business's answer to this check on another grant. The same standard question has the same
  * key everywhere; a funder's own rule matches only when the wording is almost the same, since
  * funders word spending and eligibility rules differently.
  */
-export function findEarlierAnswer(key: string, rule: string | null, earlier?: EarlierFitAnswer[]): FitAnswerSuggestion | null {
+export function findEarlierAnswer(
+  key: string,
+  rule: string | null,
+  earlier?: EarlierFitAnswer[],
+): (FitAnswerSuggestion & { exact: boolean }) | null {
   if (!earlier?.length) return null;
-  const pick = (found: EarlierFitAnswer | undefined) => (found ? { ok: found.ok, grantId: found.grantId, grantName: found.grantName } : null);
-  const exact = earlier.find((answer) => answer.key === key);
-  if (exact) return pick(exact);
+  const pick = (found: EarlierFitAnswer | undefined, exact = false) =>
+    found ? { ok: found.ok, grantId: found.grantId, grantName: found.grantName, exact } : null;
+  const exact = earlier.find((answer) => answer.key === key && !GRANT_RELATIVE.test(answer.text ?? ""));
+  if (exact) return pick(exact, true);
   if (!rule) return null;
   const ruleTokens = tokens(rule);
   if (ruleTokens.length < 4) return null;
   return pick(
     earlier.find((answer) => {
-      if (!answer.text) return false;
+      if (!answer.text || GRANT_RELATIVE.test(answer.text)) return false;
       const other = tokens(answer.text);
       const shared = ruleTokens.filter((word) => other.includes(word)).length;
       return shared >= 4 && shared / Math.max(ruleTokens.length, other.length) >= 0.8;
@@ -611,17 +652,26 @@ export function deriveFitAreas(input: FitAreasInput): FitAreasResult {
     // that already passed or failed on the evidence.
     // "Not yet" on the funder's written confirmation leaves it to check; it never stops a grant.
     const settled = answer != null && item.status === "unknown" && !(key === WRITTEN_CONFIRMATION_KEY && answer === false);
-    // An unanswered check may borrow the business's answer from another grant, as a suggestion only.
-    const suggestion =
-      !settled && how === "answer" && key != null && key !== WRITTEN_CONFIRMATION_KEY && item.status === "unknown"
+    // A rule about where the business is, judged from the Business DNA: no question needed.
+    const place = !settled && item.status === "unknown" && item.rule && !item.exclusion ? locationRuleMet(item.rule, input.profile) : null;
+    if (place) {
+      items.get(area)!.push({ ...item, how: "none", key, status: "pass", fromProfile: place });
+      return;
+    }
+    // The business's answer on another grant: the identical funder rule is settled by it; a rule
+    // worded almost the same is only suggested. Questions about "this grant" never carry over.
+    const earlier =
+      !settled && how === "answer" && key != null && key !== WRITTEN_CONFIRMATION_KEY && item.status === "unknown" && !GRANT_RELATIVE.test(item.rule ?? item.question ?? item.label)
         ? findEarlierAnswer(key, item.rule ?? null, input.earlierAnswers)
         : null;
+    const carried = earlier?.exact ? earlier : null;
     items.get(area)!.push({
       ...item,
       how,
       key,
       ...(settled ? { status: answer ? "pass" : "fail", answered: true } : {}),
-      ...(suggestion ? { suggestion } : {}),
+      ...(carried ? { status: carried.ok ? "pass" : "fail", answered: true, answeredOn: carried.grantName } : {}),
+      ...(earlier && !carried ? { suggestion: { ok: earlier.ok, grantId: earlier.grantId, grantName: earlier.grantName } } : {}),
     });
   };
 
@@ -639,6 +689,7 @@ export function deriveFitAreas(input: FitAreasInput): FitAreasResult {
     if (/area( served)?$/i.test(item.label) || item.label === "Organisation type") add("G01", { label: item.label, status, ...settle });
     else if (item.label === "Trading history" || item.label === "Size and revenue") add("G02", { label: item.label, status, ...settle });
     else if (item.label === "Permitted spending") add("G04", { label: item.label, status, ...settle });
+    else if (item.label === "Award covers target") add("G05", { label: item.label, status, ...settle });
     // The funder's own page, when it states a share, replaces this guess from the listing.
     else if (item.label === "No match funding") { if (!input.reading?.terms.matchFunding) add("G07", { label: item.label, status, ...settle }); }
     else if (item.label === "Deadline open" || item.label === "Open all year") add("G08", { label: item.label, status, how: "none" });

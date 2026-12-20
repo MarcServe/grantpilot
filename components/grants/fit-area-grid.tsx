@@ -104,9 +104,16 @@ function AreaTile({ area, grantId }: { area: FitArea; grantId: string }) {
                       {!item.info && item.how !== "answer" && item.rule && (
                         <span className="mt-0.5 block text-xs italic text-[#51627d]">Funder: &ldquo;{item.rule}&rdquo;</span>
                       )}
-                      {item.answered && <span className="ml-1 text-xs font-semibold text-[#51627d]">(your answer)</span>}
+                      {item.answered && (
+                        <span className="ml-1 text-xs font-semibold text-[#51627d]">
+                          {item.answeredOn ? `(your answer on ${item.answeredOn})` : "(your answer)"}
+                        </span>
+                      )}
+                      {item.fromProfile && (
+                        <span className="ml-1 text-xs font-semibold text-[#51627d]">(from your Business DNA: {item.fromProfile})</span>
+                      )}
                       {item.how === "answer" && item.key && (item.status === "unknown" || item.answered) && (
-                        <FitAnswerButtons grantId={grantId} itemKey={item.key} text={item.rule ?? item.question ?? item.label} exclusion={item.exclusion} answered={item.answered} wording={wordingFor(area.id)} suggestion={item.suggestion} />
+                        <FitAnswerButtons grantId={grantId} itemKey={item.key} text={item.rule ?? item.question ?? item.label} exclusion={item.exclusion} answered={item.answered && !item.answeredOn} wording={wordingFor(area.id)} suggestion={item.suggestion} />
                       )}
                       {item.how === "profile" && item.status === "unknown" && (
                         <Link href={profileHref(item.profileStep, item.profileField, grantId)} className="mt-1 flex min-h-11 w-fit items-center gap-1 text-xs font-bold text-[#2167e8] hover:underline">
