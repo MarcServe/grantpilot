@@ -2,6 +2,7 @@ import { unstable_cache } from "next/cache";
 import { minimumTradingMonths } from "@/lib/company-record";
 import { grantMatchesFunderLocations } from "@/lib/constants";
 import { isRepayable, MATCH_FUNDING_WORDING } from "@/lib/fit-checks";
+import { estimateGrantEffort, type GrantEffortInput } from "@/lib/grant-effort";
 import { isGrantRecommendableNow } from "@/lib/grant-actionability";
 import { collapseDuplicates, preferredRecord } from "@/lib/grant-duplicates";
 import { isGovernmentFunder } from "@/lib/government-funders";
@@ -20,7 +21,7 @@ import { getSupabaseAdmin } from "@/lib/supabase";
  *   funding or a minimum trading period is counted as not asking for one.
  */
 
-export type CountableGrant = {
+export type CountableGrant = Omit<GrantEffortInput, "name"> & {
   name: string;
   funder?: string | null;
   opportunityType?: string | null;
@@ -49,7 +50,12 @@ export type GrantTraits = {
   governmentBacked: boolean;
   /** Grant, finance (loans, equity) or support (accelerators, advice). */
   route: FundingRoute;
+  /** Under two hours of work for a business whose Business DNA is complete ("Time to apply"). */
+  quickToApply: boolean;
 };
+
+/** "Quick to apply": the work the "Time to apply" estimate shows, for a complete Business DNA. */
+export const QUICK_APPLY_MINUTES = 120;
 
 export type FundingRoute = "grant" | "finance" | "support";
 
@@ -107,6 +113,7 @@ export function grantTraits(grant: CountableGrant, reading: ReadingTerms = null)
     youngBusinessesOnly: YOUNG_ONLY_WORDING.test(text) || tradingRules.some((rule) => YOUNG_ONLY_WORDING.test(rule)),
     governmentBacked: isGovernmentFunder(grant.funder),
     route: routeFor(grant, repayable),
+    quickToApply: estimateGrantEffort({ ...grant, profileCompletion: 100 }).workMinutes <= QUICK_APPLY_MINUTES,
   };
 }
 
@@ -146,6 +153,9 @@ export type BlockerCounts = {
   noPersonalGuarantee: number;
   governmentBacked: number;
   noPersonalGuaranteeAndGovernmentBacked: number;
+  quickToApply: number;
+  /** Quick to apply, no personal guarantee: the lowest-risk, lowest-effort options. */
+  quickAndNoPersonalGuarantee: number;
   /** How many of the counted options have had their funder's page read (the rest use the listing). */
   readFromFunderPage: number;
   countedAt: string;
@@ -161,6 +171,8 @@ export function tallyCounts(items: Array<{ traits: GrantTraits; hasReading: bool
   let noPersonalGuarantee = 0;
   let governmentBacked = 0;
   let both = 0;
+  let quick = 0;
+  let quickNoPg = 0;
   let readFromFunderPage = 0;
   for (const { traits, hasReading } of items) {
     for (const { id } of CIRCUMSTANCES) {
@@ -171,6 +183,8 @@ export function tallyCounts(items: Array<{ traits: GrantTraits; hasReading: bool
     if (traits.noPersonalGuarantee) noPersonalGuarantee += 1;
     if (traits.governmentBacked) governmentBacked += 1;
     if (traits.noPersonalGuarantee && traits.governmentBacked) both += 1;
+    if (traits.quickToApply) quick += 1;
+    if (traits.quickToApply && traits.noPersonalGuarantee) quickNoPg += 1;
     if (hasReading) readFromFunderPage += 1;
   }
   return {
@@ -179,6 +193,8 @@ export function tallyCounts(items: Array<{ traits: GrantTraits; hasReading: bool
     noPersonalGuarantee,
     governmentBacked,
     noPersonalGuaranteeAndGovernmentBacked: both,
+    quickToApply: quick,
+    quickAndNoPersonalGuarantee: quickNoPg,
     readFromFunderPage,
     countedAt: countedAt.toISOString(),
   };
@@ -228,4 +244,4 @@ export async function countOpenUkOptions(): Promise<BlockerCounts> {
 }
 
 /** Counted at most once a day; the pages show the date they were counted. */
-export const getBlockerCounts = unstable_cache(countOpenUkOptions, ["blocker-counts-v1"], { revalidate: 60 * 60 * 24 });
+export const getBlockerCounts = unstable_cache(countOpenUkOptions, ["blocker-counts-v2"], { revalidate: 60 * 60 * 24 });
