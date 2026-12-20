@@ -5,14 +5,15 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 import { hashInviteToken, isInviteUsable, sameEmail } from "@/lib/client-invites";
 import { AcceptInviteButton } from "./accept-button";
 import { BrandMark } from "@/components/brand/brand-mark";
+import { loadPartnerBrand } from "@/lib/partner-branding";
 
 export const metadata: Metadata = { title: "Your GrantsCopilot workspace", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({ children, partner }: { children: React.ReactNode; partner?: { name: string | null; logoUrl: string | null } }) {
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-[#f5f8fd] p-4">
-      <BrandMark className="mb-6" />
+      <BrandMark className="mb-6" partnerName={partner?.name} partnerLogoUrl={partner?.logoUrl} />
       <div className="w-full max-w-lg rounded-2xl border bg-white p-6 shadow-sm">{children}</div>
     </main>
   );
@@ -37,18 +38,21 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
     );
   }
 
-  const [{ data: profile }, { data: org }, { count: applications }] = await Promise.all([
+  const [{ data: profile }, { data: org }, { count: applications }, brand] = await Promise.all([
     db.from("BusinessProfile").select("businessName").eq("id", invite.profileId).maybeSingle(),
     db.from("Organisation").select("name").eq("id", invite.organisationId).maybeSingle(),
     db.from("Application").select("id", { count: "exact", head: true }).eq("profileId", invite.profileId),
+    loadPartnerBrand(invite.organisationId),
   ]);
   const businessName = String(profile?.businessName ?? "your business");
   const adviser = String(invite.adviserName || org?.name || "Your adviser");
   const here = `/invite?token=${encodeURIComponent(token)}`;
   const user = await getCurrentUser().catch(() => null);
 
+  const partner = brand.brandName || brand.brandLogoUrl ? { name: brand.brandName ?? (org?.name ? String(org.name) : null), logoUrl: brand.brandLogoUrl } : undefined;
+
   return (
-    <Shell>
+    <Shell partner={partner}>
       <h1 className="mt-1 text-xl font-bold text-[#071a3a]">{adviser} has prepared a workspace for {businessName}</h1>
       <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-[#243a5a]">
         <li>Your business profile, filled from your Companies House record and filed accounts</li>
