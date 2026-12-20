@@ -30,6 +30,7 @@ type MatchSearchParams = Promise<{
   section?: string;
   top?: string;
   order?: string;
+  list?: string;
 }>;
 
 function normalizePage(raw: string | undefined): number {
@@ -174,7 +175,7 @@ export default async function EligibleGrantsPage({
           profileId={profileId}
           profile={profile as Record<string, unknown>}
           order={(MATCH_ORDERS as readonly string[]).includes(params.order ?? "") ? (params.order as MatchOrder) : "recommended"}
-          listOpen={Boolean(activeTier) || initialPage > 1 || params.top === "5" || Boolean(params.pageSize)}
+          listOpen={Boolean(activeTier) || initialPage > 1 || params.top === "5" || Boolean(params.pageSize) || params.list === "all"}
           footer={
             !criteriaEnabled() ? (
               <Suspense fallback={<BusinessDnaMatchHealthSkeleton />}>
@@ -305,7 +306,7 @@ async function InitialOpportunityBatch({ previewPromise, bootstrapStatusPromise,
         }}
       />
 
-      <details className="group mb-6 rounded-2xl border bg-card" open={listOpen}>
+      <details id="all-matches" className="group mb-6 scroll-mt-24 rounded-2xl border bg-card" open={listOpen}>
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm font-semibold hover:bg-muted/60 [&::-webkit-details-marker]:hidden">
           <span>
             Show all matches

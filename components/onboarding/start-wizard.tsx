@@ -667,7 +667,7 @@ export function StartWizard({ existingWebsite, guest = false }: { existingWebsit
               <ul className="mt-5 space-y-3">
                 {matches.map((match) => (
                   <li key={match.grantId}>
-                    <Link href={`/grants/${match.grantId}`} className="block rounded-xl border p-4 transition-shadow hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2167e8]">
+                    <Link href={`/grants/${match.grantId}?from=matches`} className="block rounded-xl border p-4 transition-shadow hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2167e8]">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <span className="text-xs font-bold text-[#2167e8]">{PICK_LABEL[match.kind]}</span>

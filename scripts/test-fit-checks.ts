@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { deriveFitChecks, isGenericProgrammeName, localMatch, pickTopMatches } from "../lib/fit-checks";
+import { hasPlaceholderDeadline, isGrantRecommendableNow } from "../lib/grant-actionability";
 
 const profile = { location: "Bristol, UK", region: "South West", fundingMin: 50000, fundingMax: 100000 };
 const openGrant = {
@@ -146,3 +147,24 @@ assert.equal(isGenericProgrammeName("Digital Growth Grant", "Barclays Eagle Labs
 assert.equal(isGenericProgrammeName("Innovate UK Smart Grants", "Innovate UK"), false);
 
 console.log("fit check tests passed");
+
+// --- A year-end date no funder page confirmed is a placeholder, not a deadline ---
+{
+  const now = new Date("2026-12-20T12:00:00Z");
+  const base = {
+    name: "Example Innovation Grant",
+    funder: "Example Funder",
+    applicationUrl: "https://www.example.gov.uk/funding/example-innovation-grant",
+    detailUrl: "https://www.example.gov.uk/funding/example-innovation-grant",
+    source: "manual",
+    url_status: "live",
+    description: "Grants for small businesses developing new products.",
+  };
+  assert.equal(hasPlaceholderDeadline({ deadline: "2026-12-31T00:00:00" }), true);
+  assert.equal(hasPlaceholderDeadline({ deadline: "2026-12-31T00:00:00", deadlineType: "fixed" }), false, "a confirmed 31 December stands");
+  assert.equal(hasPlaceholderDeadline({ deadline: "2027-01-15T00:00:00" }), false);
+  assert.equal(isGrantRecommendableNow({ ...base, deadline: "2026-12-31T00:00:00" }, now), false, "placeholder date is not recommended");
+  assert.equal(isGrantRecommendableNow({ ...base, deadline: "2026-12-31T00:00:00" }, now, { allowPlaceholderDeadline: true }), true, "the funder-page reader still reads it");
+  assert.equal(isGrantRecommendableNow({ ...base, deadline: "2027-01-15T00:00:00" }, now), true, "a real date still counts");
+  console.log("placeholder deadlines: ok");
+}

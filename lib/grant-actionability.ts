@@ -184,9 +184,24 @@ export function isResearchResource(grant: GrantActionabilityInput): boolean {
  * Background processing (source review, intelligence extraction) keeps using
  * isGrantActionableNow so those jobs can still find the missing deadline.
  */
+/**
+ * A closing date of 31 December that no funder page confirmed is a placeholder, not a deadline:
+ * discovery sets it when a source gives no date (e.g. "Innovate UK Smart Grants", "ROSES 2025",
+ * "EIC 2024 Work Programme" all read 31 Dec 2026). It is treated as no date at all.
+ */
+export function hasPlaceholderDeadline(grant: Pick<GrantActionabilityInput, "deadline" | "deadlineType">): boolean {
+  if (String(grant.deadlineType ?? "").toLowerCase() === "fixed") return false;
+  const parsed = parseDateValue(grant.deadline);
+  if (!parsed) return false;
+  // Stored dates carry no timezone, so read the calendar date as written.
+  const day = typeof grant.deadline === "string" ? grant.deadline.slice(0, 10) : parsed.toISOString().slice(0, 10);
+  return day.endsWith("-12-31");
+}
+
 export function isGrantRecommendableNow(
   grant: GrantActionabilityInput,
   now = new Date(),
+  options: { allowPlaceholderDeadline?: boolean } = {},
 ): boolean {
   // A scheme on the verified open-all-year list carries its own official link, so a record that
   // was only discovered through a third-party listing is still acceptable.
@@ -194,5 +209,6 @@ export function isGrantRecommendableNow(
     return getGrantActionabilityStatus(grant, now).usable;
   }
   if (!isGrantActionableNow(grant, now)) return false;
+  if (hasPlaceholderDeadline(grant) && !options.allowPlaceholderDeadline) return isOpenAllYear({ ...grant, deadline: null });
   return hasFutureDeadline(grant.deadline, now) || isOpenAllYear(grant);
 }

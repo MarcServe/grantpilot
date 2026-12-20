@@ -161,7 +161,7 @@ function PickCard({ pick }: { pick: MatchOverviewPick }) {
   const deadline = grantDeadlineDisplay(grant.deadline, undefined, { openAllYear: grant.openAllYear });
   const links = resolveGrantSourceLinks(grant);
   const formHref = links.directUrl;
-  const detailHref = `/grants/${grant.grantId}`;
+  const detailHref = `/grants/${grant.grantId}?from=matches`;
   const summary = verdict(grant);
   const metItems = checks?.keyItems.filter((item) => item.status === "met").length ?? 0;
 
@@ -398,10 +398,10 @@ export function MatchOverview({
 
       <h2 className="mt-8 text-base font-bold tracking-tight">How we got here</h2>
       <div className="mt-2 grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-[1fr_1.7fr_1fr_1fr]">
-        <StatTile icon={Search} label="Grants searched" value={checkedCount.toLocaleString("en-GB")}>
+        <StatTile icon={Search} label="Grants searched" value={checkedCount.toLocaleString("en-GB")} href="/grants">
           Scored against your business
         </StatTile>
-        <StatTile icon={Layers} label="Grants matched" value={`${matchedCount}${matchedCountIsMinimum ? "+" : ""}`}>
+        <StatTile icon={Layers} label="Grants matched" value={`${matchedCount}${matchedCountIsMinimum ? "+" : ""}`} href="/grants/eligible?list=all#all-matches">
           <span className="inline-flex rounded-md border border-blue-300 bg-blue-50 px-1.5 py-0.5 font-semibold text-blue-800 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-200">
             {allChecksMetCount} {allChecksMetCount === 1 ? "meets" : "meet"} all fit checks
           </span>
@@ -414,10 +414,10 @@ export function MatchOverview({
             ))}
           </span>
         </StatTile>
-        <StatTile icon={Target} label="Best purpose fit" value={bestFit ? `${Math.round(bestFit.score)}%` : "None yet"}>
+        <StatTile icon={Target} label="Best purpose fit" value={bestFit ? `${Math.round(bestFit.score)}%` : "None yet"} href={bestFit ? `/grants/${bestFit.grantId}?from=matches` : "/profile"}>
           <span className="line-clamp-2">{bestFit ? bestFit.grantName : "No grant fits well enough today"}</span>
         </StatTile>
-        <StatTile icon={Timer} label="Quickest application" value={quickest?.effort?.estimatedTimeLabel ? quickest.effort.estimatedTimeLabel : "None yet"}>
+        <StatTile icon={Timer} label="Quickest application" value={quickest?.effort?.estimatedTimeLabel ? quickest.effort.estimatedTimeLabel : "None yet"} href={quickest ? `/grants/${quickest.grantId}?from=matches` : "/profile"}>
           <span className="line-clamp-2">{quickest ? quickest.grantName : "Shown when you have a match"}</span>
         </StatTile>
       </div>
