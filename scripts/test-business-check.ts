@@ -202,4 +202,17 @@ const ip = ipFacts("EXAMPLE LIMITED");
 assert.equal(ip.length, 2);
 assert.ok(ip.every((f) => f.rating === "info" && /^https:\/\//.test(f.source.url)), "IP is offered as links, never claimed");
 
+// --- Ratings follow the records; risks never contradict them ---
+const tiny = buildFacts({ company, register: { officers, control, charges, filings }, accounts: { ...accounts, netAssets: 14, priorNetAssets: 1, employees: 0, cash: null, netCurrentAssets: null }, now });
+assert.equal(tiny.facts.find((f) => f.id === "net-assets")?.rating, "amber", "a £14 balance sheet is not 'good'");
+assert.equal(tiny.facts.find((f) => f.id === "employees")?.rating, "amber", "no employees is something to check");
+const tinyIds = new Set(tiny.facts.map((f) => f.id));
+const tinyConcerns = new Set(tiny.facts.filter((f) => f.rating === "amber" || f.rating === "red").map((f) => f.id));
+const strict = verifyAnalysis(
+  { summary: "x", risks: [{ title: "Very recent incorporation", detail: "y", factIds: ["age"] }, { title: "Thin balance sheet", detail: "z", factIds: ["net-assets"] }] },
+  tinyIds,
+  tinyConcerns,
+);
+assert.deepEqual(strict?.risks.map((r) => r.title), ["Thin balance sheet"], "a risk resting only on a green fact is dropped");
+
 console.log("business check: all checks passed");
