@@ -1,4 +1,6 @@
-import { AlertTriangle, CheckCircle2, CircleHelp, ExternalLink, Info, Lightbulb, MessageCircleQuestion, ShieldAlert } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, ArrowRight, CheckCircle2, CircleHelp, ExternalLink, Info, Lightbulb, MessageCircleQuestion, ShieldAlert } from "lucide-react";
+import { factAction } from "@/lib/business-check/rules";
 import type { CheckFact, CheckSection, Rating } from "@/lib/business-check/types";
 import type { SavedBusinessCheck } from "@/lib/business-check/store";
 
@@ -28,7 +30,9 @@ export function RatingPill({ rating }: { rating: Rating }) {
   );
 }
 
-function FactRow({ fact }: { fact: CheckFact }) {
+function FactRow({ fact, companyNumber, ownCheck }: { fact: CheckFact; companyNumber: string; ownCheck: boolean }) {
+  // On the business own check, a finding to fix links to the place that fixes it.
+  const action = ownCheck ? factAction(fact, companyNumber) : null;
   return (
     <li className="print-avoid-break flex flex-col gap-1.5 py-3 sm:flex-row sm:items-start sm:gap-4">
       <div className="w-full shrink-0 sm:w-52">
@@ -41,6 +45,19 @@ function FactRow({ fact }: { fact: CheckFact }) {
         <a href={fact.source.url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:underline">
           Source: {fact.source.name} <ExternalLink className="h-3 w-3" aria-hidden="true" />
         </a>
+        {action && (
+          <span data-print-hidden className="mt-1.5 block">
+            {action.external ? (
+              <a href={action.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-blue-300 bg-white px-3 text-xs font-bold text-blue-800 hover:bg-blue-50">
+                Fix this: {action.label} <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              </a>
+            ) : (
+              <Link href={action.href} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-blue-300 bg-white px-3 text-xs font-bold text-blue-800 hover:bg-blue-50">
+                Fix this: {action.label} <ArrowRight className="h-3 w-3" aria-hidden="true" />
+              </Link>
+            )}
+          </span>
+        )}
       </div>
     </li>
   );
@@ -92,7 +109,7 @@ export function CheckReport({ check }: { check: SavedBusinessCheck }) {
         return (
           <section key={section.id} aria-labelledby={`bc-${section.id}`} className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
             <h2 id={`bc-${section.id}`} className="text-lg font-bold text-[#071a3a]">{section.title}</h2>
-            <ul className="mt-1 divide-y">{facts.map((fact) => <FactRow key={fact.id} fact={fact} />)}</ul>
+            <ul className="mt-1 divide-y">{facts.map((fact) => <FactRow key={fact.id} fact={fact} companyNumber={check.companyNumber} ownCheck={!adviser} />)}</ul>
           </section>
         );
       })}

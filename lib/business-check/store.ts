@@ -103,7 +103,9 @@ export async function saveCheck(
   if (error) throw error;
   // A business's own check also sets the traits matching reads.
   if (result.audience === "self" && context.profileId) {
-    const { error: profileError } = await db.from("BusinessProfile").update({ businessCheckSummary: result.summary }).eq("id", context.profileId);
+    const { record: _record, ...traits } = result.summary;
+    void _record;
+    const { error: profileError } = await db.from("BusinessProfile").update({ businessCheckSummary: traits }).eq("id", context.profileId);
     if (profileError && !isMissingCheckTable(profileError)) console.warn("[business-check] profile summary", profileError.message);
   }
   return fromRow(data as unknown as Row);

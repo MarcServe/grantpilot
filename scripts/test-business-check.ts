@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { legalStructureFor, profileUpdateRow, profileUpdatesFromCheck, townFrom } from "../lib/business-check/profile-fill";
 import { parseAccounts, latestAccountsFiling } from "../lib/business-check/accounts";
 import { parseCharges, parseControlPeople, parseFilingHistory, parseOfficers } from "../lib/business-check/companies-house";
 import { buildFacts, summarise } from "../lib/business-check/rules";
@@ -8,7 +9,7 @@ import { deriveFitAreas } from "../lib/fit-areas";
 import { deriveFitChecks } from "../lib/fit-checks";
 import { readCheckSummary } from "../lib/business-check/flags";
 import { awardsFromCsv, companyShare, normaliseOrgName, parseCsv } from "../lib/business-check/grants-history";
-import { grantFacts, ipFacts } from "../lib/business-check/rules";
+import { factAction, grantFacts, ipFacts } from "../lib/business-check/rules";
 
 // --- Inline XBRL accounts (structure as filed at Companies House; figures from a real filing) ---
 const ixbrl = `<html><body>
@@ -214,5 +215,86 @@ const strict = verifyAnalysis(
   tinyConcerns,
 );
 assert.deepEqual(strict?.risks.map((r) => r.title), ["Thin balance sheet"], "a risk resting only on a green fact is dropped");
+
+
+// --- Filling a Business DNA from a check ---
+{
+  const record = {
+    companyType: "Private limited Company",
+    incorporatedOn: "2003-10-09",
+    registeredOffice: "Unit 4, Example Park, Testford, TF1 2AB",
+    sic: ["71122 Engineering related scientific and technical consulting activities"],
+    employees: 5,
+    turnover: null,
+    accountsPeriodEnd: "2025-12-31",
+    awards: [
+      { title: "Older project", funder: "Innovate UK", startYear: 2015, endYear: 2017, companyGrant: null, lead: false },
+      { title: "Newer project", funder: "Innovate UK", startYear: 2023, endYear: 2025, companyGrant: 317864, lead: true },
+    ],
+  };
+  const check = {
+    companyNumber: "01234567",
+    companyName: "EXAMPLE TESTING LIMITED",
+    checkedAt: "2026-12-20T12:00:00Z",
+    summary: { checkedAt: "2026-12-20T12:00:00Z", companyNumber: "01234567", netLiabilities: false, lowCash: false, overdueFilings: false, outstandingCharges: 0, hasPastGrants: true, accountsPeriodEnd: "2025-12-31", record },
+  };
+  assert.equal(legalStructureFor("Private limited Company"), "Limited company");
+  assert.equal(legalStructureFor("Limited liability partnership"), "Limited liability partnership");
+  assert.equal(legalStructureFor("Overseas entity"), null);
+  assert.equal(townFrom("Unit 4, Example Park, Testford, TF1 2AB"), "Testford, UK");
+
+  // An empty profile is filled; nothing differs.
+  const empty = profileUpdatesFromCheck(check, { businessName: "", location: "" });
+  const filled = new Map(empty.fill.map((item) => [item.field, item.value]));
+  assert.equal(empty.differs.length, 0);
+  assert.equal(filled.get("registrationNumber"), "01234567");
+  assert.equal(filled.get("legalStructure"), "Limited company");
+  assert.equal(filled.get("incorporationDate"), "2003-10-09");
+  assert.equal(filled.get("tradingStartDate"), "2003-10-09");
+  assert.equal(filled.get("location"), "Testford, UK");
+  assert.equal(filled.get("employeeCount"), 5);
+  assert.equal(filled.get("previousGrantExperience"), "Previously awarded");
+  assert.match(String(filled.get("previousGrants")), /^Innovate UK: Newer project \(2023–2025, lead, £317,864 to us\)\nInnovate UK: Older project \(2015–2017\)$/);
+
+  // A filled profile: same values are left alone, different ones are offered, fill-only ones never are.
+  const existing = {
+    businessName: "Example Testing",
+    registrationNumber: "01234567",
+    legalStructure: "Limited company",
+    incorporationDate: "2003-10-09",
+    tradingStartDate: "2001-01-01",
+    location: "Bristol, UK",
+    employeeCount: 3,
+    previousGrantExperience: "Previously awarded",
+    previousGrants: "Our own list",
+    sector: "Environmental consulting",
+    registeredAddress: "Unit 4, Example Park, Testford, TF1 2AB",
+  };
+  const plan = profileUpdatesFromCheck(check, existing);
+  assert.deepEqual(plan.fill.map((item) => item.field), []);
+  assert.deepEqual(plan.differs.map((item) => item.field), ["employeeCount"], "only the employee count differs; trading name, start date, location, sector and grants are never overwritten");
+  assert.equal(plan.differs[0].current, 3);
+
+  // Saving: fills always, differences only when chosen.
+  assert.deepEqual(profileUpdateRow(plan, []), {});
+  assert.deepEqual(profileUpdateRow(plan, ["employeeCount"]), { employeeCount: 5 });
+  assert.deepEqual(profileUpdateRow(plan, ["businessName"]), {}, "a field not offered can't be forced");
+
+  // A check saved before values were kept offers only what it can.
+  const old = profileUpdatesFromCheck({ ...check, summary: { ...check.summary, record: undefined } }, {});
+  assert.deepEqual(old.fill.map((item) => item.field).sort(), ["businessName", "registrationNumber"]);
+  console.log("profile fill: ok");
+}
+
+// --- Fix links on a business's own findings ---
+{
+  assert.equal(factAction({ id: "employees", rating: "amber" }, "01234567")?.href, "/profile?step=6&field=teamExpertise");
+  assert.equal(factAction({ id: "net-assets", rating: "red" }, "01234567")?.href, "/profile?step=4&field=coFundingCapacity");
+  assert.equal(factAction({ id: "psc-0", rating: "amber" }, "01234567")?.href, "/profile?step=1&field=businessType");
+  assert.equal(factAction({ id: "filings", rating: "red" }, "01234567")?.external, true);
+  assert.equal(factAction({ id: "employees", rating: "info" }, "01234567"), null, "nothing to fix on an info finding");
+  assert.equal(factAction({ id: "status", rating: "green" }, "01234567"), null);
+  console.log("fix links: ok");
+}
 
 console.log("business check: all checks passed");

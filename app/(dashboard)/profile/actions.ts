@@ -30,6 +30,8 @@ import {
 import { analyseWebsite } from "@/lib/website-intelligence";
 import { generateAndStoreProfileEmbedding } from "@/lib/embeddings";
 import { PLAN_LIMITS } from "@/lib/plans";
+import { getCheck } from "@/lib/business-check/store";
+import { profileUpdateRow, profileUpdatesFromCheck } from "@/lib/business-check/profile-fill";
 import { PLAN_CAPABILITY_MESSAGES } from "@/lib/plan-features";
 import {
   getOrganisationPlanKey,
@@ -712,4 +714,31 @@ export async function updateNotificationPreferences(
     };
   }
   return { success: true };
+}
+
+/**
+ * Save public-record values from the business's own check into its Business DNA: every empty field,
+ * and only the differences the business chose to replace.
+ */
+export async function applyBusinessCheckUpdates(checkId: string, accept: string[]) {
+  const { orgId, activeProfileId } = await getActiveOrg();
+  const check = await getCheck(orgId, checkId);
+  if (!check || check.audience !== "self") return { error: "That business check was not found." };
+  const profile = await getOrCreateProfile(orgId);
+  if (activeProfileId && profile.id !== activeProfileId) return { error: "Switch to the business this check is for first." };
+
+  const plan = profileUpdatesFromCheck(check, profile as Record<string, unknown>);
+  const row = profileUpdateRow(plan, Array.isArray(accept) ? accept.map(String) : []);
+  if (Object.keys(row).length === 0) return { updated: 0 };
+
+  const { error } = await getSupabaseAdmin().from("BusinessProfile").update(row).eq("id", profile.id);
+  if (error) return { error: error.message };
+
+  await recalcAndSaveCompletionScore(profile.id);
+  await syncGrantMemoryForProfile(profile.id);
+  refreshProfileEmbedding(profile.id);
+  await triggerEligibilityForProfile(orgId, profile.id, "profile.business_check.applied");
+  revalidatePath("/business-check");
+  revalidatePath("/profile");
+  return { updated: Object.keys(row).length };
 }
