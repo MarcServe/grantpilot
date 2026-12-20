@@ -161,7 +161,7 @@ function PickCard({ pick }: { pick: MatchOverviewPick }) {
   const deadline = grantDeadlineDisplay(grant.deadline, undefined, { openAllYear: grant.openAllYear });
   const links = resolveGrantSourceLinks(grant);
   const formHref = links.directUrl;
-  const detailHref = `/grants/${grant.grantId}`;
+  const detailHref = `/grants/${grant.grantId}?from=matches`;
   const summary = verdict(grant);
   const metItems = checks?.keyItems.filter((item) => item.status === "met").length ?? 0;
 
@@ -414,10 +414,10 @@ export function MatchOverview({
             ))}
           </span>
         </StatTile>
-        <StatTile icon={Target} label="Best purpose fit" value={bestFit ? `${Math.round(bestFit.score)}%` : "None yet"} href={bestFit ? `/grants/${bestFit.grantId}` : "/profile"}>
+        <StatTile icon={Target} label="Best purpose fit" value={bestFit ? `${Math.round(bestFit.score)}%` : "None yet"} href={bestFit ? `/grants/${bestFit.grantId}?from=matches` : "/profile"}>
           <span className="line-clamp-2">{bestFit ? bestFit.grantName : "No grant fits well enough today"}</span>
         </StatTile>
-        <StatTile icon={Timer} label="Quickest application" value={quickest?.effort?.estimatedTimeLabel ? quickest.effort.estimatedTimeLabel : "None yet"} href={quickest ? `/grants/${quickest.grantId}` : "/profile"}>
+        <StatTile icon={Timer} label="Quickest application" value={quickest?.effort?.estimatedTimeLabel ? quickest.effort.estimatedTimeLabel : "None yet"} href={quickest ? `/grants/${quickest.grantId}?from=matches` : "/profile"}>
           <span className="line-clamp-2">{quickest ? quickest.grantName : "Shown when you have a match"}</span>
         </StatTile>
       </div>

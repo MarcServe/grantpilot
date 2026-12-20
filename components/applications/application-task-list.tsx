@@ -42,7 +42,7 @@ function taskRelatedHref(
   const slug = taskSlug ?? "";
   if (slug === "review_eligibility" || (n.includes("review") && n.includes("eligibility")) || n === "review eligibility") {
     if (!grantId) return null;
-    return { href: `/grants/${grantId}`, label: "View grant & eligibility", external: true };
+    return { href: `/grants/${grantId}?from=applications`, label: "View grant & eligibility", external: true };
   }
   if (slug === "generate_prep_documents" || (n.includes("prep") && n.includes("document")) || (n.includes("prepare") && n.includes("document"))) {
     return { href: `/founder-pack?applicationId=${applicationId}`, label: "Generate prep documents", external: true };
