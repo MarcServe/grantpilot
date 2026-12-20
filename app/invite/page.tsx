@@ -4,13 +4,15 @@ import { getCurrentUser } from "@/lib/auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { hashInviteToken, isInviteUsable, sameEmail } from "@/lib/client-invites";
 import { AcceptInviteButton } from "./accept-button";
+import { BrandMark } from "@/components/brand/brand-mark";
 
 export const metadata: Metadata = { title: "Your GrantsCopilot workspace", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#f5f8fd] p-4">
+    <main className="flex min-h-screen flex-col items-center justify-center bg-[#f5f8fd] p-4">
+      <BrandMark className="mb-6" />
       <div className="w-full max-w-lg rounded-2xl border bg-white p-6 shadow-sm">{children}</div>
     </main>
   );
@@ -47,7 +49,6 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
 
   return (
     <Shell>
-      <p className="text-xs font-bold uppercase tracking-widest text-blue-700">GrantsCopilot</p>
       <h1 className="mt-1 text-xl font-bold text-[#071a3a]">{adviser} has prepared a workspace for {businessName}</h1>
       <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-[#243a5a]">
         <li>Your business profile, filled from your Companies House record and filed accounts</li>
