@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getActiveOrg } from "@/lib/auth";
+import { ADVISER_BLOCKED_MESSAGE, canAct } from "@/lib/permissions";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { notifyOrgMembers } from "@/lib/notify";
 import { inngest } from "@/inngest/client";
@@ -20,7 +21,7 @@ const startSchema = z.object({
 
 export async function POST(req: Request): Promise<NextResponse> {
   try {
-    const { user, orgId } = await getActiveOrg();
+    const { user, orgId, role } = await getActiveOrg();
 
     const body = await req.json();
     const parsed = startSchema.safeParse(body);
@@ -29,6 +30,8 @@ export async function POST(req: Request): Promise<NextResponse> {
     }
 
     const { grantId, profileId, autopilot = false } = parsed.data;
+    // Autopilot submits by itself, so only the business owner may switch it on.
+    if (autopilot && !canAct(role, "submit_application")) return NextResponse.json({ error: ADVISER_BLOCKED_MESSAGE }, { status: 403 });
 
     const supabase = getSupabaseAdmin();
 

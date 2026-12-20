@@ -24,12 +24,20 @@ function preferredAccountName(
 }
 
 async function loadAccountNavData() {
-  const { org, activeProfileId } = await getActiveOrg();
+  const { org, activeProfileId, user, orgId } = await getActiveOrg();
   const plan = resolveEffectivePlanForOrg(org);
   return {
     accountName: preferredAccountName(org),
     activeProfileId,
     profileLimit: PLAN_LIMITS[plan].profiles,
+    // Every workspace the user belongs to: their own account and any client's they advise.
+    workspaces: user.memberships.map((membership) => {
+      const m = membership as { organisationId?: string; role?: string; organisation?: { name?: string; profiles?: Array<{ businessName?: string | null }> } };
+      const id = String(m.organisationId ?? "");
+      const adviser = m.role === "ADVISER";
+      const name = (adviser ? m.organisation?.profiles?.[0]?.businessName?.trim() : null) || m.organisation?.name?.trim() || "Workspace";
+      return { id, name, adviser, active: id === orgId };
+    }),
     profiles: (org.profiles ?? []).map((profile) => ({
       id: profile.id,
       businessName: profile.businessName ?? null,
@@ -189,6 +197,7 @@ async function UserNavWithAccountName({
       profiles={accountNav?.profiles ?? []}
       activeProfileId={accountNav?.activeProfileId ?? null}
       profileLimit={accountNav?.profileLimit ?? 1}
+      workspaces={accountNav?.workspaces ?? []}
     />
   );
 }

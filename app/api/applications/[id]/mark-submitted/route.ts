@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getActiveOrg } from "@/lib/auth";
+import { ADVISER_BLOCKED_MESSAGE, canAct } from "@/lib/permissions";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { markGrantUserState } from "@/lib/grant-user-state";
 
@@ -8,7 +9,8 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ): Promise<NextResponse> {
   try {
-    const { org, orgId } = await getActiveOrg();
+    const { org, orgId, role } = await getActiveOrg();
+    if (!canAct(role, "submit_application")) return NextResponse.json({ error: ADVISER_BLOCKED_MESSAGE }, { status: 403 });
     const profile = org.profiles?.[0];
     const { id } = await params;
     const supabase = getSupabaseAdmin();

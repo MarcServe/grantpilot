@@ -6,6 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
 export const ACTIVE_PROFILE_COOKIE = "grantscopilot_active_profile_id";
+/** The workspace (organisation) a user with more than one is working in, e.g. an adviser in a client's. */
+export const ACTIVE_ORG_COOKIE = "grantscopilot_active_org_id";
 
 type MembershipRow = Record<string, unknown>;
 type UserRow = Record<string, unknown>;
@@ -110,6 +112,21 @@ function profilesWithActiveFirst(
     profiles: sorted,
     activeProfile: sorted[0] ?? null,
   };
+}
+
+export async function setActiveOrgCookie(organisationId: string | null): Promise<void> {
+  const cookieStore = await cookies();
+  if (!organisationId) {
+    cookieStore.delete(ACTIVE_ORG_COOKIE);
+    return;
+  }
+  cookieStore.set(ACTIVE_ORG_COOKIE, organisationId, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 365,
+  });
 }
 
 export async function setActiveProfileCookie(profileId: string): Promise<void> {
@@ -238,10 +255,18 @@ export const getActiveOrg = cache(async function getActiveOrg(): Promise<{
   orgId: string;
 }> {
   const user = await requireUser();
+  const cookieJar = await cookies();
+  const requestedOrgId = cookieJar.get(ACTIVE_ORG_COOKIE)?.value ?? null;
+  const orgIdOf = (m: Record<string, unknown>) =>
+    String(m.organisationId ?? m.organisation_id ?? (m.organisation as { id?: string } | undefined)?.id ?? "");
+  // The workspace chosen in the switcher, when the user still belongs to it; otherwise their own.
   const membership =
+    (requestedOrgId ? user.memberships.find((m) => orgIdOf(m as Record<string, unknown>) === requestedOrgId) : undefined) ??
     user.memberships.find(
       (m: { role: string }) => m.role === "OWNER" || m.role === "ADMIN",
-    ) ?? user.memberships[0];
+    ) ??
+    user.memberships.find((m: { role: string }) => m.role !== "ADVISER") ??
+    user.memberships[0];
   if (!membership) {
     throw new Error("No organisation found");
   }

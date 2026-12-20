@@ -444,6 +444,9 @@ async function getNotifyUsersForOrg(
   }
 
   return (Array.isArray(members) ? members : [])
+    // An adviser in a client's workspace gets no emails from it (approve links among them): the
+    // client decides, and the adviser's own account keeps its own notifications.
+    .filter((m: Record<string, unknown>) => m.role !== "ADVISER")
     .map((m: Record<string, unknown>) => toNotifyUser((m.User ?? m.user) as Record<string, unknown> | null))
     .filter((u): u is NotifyUser => u != null);
 }

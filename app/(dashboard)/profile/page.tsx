@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { getSupabaseAdmin } from "@/lib/supabase";
+import { InviteClientCard } from "@/components/business-check/invite-client-card";
 import { GrantSection } from "@/components/grants/grant-summary";
 import { criteriaProfileCompletionScore } from "@/lib/profile-completion";
 import { getProfile } from "./actions";
@@ -26,6 +28,19 @@ export default async function ProfilePage({
 
   const activeOrg = await getActiveOrg();
   const profile = await getProfile();
+  // A client profile's open invite, if one is waiting to be accepted.
+  const pendingInvite = (profile as { isClient?: unknown }).isClient === true
+    ? await getSupabaseAdmin()
+        .from("ClientInvite")
+        .select("id, email, createdAt, expiresAt")
+        .eq("profileId", String((profile as { id?: unknown }).id))
+        .eq("status", "pending")
+        .gt("expiresAt", new Date().toISOString())
+        .order("createdAt", { ascending: false })
+        .limit(1)
+        .maybeSingle()
+        .then(({ data }) => (data as { id: string; email: string; createdAt: string; expiresAt: string } | null) ?? null, () => null)
+    : null;
   const plan = resolveEffectivePlanForOrg(activeOrg.org);
   const profileLimit = PLAN_LIMITS[plan].profiles;
   const rawProfiles = activeOrg.org.profiles?.length
@@ -102,6 +117,14 @@ export default async function ProfilePage({
             account menu.
           </p>
           <Link href="/grants/eligible" className="mt-1 inline-block font-semibold text-blue-700 hover:underline">See this client’s matches →</Link>
+          {activeOrg.role !== "ADVISER" && (
+            <InviteClientCard
+              profileId={String((profile as { id?: unknown }).id)}
+              businessName={String((profile as { businessName?: unknown }).businessName ?? "your client")}
+              defaultName={String((activeOrg.org as { name?: unknown }).name ?? "")}
+              pending={pendingInvite}
+            />
+          )}
         </div>
       )}
 
