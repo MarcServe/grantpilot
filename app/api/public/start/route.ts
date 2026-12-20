@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { businessIsDescribed, cleanGuestBusiness, describeBusinessFromWebsite, findInstantMatches, GUEST_LOCATIONS } from "@/lib/instant-matches";
+import { CIRCUMSTANCES, getBlockerCounts, grantTraits, suitsCircumstance, type Circumstance } from "@/lib/blocker-counts";
+import { checklistFor, detectCircumstances } from "@/lib/circumstances";
 
 export const maxDuration = 120;
 export const dynamic = "force-dynamic";
@@ -11,7 +13,29 @@ const bodySchema = z.object({
   business: z
     .object({ businessName: z.string().max(300).optional(), description: z.string().max(3000).optional(), sector: z.string().max(300).optional() })
     .optional(),
+  /** "What makes funding difficult for you?", in the visitor's own words. */
+  situation: z.string().trim().max(600).optional(),
+  circumstances: z.array(z.string().max(40)).max(8).optional(),
 });
+
+const CIRCUMSTANCE_IDS = new Set<string>(CIRCUMSTANCES.map(({ id }) => id));
+
+/** Live counts, by route, for each circumstance the visitor has. */
+async function situationSummary(circumstances: Circumstance[]) {
+  const counts = await getBlockerCounts();
+  return {
+    circumstances,
+    routes: circumstances.map((id) => ({
+      id,
+      label: CIRCUMSTANCES.find((item) => item.id === id)?.label ?? id,
+      total: counts.byCircumstance[id].total,
+      routes: counts.byCircumstance[id].routes,
+    })),
+    checklist: checklistFor(circumstances),
+    totalOpen: counts.total,
+    countedAt: counts.countedAt,
+  };
+}
 
 /**
  * A small brake on repeated use from one address. It is kept in memory, so it holds per server
@@ -58,17 +82,31 @@ export async function POST(req: Request): Promise<NextResponse> {
   const location = parsed.data.location && (parsed.data.location in GUEST_LOCATIONS || parsed.data.location === "Nigeria" || parsed.data.location === "Other") ? parsed.data.location : "United Kingdom";
   const website = cleanWebsite(parsed.data.website);
   let business = cleanGuestBusiness(parsed.data.business);
+  const situationText = parsed.data.situation ?? "";
+  const chosen = (parsed.data.circumstances ?? []).filter((id): id is Circumstance => CIRCUMSTANCE_IDS.has(id));
+  const circumstances = CIRCUMSTANCES.map(({ id }) => id).filter((id) => chosen.includes(id) || detectCircumstances(situationText).includes(id));
+  const hasSituation = circumstances.length > 0 || situationText.length > 0;
 
   try {
+    const situation = hasSituation ? await situationSummary(circumstances) : undefined;
+    const keep = circumstances.length
+      ? (grant: Parameters<typeof grantTraits>[0]) => {
+          const traits = grantTraits(grant);
+          return circumstances.every((id) => suitsCircumstance(traits, id));
+        }
+      : undefined;
+
     if (!businessIsDescribed(business)) {
+      // A situation with no website still gets the counts, routes and checklist.
+      if (!website && situation) return NextResponse.json({ location, situation, matches: [] }, { headers: { "Cache-Control": "no-store" } });
       if (!website) return NextResponse.json({ needsDetails: true }, { headers: { "Cache-Control": "no-store" } });
       const read = await describeBusinessFromWebsite(website).catch(() => null);
       // The site could not be read, or says too little: ask three questions instead.
-      if (!read) return NextResponse.json({ needsDetails: true, website }, { headers: { "Cache-Control": "no-store" } });
+      if (!read) return NextResponse.json({ needsDetails: true, website, situation }, { headers: { "Cache-Control": "no-store" } });
       business = read;
     }
-    const matches = await findInstantMatches(business, location);
-    return NextResponse.json({ website, location, business, matches }, { headers: { "Cache-Control": "no-store" } });
+    const matches = await findInstantMatches(business, location, { keep });
+    return NextResponse.json({ website, location, business, matches, situation }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("[PUBLIC_START]", error);
     return NextResponse.json({ error: "We could not finish the search just now. Please try again." }, { status: 500 });
