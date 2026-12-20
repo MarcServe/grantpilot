@@ -2,6 +2,7 @@ import Link from "next/link";
 import { CalendarClock, CircleAlert, FileCheck2, Mail, Star } from "lucide-react";
 import type { ClientRow } from "@/lib/adviser-clients";
 import { OpenClientButton } from "@/components/clients/open-client-button";
+import { ClientNotesEditor } from "@/components/clients/client-notes-editor";
 
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—");
 
@@ -22,7 +23,7 @@ function Invite({ row }: { row: ClientRow }) {
 }
 
 /** Every client: a table on wide screens, a card each on a phone. */
-export function ClientsTable({ rows, ownOrganisationId, now }: { rows: ClientRow[]; ownOrganisationId: string; now: number }) {
+export function ClientsTable({ rows, ownOrganisationId, now, cohorts = [] }: { rows: ClientRow[]; ownOrganisationId: string; now: number; cohorts?: string[] }) {
   const open = (row: ClientRow, to: string, label: string, variant: "primary" | "link" = "link") => (
     <OpenClientButton location={row.location} profileId={row.profileId} organisationId={row.organisationId} ownOrganisationId={ownOrganisationId} to={to} label={label} variant={variant} />
   );
@@ -53,6 +54,7 @@ export function ClientsTable({ rows, ownOrganisationId, now }: { rows: ClientRow
                       {[row.companyNumber, row.location === "workspace" ? "Their workspace" : "Your client profile"].filter(Boolean).join(" · ")}
                     </p>
                     {row.cohort && <span className="mt-1 inline-block rounded-full bg-violet-50 px-2 py-0.5 text-xs font-semibold text-violet-800">{row.cohort}</span>}
+                    <ClientNotesEditor profileId={row.profileId} cohort={row.cohort} notes={row.notes} cohorts={cohorts} />
                   </td>
                   <td className="px-3 py-3">
                     <p className="font-semibold">{row.strongMatches} strong</p>
@@ -105,6 +107,7 @@ export function ClientsTable({ rows, ownOrganisationId, now }: { rows: ClientRow
                   <p className="font-semibold text-[#071a3a] [overflow-wrap:anywhere]">{row.name}</p>
                   <p className="text-xs text-muted-foreground">{row.location === "workspace" ? "Their workspace" : "Your client profile"}</p>
                   {row.cohort && <span className="mt-1 inline-block rounded-full bg-violet-50 px-2 py-0.5 text-xs font-semibold text-violet-800">{row.cohort}</span>}
+                  <ClientNotesEditor profileId={row.profileId} cohort={row.cohort} notes={row.notes} cohorts={cohorts} />
                 </div>
                 <Waiting row={row} />
               </div>
