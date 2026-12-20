@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { ClipboardCheck } from "lucide-react";
 import { getActiveOrg } from "@/lib/auth";
 import { normaliseCompanyNumber } from "@/lib/company-record";
 import { isFresh, latestCheck } from "@/lib/business-check/store";
 import { CheckReport } from "@/components/business-check/check-report";
 import { RunCheckButton } from "@/components/business-check/run-check-button";
+import { PrintButton } from "@/components/business-check/print-button";
 
 export const metadata: Metadata = { title: "Business check | GrantsCopilot" };
 export const dynamic = "force-dynamic";
@@ -28,8 +30,23 @@ export default async function BusinessCheckPage() {
             what to fix and the questions you’re likely to be asked.
           </p>
         </div>
-        {check && <RunCheckButton refresh label={isFresh(check) ? "Run again (uses a check)" : "Run again"} />}
+        <div data-print-hidden className="flex flex-wrap gap-2">
+          {check && <PrintButton />}
+          {check && <RunCheckButton refresh label={isFresh(check) ? "Run again (uses a check)" : "Run again"} />}
+        </div>
       </header>
+
+      <Link
+        data-print-hidden
+        href="/business-check/clients"
+        className="flex items-center justify-between gap-3 rounded-2xl border border-dashed bg-card px-4 py-3 text-sm transition-colors hover:border-blue-300"
+      >
+        <span>
+          <span className="font-semibold text-[#071a3a]">Adviser, accelerator or partner?</span>{" "}
+          <span className="text-muted-foreground">Check a client’s company before you meet them.</span>
+        </span>
+        <span className="shrink-0 font-semibold text-blue-700">Client checks →</span>
+      </Link>
 
       {check ? (
         <CheckReport check={check} />

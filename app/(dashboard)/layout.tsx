@@ -77,7 +77,7 @@ export default function DashboardLayout({
 
   return (
     <div className="min-h-screen bg-[#f4f8ff] text-[#071a3a]">
-      <aside className="fixed inset-y-0 left-0 z-40 hidden h-screen max-h-screen w-[250px] flex-col overflow-hidden bg-[#041d38] px-5 py-7 text-white lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden h-screen max-h-screen w-[250px] flex-col overflow-hidden bg-[#041d38] px-5 py-7 text-white lg:flex print:!hidden">
         <Link
           href="/"
           className="flex shrink-0 items-center gap-3"
@@ -110,8 +110,8 @@ export default function DashboardLayout({
         </div>
       </aside>
 
-      <div className="min-w-0 lg:pl-[250px]">
-        <header className="sticky top-0 z-30 border-b border-[#dfe8f5] bg-white/90 backdrop-blur-xl">
+      <div className="min-w-0 lg:pl-[250px] print:!pl-0">
+        <header className="sticky top-0 z-30 border-b border-[#dfe8f5] bg-white/90 backdrop-blur-xl print:hidden">
           <div className="mx-auto flex h-20 max-w-[1280px] items-center justify-between gap-2 px-3 sm:px-7 lg:px-8">
             <div className="flex min-w-0 items-center gap-2 sm:gap-3">
               <Suspense fallback={<DashboardNav profileStrength={0} placement="header" />}>

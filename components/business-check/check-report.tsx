@@ -30,7 +30,7 @@ export function RatingPill({ rating }: { rating: Rating }) {
 
 function FactRow({ fact }: { fact: CheckFact }) {
   return (
-    <li className="flex flex-col gap-1.5 py-3 sm:flex-row sm:items-start sm:gap-4">
+    <li className="print-avoid-break flex flex-col gap-1.5 py-3 sm:flex-row sm:items-start sm:gap-4">
       <div className="w-full shrink-0 sm:w-52">
         <p className="text-sm font-semibold text-[#071a3a]">{fact.label}</p>
         <div className="mt-1"><RatingPill rating={fact.rating} /></div>
@@ -70,7 +70,7 @@ export function CheckReport({ check }: { check: SavedBusinessCheck }) {
       </section>
 
       {check.analysis && check.analysis.risks.length > 0 && (
-        <section aria-labelledby="bc-risks" className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
+        <section aria-labelledby="bc-risks" className="print-avoid-break rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
           <h2 id="bc-risks" className="flex items-center gap-2 text-lg font-bold text-[#071a3a]">
             <ShieldAlert className="h-5 w-5 text-rose-600" aria-hidden="true" /> {adviser ? "Risks to explore" : "What could hold you back"}
           </h2>
