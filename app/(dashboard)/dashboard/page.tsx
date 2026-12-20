@@ -17,6 +17,9 @@ import {
   type ApplicationProgress,
 } from "@/components/dashboard/funding-dashboard";
 import { ApplicationCardWithDelete } from "@/components/dashboard/application-card-with-delete";
+import { FundingPlanCard } from "@/components/dashboard/funding-plan-card";
+import { SituationSync } from "@/components/dashboard/situation-sync";
+import { loadFundingSituation } from "@/lib/funding-situation";
 import { DashboardNotificationChannels } from "@/components/dashboard/notification-channels-card";
 
 /** Never let a slow match query hold the whole dashboard: fall back to an empty state. */
@@ -62,6 +65,12 @@ async function DeadlineTile({ matches }: { matches: Promise<TopMatches> }) {
     .sort((a, b) => Date.parse(a.deadline) - Date.parse(b.deadline))[0];
   const display = soonest ? grantDeadlineDisplay(soonest.deadline) : null;
   return <NextDeadlineTile nextDeadline={soonest && display ? { date: display.date, note: display.urgency, grantId: soonest.grantId } : null} />;
+}
+
+/** "Your funding plan", streamed in; shown only when the business described its situation. */
+async function FundingPlan({ profileId }: { profileId: string }) {
+  const situation = await loadFundingSituation(profileId).catch(() => null);
+  return situation ? <FundingPlanCard situation={situation} /> : null;
 }
 
 export default async function DashboardPage() {
@@ -198,6 +207,11 @@ export default async function DashboardPage() {
           </Suspense>
         }
       />
+
+      <SituationSync />
+      <Suspense fallback={null}>
+        <FundingPlan profileId={profileId} />
+      </Suspense>
 
       {recentApplications.length > 0 && (
         <section aria-labelledby="recent-applications">

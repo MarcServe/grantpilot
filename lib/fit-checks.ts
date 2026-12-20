@@ -145,12 +145,15 @@ function fundingCheck(input: FitCheckInput): FitCheck {
   return { status: "met", reason: "Award covers your target" };
 }
 
+/** Listing wording that says the applicant must put in some of the money themselves. */
+export const MATCH_FUNDING_WORDING = /match(ed)? funding|co-?funding|own contribution|\b\d{1,2}% (of|towards) (the )?(project|eligible) costs?\b/;
+
 function termsCheck(input: FitCheckInput): FitCheck {
   const text = [input.grant.eligibility, input.grant.description, input.grant.objectives]
     .filter(Boolean)
     .join(" ")
     .toLowerCase();
-  const needsMatch = /match(ed)? funding|co-?funding|own contribution|\b\d{1,2}% (of|towards) (the )?(project|eligible) costs?\b/.test(text);
+  const needsMatch = MATCH_FUNDING_WORDING.test(text);
   const paidInArrears = /paid in arrears|reimburs|claim back|retrospective(ly)? claim/.test(text);
   const repayable = isRepayable(input.grant) || /\bequity\b/.test(text);
 

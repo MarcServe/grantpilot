@@ -211,7 +211,14 @@ export function parsePicks(raw: string, shortlistSize: number): Array<{ index: n
 }
 
 /** Up to three open grants a business like this could apply for. Empty when nothing fits. */
-export async function findInstantMatches(business: GuestBusiness, location: string): Promise<InstantMatch[]> {
+export async function findInstantMatches(
+  business: GuestBusiness,
+  location: string,
+  options: {
+    /** Keep only options that stay open to the visitor's circumstances. */
+    keep?: (grant: { name: string; funder?: string | null; eligibility?: string | null; description?: string | null; objectives?: string | null; opportunityType?: string | null }) => boolean;
+  } = {},
+): Promise<InstantMatch[]> {
   const funderLocation = GUEST_LOCATIONS[location];
   const userLocations = funderLocation && (FUNDER_LOCATIONS as readonly string[]).includes(funderLocation) ? [funderLocation] : [];
   const [candidates, vector] = await Promise.all([
@@ -222,6 +229,7 @@ export async function findInstantMatches(business: GuestBusiness, location: stri
 
   const shortlist = candidates
     .filter((grant) => grantMatchesFunderLocations(grant.funderLocations ?? [], userLocations, { grantRegions: grant.regions, allowUnknownGrantLocation: false }))
+    .filter((grant) => !options.keep || options.keep(grant))
     .map((grant) => ({ grant, similarity: cosineSimilarity(vector, grant.vector) }))
     .sort((a, b) => b.similarity - a.similarity)
     .map((item) => item.grant)
