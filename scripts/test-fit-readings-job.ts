@@ -56,7 +56,7 @@ assert.match(forecast, /Cost sharing or matching requirement: Yes\./);
 assert.equal(grantsGovRecordText({}), "");
 
 // A stand-in for the database: grants, their intelligence rows, and a record of updates.
-const grant = (id: string, name: string, url: string, deadline: string, extra: Record<string, unknown> = {}) => ({
+const grant = (id: string, name: string, url: string, deadline: string | null, extra: Record<string, unknown> = {}) => ({
   id, name, funder: "A funder", deadline, applicationUrl: url, detailUrl: url, url_status: "live", source: "default", eligibility: "Open to SMEs.", description: "", objectives: "", ...extra,
 });
 function database(grants: Array<ReturnType<typeof grant>>, criteria: Record<string, Record<string, unknown>>) {
@@ -64,7 +64,7 @@ function database(grants: Array<ReturnType<typeof grant>>, criteria: Record<stri
   const db = {
     from: (table: string) => {
       if (table === "Grant") {
-        const q = { select: () => q, gt: () => q, order: () => q, range: async () => ({ data: grants, error: null }) };
+        const q = { select: () => q, gt: () => q, or: () => q, order: () => q, range: async () => ({ data: grants, error: null }) };
         return q;
       }
       return {
@@ -77,6 +77,20 @@ function database(grants: Array<ReturnType<typeof grant>>, criteria: Record<stri
 }
 
 (async () => {
+  // An open-all-year scheme (no closing date) is read too; one with no date and no sign of being
+  // open all year may already have closed, so it waits.
+  {
+    const { db } = database(
+      [
+        grant("rolling", "Rolling business grant", "https://www.ukri.org/opportunity/rolling", null, { deadlineType: "rolling" }),
+        grant("undated", "Undated scheme", "https://www.ukri.org/opportunity/undated", null),
+      ],
+      { rolling: {}, undated: {} },
+    );
+    const picked = await grantsNeedingFitReading(db, 10);
+    assert.deepEqual(picked.map((item) => item.grant.id), ["rolling"]);
+  }
+
   // In closing-date order the US records come first; the batch still puts UK first, then other
   // pages, and Grants.gov records only in the places left.
   const { db } = database(

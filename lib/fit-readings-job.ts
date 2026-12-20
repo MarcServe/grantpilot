@@ -137,13 +137,20 @@ export function isUkGrant(grant: Record<string, unknown>, url: string): boolean 
 
 /**
  * Grants that need a reading: UK grants first, then other web pages, then Grants.gov records,
- * each in order of closing date. Pages that cannot be read at all are returned separately: they
+ * each in order of closing date, with open-all-year schemes after the dated ones. Pages that cannot be read at all are returned separately: they
  * are recorded straight away and never take a place in the batch.
  */
 export async function grantsNeedingFitReading(db: Db, limit: number, now = new Date()): Promise<Waiting[] & { unreadable?: Waiting[] }> {
   const rows: GrantRow[] = [];
   for (let from = 0; ; from += 500) {
-    const { data, error } = await db.from("Grant").select("*").gt("deadline", now.toISOString()).order("deadline").order("id").range(from, from + 499);
+    // Open-all-year schemes have no closing date, so they are fetched too (they sort last).
+    const { data, error } = await db
+      .from("Grant")
+      .select("*")
+      .or(`deadline.gt.${now.toISOString()},deadline.is.null`)
+      .order("deadline")
+      .order("id")
+      .range(from, from + 499);
     if (error) throw new Error(error.message);
     rows.push(...((data ?? []) as GrantRow[]));
     if (!data || data.length < 500) break;
