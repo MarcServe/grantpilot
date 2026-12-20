@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Handshake,
   Users,
   ClipboardCheck,
   BarChart3,
@@ -55,6 +56,8 @@ const secondaryNavItems = [
     icon: Sparkles,
   },
   { href: "/founder-pack", label: "Founder Pack", icon: Sparkles },
+  // Approved advisers, incubators and partners a business can ask for help.
+  { href: "/grants/advisers", label: "Find an adviser", icon: Handshake },
   { href: "/feedback", label: "Contact us", icon: MessagesSquare },
 ];
 
