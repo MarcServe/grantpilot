@@ -1,29 +1,34 @@
 export const PLAN_LIMITS = {
   FREE_TRIAL: {
+    businessChecksPerMonth: 1,
     profiles: 1,
     matchesPerMonth: Infinity,
     autoFillsPerMonth: 1,
     trialDays: 0, // Free discovery access does not expire.
   },
   STARTER: {
+    businessChecksPerMonth: 3,
     profiles: 1,
     matchesPerMonth: 50,
     autoFillsPerMonth: 3,
     trialDays: 0,
   },
   GROWTH: {
+    businessChecksPerMonth: 10,
     profiles: 1,
     matchesPerMonth: Infinity,
     autoFillsPerMonth: 10,
     trialDays: 0,
   },
   PRO: {
+    businessChecksPerMonth: 30,
     profiles: 2,
     matchesPerMonth: Infinity,
     autoFillsPerMonth: 25,
     trialDays: 0,
   },
   BUSINESS: {
+    businessChecksPerMonth: 100,
     profiles: 5,
     matchesPerMonth: Infinity,
     autoFillsPerMonth: Infinity,

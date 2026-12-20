@@ -1,0 +1,129 @@
+import assert from "node:assert/strict";
+import { parseAccounts, latestAccountsFiling } from "../lib/business-check/accounts";
+import { parseCharges, parseControlPeople, parseFilingHistory, parseOfficers } from "../lib/business-check/companies-house";
+import { buildFacts, summarise } from "../lib/business-check/rules";
+import { verifyAnalysis } from "../lib/business-check/analyse";
+import type { CompanyRecord } from "../lib/company-record";
+
+// --- Inline XBRL accounts (structure as filed at Companies House; figures from a real filing) ---
+const ixbrl = `<html><body>
+<xbrli:context id="B"><xbrli:entity/><xbrli:period><xbrli:instant>2025-12-31</xbrli:instant></xbrli:period></xbrli:context>
+<xbrli:context id="E"><xbrli:entity/><xbrli:period><xbrli:instant>2024-12-31</xbrli:instant></xbrli:period></xbrli:context>
+<xbrli:context id="C"><xbrli:entity/><xbrli:period><xbrli:startDate>2025-01-01</xbrli:startDate><xbrli:endDate>2025-12-31</xbrli:endDate></xbrli:period></xbrli:context>
+<xbrli:context id="B_FI"><xbrli:entity/><xbrli:scenario><xbrldi:explicitMember dimension="core:FinancialInstrumentCurrentNon-currentDimension">core:CurrentFinancialInstruments</xbrldi:explicitMember></xbrli:scenario><xbrli:period><xbrli:instant>2025-12-31</xbrli:instant></xbrli:period></xbrli:context>
+<ix:nonNumeric name="bus:BalanceSheetDate" contextRef="C">31 December 2025</ix:nonNumeric>
+<ix:nonFraction contextRef="B" name="core:CashBankOnHand" scale="0" unitRef="GBP">30,342</ix:nonFraction>
+<ix:nonFraction contextRef="E" name="core:CashBankOnHand" scale="0" unitRef="GBP">328,534</ix:nonFraction>
+<ix:nonFraction contextRef="B" name="core:CurrentAssets" scale="0" unitRef="GBP">45,462</ix:nonFraction>
+<ix:nonFraction contextRef="B_FI" name="core:Creditors" scale="0" unitRef="GBP">856,179</ix:nonFraction>
+<ix:nonFraction contextRef="B" name="core:NetCurrentAssetsLiabilities" scale="0" sign="-" unitRef="GBP">810,717</ix:nonFraction>
+<ix:nonFraction contextRef="B" name="core:NetAssetsLiabilities" scale="0" sign="-" unitRef="GBP">779,697</ix:nonFraction>
+<ix:nonFraction contextRef="E" name="core:NetAssetsLiabilities" scale="0" sign="-" unitRef="GBP">244,850</ix:nonFraction>
+<ix:nonFraction contextRef="C" name="core:AverageNumberEmployeesDuringPeriod" scale="-2" decimals="2" unitRef="Pure">5</ix:nonFraction>
+</body></html>`;
+
+const accounts = parseAccounts(ixbrl, "https://example.test/accounts");
+assert.ok(accounts);
+assert.equal(accounts.periodEnd, "2025-12-31");
+assert.equal(accounts.priorPeriodEnd, "2024-12-31");
+assert.equal(accounts.netAssets, -779697);
+assert.equal(accounts.priorNetAssets, -244850);
+assert.equal(accounts.cash, 30342);
+assert.equal(accounts.priorCash, 328534);
+assert.equal(accounts.currentLiabilities, 856179, "current creditors come from the dimensioned context");
+assert.equal(accounts.netCurrentAssets, -810717);
+assert.equal(accounts.employees, 5, "a mis-scaled headcount is read as a whole number");
+assert.equal(parseAccounts("<html>no tags</html>", "x"), null);
+
+// --- Register pages (made-up people, real page structure) ---
+const officersHtml = `<div class="appointment-1"><span id="officer-name-1">SMITH, Jane</span> Correspondence address 1 High Street Role Active Director Date of birth May 1980 Appointed on 1 March 2020 Nationality British</div>
+<div class="appointment-2">JONES, Alex Correspondence address 2 High Street Role Resigned Director Date of birth June 1970 Appointed on 1 March 2015 Resigned on 1 July 2026 Nationality British</div>`;
+const officers = parseOfficers(officersHtml);
+assert.equal(officers.length, 2);
+assert.deepEqual(officers[0], { name: "SMITH, Jane", role: "Director", active: true, appointedOn: "2020-03-01", resignedOn: null });
+assert.equal(officers[1].resignedOn, "2026-07-01");
+assert.ok(!JSON.stringify(officers).includes("May 1980"), "dates of birth are not kept");
+
+const pscHtml = `<div class="appointment-1">Parent Holdings Plc Active Correspondence address X Notified on 17 May 2024 Nature of control Ownership of shares – 75% or more</div>
+<div class="appointment-2">Mr Old Owner Ceased Correspondence address Y Notified on 1 April 2016 Ceased on 17 May 2024 Nature of control Ownership of shares – More than 25% but not more than 50%</div>`;
+const control = parseControlPeople(pscHtml);
+assert.equal(control[0].name, "Parent Holdings Plc");
+assert.equal(control[0].active, true);
+assert.equal(control[1].ceasedOn, "2024-05-17");
+
+const chargeBlock = (n: number, title: string, created: string, status: string, lender: string) =>
+  `<div class="mortgage-${n}"><h2><a id="mortgage-heading-${n}" href="#">${title}</a></h2>
+  <dl><dt>Created</dt><dd class="data" id="mortgage-created-on-${n}">${created}</dd></dl>
+  <dl><dt>Status</dt><dd class="data" id="mortgage-status-${n}">${status}</dd></dl>
+  <h3>Persons entitled</h3><ul id="persons-entitled-${n}"><li id="persons-entitled-${n}-charge-1">${lender}</li></ul>
+  <p id="mortgage-particulars-${n}">Fixed and floating charge</p></div>`;
+const chargesHtml = `<dt>2 charges registered</dt><div id="mortgage-content">${chargeBlock(1, "Debenture", "15 November 2012", 'Satisfied <span class="normal">on</span> 25 April 2024', "Big Bank PLC")}${chargeBlock(2, "Legal charge", "3 March 2025", "Outstanding", "Small Lender Ltd")}</div>`;
+const charges = parseCharges(chargesHtml);
+assert.equal(charges.length, 2);
+assert.equal(charges[0].status, "satisfied");
+assert.equal(charges[0].satisfiedOn, "2024-04-25");
+assert.equal(charges[0].description, "Debenture");
+assert.equal(charges[1].status, "outstanding");
+assert.equal(charges[1].lender, "Small Lender Ltd");
+
+const filingsHtml = `<table><tr><th>Date</th></tr><tr><td>08 May 2026</td><td>CS01</td><td>Confirmation statement View PDF</td></tr>
+<tr><td>12 Mar 2026</td><td>AA</td><td>Total exemption full accounts made up to 31 December 2025 View PDF <a href="/company/01234567/filing-history/ABC/document?format=xhtml&amp;download=1">XHTML</a></td></tr></table>`;
+const filings = parseFilingHistory(filingsHtml, "01234567");
+assert.equal(filings.length, 2);
+assert.equal(latestAccountsFiling(filings)?.accountsXhtmlUrl, "https://find-and-update.company-information.service.gov.uk/company/01234567/filing-history/ABC/document?format=xhtml&download=1");
+
+// --- Rules ---
+const company: CompanyRecord = {
+  number: "01234567", name: "EXAMPLE LIMITED", status: "active", statusDetail: null, type: "Private limited Company",
+  incorporatedOn: "2003-10-09", registeredOffice: null, sic: ["71122 Engineering consulting"], accountsOverdue: false,
+  confirmationStatementOverdue: false, warnings: [], url: "x", source: "page",
+};
+const now = new Date("2026-12-20T00:00:00Z");
+const { facts, gaps } = buildFacts({ company, register: { officers, control, charges, filings }, accounts, now });
+const byId = Object.fromEntries(facts.map((f) => [f.id, f]));
+assert.equal(byId["net-assets"].rating, "red");
+assert.match(byId["net-assets"].value, /Net liabilities of £779,697/);
+assert.equal(byId["cash"].rating, "amber", "cash under a tenth of current liabilities");
+assert.equal(byId["working-capital"].rating, "amber");
+assert.equal(byId["psc-0"].rating, "amber", "a corporate parent is flagged for SME status");
+assert.equal(byId["director-changes"].rating, "amber");
+assert.equal(byId["charges"].rating, "amber");
+assert.equal(byId["filings"].rating, "green");
+assert.equal(byId["age"].rating, "green");
+assert.ok(facts.every((f) => f.source.url), "every fact names its source");
+assert.equal(gaps.length, 0);
+
+const young = buildFacts({ company: { ...company, incorporatedOn: "2025-06-01", warnings: ["Accounts overdue"] }, register: { officers: null, control: null, charges: null, filings: null }, accounts: null, now });
+assert.equal(young.facts.find((f) => f.id === "age")?.rating, "amber");
+assert.equal(young.facts.find((f) => f.id === "filings")?.rating, "red");
+assert.ok(young.gaps.length >= 4, "unreadable records are named as gaps, not guessed");
+
+const summary = summarise(facts, "01234567", "2025-12-31", now.toISOString());
+assert.equal(summary.netLiabilities, true);
+assert.equal(summary.lowCash, true);
+assert.equal(summary.outstandingCharges, 1);
+assert.equal(summary.overdueFilings, false);
+
+// --- Analysis must cite real facts ---
+const ids = new Set(facts.map((f) => f.id));
+const verified = verifyAnalysis(
+  {
+    summary: "Owes more than it owns.",
+    risks: [
+      { title: "Viability", detail: "Net liabilities (factIds: [net-assets])", factIds: ["net-assets"] },
+      { title: "Invented", detail: "Cites nothing real", factIds: ["made-up"] },
+      { title: "No cite", detail: "x" },
+    ],
+    supportRoutes: [{ title: "Investment readiness", detail: "y", factIds: ["net-assets", "nope"] }],
+    questions: [{ question: "How will you fund the match?", factIds: ["cash"] }, { question: "Uncited?", factIds: [] }],
+  },
+  ids,
+);
+assert.ok(verified);
+assert.equal(verified.risks.length, 1, "items citing no real fact are dropped");
+assert.equal(verified.risks[0].detail, "Net liabilities", "fact ids are removed from the wording");
+assert.deepEqual(verified.supportRoutes[0].factIds, ["net-assets"], "unknown ids are removed");
+assert.equal(verified.questions.length, 1);
+assert.equal(verifyAnalysis({}, ids), null);
+
+console.log("business check: all checks passed");

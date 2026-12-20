@@ -63,7 +63,7 @@ export function parseCompanyPage(html: string, number: string): CompanyRecord | 
   const statusText = body.match(/Company status (.+?) Company type/)?.[1]?.trim();
   if (!name || !statusText) return null;
   const [statusWord, ...rest] = statusText.split(/\s+(?=Dissolved on|Proposal|Voluntary|Active -)/);
-  const sic = [...body.matchAll(/\b(\d{5}) - ([^.]+?)(?= \d{5} - | Tell us| Is there|$)/g)].map((m) => `${m[1]} ${m[2].trim()}`);
+  const sic = [...body.matchAll(/\b(\d{5}) - ([^.]+?)(?= \d{5} - | Previous company names| Tell us| Is there|$)/g)].map((m) => `${m[1]} ${m[2].trim()}`);
   const warnings: string[] = [];
   if (/Confirmation statement overdue/i.test(body)) warnings.push("Confirmation statement overdue");
   if (/Accounts overdue/i.test(body)) warnings.push("Accounts overdue");

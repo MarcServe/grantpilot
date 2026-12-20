@@ -115,7 +115,7 @@ export async function organisationAllowsCapability(
 
 export async function checkUsageLimit(
   organisationId: string,
-  type: "autofill" | "match"
+  type: "autofill" | "match" | "business_check"
 ): Promise<{ allowed: boolean; remaining: number }> {
   const supabase = getSupabaseAdmin();
   const org = await selectOrganisationPlanAccess(organisationId);
@@ -135,7 +135,7 @@ export async function checkUsageLimit(
 
   const limits = PLAN_LIMITS[plan];
 
-  const limitKey = type === "autofill" ? "autoFillsPerMonth" : "matchesPerMonth";
+  const limitKey = type === "autofill" ? "autoFillsPerMonth" : type === "business_check" ? "businessChecksPerMonth" : "matchesPerMonth";
   const monthlyLimit = limits[limitKey];
 
   if (monthlyLimit === Infinity) {
