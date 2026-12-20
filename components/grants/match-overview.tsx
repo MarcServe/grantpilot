@@ -289,9 +289,9 @@ function PickCard({ pick }: { pick: MatchOverviewPick }) {
   );
 }
 
-export function StatTile({ icon: Icon, label, value, children }: { icon: typeof Search; label: string; value: string; children?: React.ReactNode }) {
-  return (
-    <div className="flex min-w-0 gap-3 rounded-2xl border bg-card p-3 sm:p-4">
+export function StatTile({ icon: Icon, label, value, children, href }: { icon: typeof Search; label: string; value: string; children?: React.ReactNode; href?: string }) {
+  const body = (
+    <>
       <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 sm:flex dark:bg-blue-950/50 dark:text-blue-300">
         <Icon className="h-5 w-5" aria-hidden="true" />
       </span>
@@ -300,7 +300,15 @@ export function StatTile({ icon: Icon, label, value, children }: { icon: typeof 
         <div className="truncate text-xl font-bold leading-tight tracking-tight sm:text-2xl">{value}</div>
         {children && <div className="mt-0.5 text-xs text-muted-foreground">{children}</div>}
       </div>
-    </div>
+    </>
+  );
+  const tile = "flex min-w-0 gap-3 rounded-2xl border bg-card p-3 sm:p-4";
+  return href ? (
+    <Link href={href} className={`${tile} transition-colors hover:border-blue-300 hover:bg-blue-50/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600`}>
+      {body}
+    </Link>
+  ) : (
+    <div className={tile}>{body}</div>
   );
 }
 

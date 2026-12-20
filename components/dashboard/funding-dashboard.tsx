@@ -102,19 +102,24 @@ export function MatchCountTiles({ checkedCount, matchedCount, matchedCountIsMini
 }) {
   return (
     <>
-      <StatTile icon={Search} label="Grants searched" value={checkedCount.toLocaleString("en-GB")}>
+      <StatTile icon={Search} label="Grants searched" value={checkedCount.toLocaleString("en-GB")} href="/grants">
         Scored against your business
       </StatTile>
-      <StatTile icon={Layers} label="Grants matched" value={`${matchedCount}${matchedCountIsMinimum ? "+" : ""}`}>
+      <StatTile icon={Layers} label="Grants matched" value={`${matchedCount}${matchedCountIsMinimum ? "+" : ""}`} href="/grants/eligible">
         {allChecksMetCount} {allChecksMetCount === 1 ? "meets" : "meet"} all fit checks
       </StatTile>
     </>
   );
 }
 
-export function NextDeadlineTile({ nextDeadline }: { nextDeadline: { date: string; note: string } | null }) {
+export function NextDeadlineTile({ nextDeadline }: { nextDeadline: { date: string; note: string; grantId: string } | null }) {
   return (
-    <StatTile icon={Timer} label="Next deadline" value={nextDeadline?.date ?? "None"}>
+    <StatTile
+      icon={Timer}
+      label="Next deadline"
+      value={nextDeadline?.date ?? "None"}
+      href={nextDeadline ? `/grants/${nextDeadline.grantId}?from=dashboard` : "/grants/eligible"}
+    >
       {nextDeadline?.note ?? "Among your top options"}
     </StatTile>
   );
@@ -161,7 +166,7 @@ function OptionRow({ pick }: { pick: MatchOverviewPick }) {
   return (
     <li>
       <Link
-        href={`/grants/${grant.grantId}`}
+        href={`/grants/${grant.grantId}?from=dashboard`}
         className="group flex min-w-0 items-center gap-3 rounded-xl px-1 py-3 sm:gap-4 transition-colors hover:bg-blue-50/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 sm:px-4"
       >
         <span className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 sm:flex">
@@ -295,10 +300,14 @@ export function FundingDashboard({
           {topOptions}
         </section>
 
-        <section aria-labelledby="application-progress" className="min-w-0 rounded-2xl border bg-card p-4 shadow-sm">
+        <section aria-labelledby="application-progress" className="relative min-w-0 rounded-2xl border bg-card p-4 shadow-sm transition-colors hover:border-blue-300">
           <div className="flex items-center justify-between gap-3">
             <h2 id="application-progress" className="text-lg font-bold tracking-tight text-[#071a3a]">Application progress</h2>
-            <Link href="/applications" className="shrink-0 text-sm font-semibold text-blue-700 hover:underline">
+            {/* Covers the whole card (its ::after fills it), so a click anywhere opens Applications. */}
+            <Link
+              href="/applications"
+              className="shrink-0 text-sm font-semibold text-blue-700 after:absolute after:inset-0 after:rounded-2xl after:content-[''] hover:underline focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-blue-600"
+            >
               Open
             </Link>
           </div>
@@ -313,7 +322,7 @@ export function FundingDashboard({
 
       <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
         {matchTiles}
-        <StatTile icon={BarChart3} label="Applications" value={String(totalApplications)}>
+        <StatTile icon={BarChart3} label="Applications" value={String(totalApplications)} href="/applications">
           {progress.inReview} in review, {progress.submitted} submitted
         </StatTile>
         {deadlineTile}
