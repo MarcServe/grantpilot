@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ArrowRight, BarChart3, CheckCircle2, Coins, Link2, Loader2, Search, Users, X } from "lucide-react";
 
 type Circumstance = "poor_credit" | "new_company" | "established_company" | "no_match_funding" | "previous_rejection";
@@ -41,7 +42,11 @@ const SIGN_UP = "/sign-up?redirect=%2Fdashboard";
  * words (and/or picks chips), and sees how many open options stay open to them, by route, with
  * a checklist. With a website it also names up to three options that fit.
  */
-export function SituationHelper({ placeholder }: { placeholder?: string }) {
+export function SituationHelper({ placeholder, resultsTargetId }: {
+  placeholder?: string;
+  /** Where to show the results: an element below the hero, so they get the full width. Inline when absent. */
+  resultsTargetId?: string;
+}) {
   const field =
     "w-full rounded-lg border border-[#c9d8ef] bg-white text-base text-[#071a3a] placeholder:text-slate-400 focus:border-[#2167e8] focus:outline-none focus:ring-2 focus:ring-[#2167e8]/25";
   const [website, setWebsite] = useState("");
@@ -49,6 +54,8 @@ export function SituationHelper({ placeholder }: { placeholder?: string }) {
   const [chosen, setChosen] = useState<Circumstance[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [resultsTarget, setResultsTarget] = useState<HTMLElement | null>(null);
+  const resultsRef = useRef<HTMLElement | null>(null);
   const [result, setResult] = useState<{ situation: Situation | null; matches: Match[]; websiteRead: boolean } | null>(null);
 
   function toggle(id: Circumstance) {
@@ -75,6 +82,7 @@ export function SituationHelper({ placeholder }: { placeholder?: string }) {
         return;
       }
       const situation = (data.situation ?? null) as Situation | null;
+      setResultsTarget(resultsTargetId ? document.getElementById(resultsTargetId) : null);
       setResult({ situation, matches: (data.matches ?? []) as Match[], websiteRead: Boolean(website.trim()) && !data.needsDetails });
       try {
         window.localStorage.setItem(
@@ -93,72 +101,13 @@ export function SituationHelper({ placeholder }: { placeholder?: string }) {
 
   const situation = result?.situation;
 
-  return (
-    <div className="space-y-6">
-      <form onSubmit={submit} className="rounded-2xl border border-[#d8e2f2] bg-white p-4 shadow-[0_20px_45px_rgba(7,26,58,0.08)] sm:p-6">
-        <h2 className="text-xl font-black tracking-tight sm:text-2xl">Tell us about your situation</h2>
-        <label htmlFor="situation-website" className="mt-4 block text-sm font-bold">
-          Your business website <span className="font-semibold text-slate-500">(optional)</span>
-        </label>
-        <div className="relative mt-1.5">
-          <Link2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-          <input
-            id="situation-website"
-            type="text"
-            inputMode="url"
-            autoComplete="url"
-            value={website}
-            onChange={(e) => setWebsite(e.target.value)}
-            placeholder="https://yourbusiness.co.uk"
-            className={`${field} h-12 pl-9 pr-3`}
-          />
-        </div>
-        <label htmlFor="situation-text" className="mt-4 block text-sm font-bold">
-          What makes funding difficult for you?
-        </label>
-        <textarea
-          id="situation-text"
-          value={situationText}
-          onChange={(e) => setSituationText(e.target.value)}
-          rows={3}
-          maxLength={600}
-          placeholder={placeholder ?? "e.g. My business has poor credit and has been trading for 6 years."}
-          className={`${field} mt-1.5 resize-y px-3 py-2.5`}
-        />
-        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Common situations">
-          {CHIPS.map((chip) => {
-            const on = chosen.includes(chip.id);
-            return (
-              <button
-                key={chip.id}
-                type="button"
-                aria-pressed={on}
-                onClick={() => toggle(chip.id)}
-                className={
-                  on
-                    ? "inline-flex min-h-9 items-center gap-1 rounded-full border border-[#2167e8] bg-[#eaf1ff] px-3 text-sm font-semibold text-[#1d4fb8]"
-                    : "inline-flex min-h-9 items-center rounded-full border border-[#d8e2f2] bg-[#f5f8fe] px-3 text-sm font-semibold text-[#334866] hover:border-[#9db8e8]"
-                }
-              >
-                {chip.label}
-                {on && <X className="h-3.5 w-3.5" aria-hidden="true" />}
-              </button>
-            );
-          })}
-        </div>
-        {error && <p role="alert" className="mt-3 text-sm font-semibold text-red-700">{error}</p>}
-        <button
-          type="submit"
-          disabled={loading}
-          className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#2167e8] text-base font-bold text-white shadow-[0_12px_24px_rgba(33,103,232,0.25)] transition hover:bg-[#1858cf] disabled:opacity-70"
-        >
-          {loading ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : <Search className="h-5 w-5" aria-hidden="true" />}
-          {loading ? (website.trim() ? "Reading your website…" : "Finding your options…") : "Find my funding options"}
-        </button>
-      </form>
+  // Bring the plan into view when it arrives below the hero.
+  useEffect(() => {
+    if (result && resultsTarget) resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [result, resultsTarget]);
 
-      {result && (
-        <section aria-labelledby="your-plan" aria-live="polite" className="space-y-4">
+  const resultsView = result ? (
+        <section ref={resultsRef} aria-labelledby="your-plan" aria-live="polite" className="scroll-mt-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="your-plan" className="text-2xl font-black tracking-tight">Your funding plan</h2>
             {situation && situation.circumstances.length > 0 && (
@@ -256,7 +205,74 @@ export function SituationHelper({ placeholder }: { placeholder?: string }) {
             <p className="text-sm text-slate-600">No single option stood out for your business yet. A free account checks new options every day and tells you when one fits.</p>
           )}
         </section>
-      )}
+  ) : null;
+
+  return (
+    <div className="space-y-6">
+      <form onSubmit={submit} className="rounded-2xl border border-[#d8e2f2] bg-white p-4 shadow-[0_20px_45px_rgba(7,26,58,0.08)] sm:p-6">
+        <h2 className="text-xl font-black tracking-tight sm:text-2xl">Tell us about your situation</h2>
+        <label htmlFor="situation-website" className="mt-4 block text-sm font-bold">
+          Your business website <span className="font-semibold text-slate-500">(optional)</span>
+        </label>
+        <div className="relative mt-1.5">
+          <Link2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+          <input
+            id="situation-website"
+            type="text"
+            inputMode="url"
+            autoComplete="url"
+            value={website}
+            onChange={(e) => setWebsite(e.target.value)}
+            placeholder="https://yourbusiness.co.uk"
+            className={`${field} h-12 pl-9 pr-3`}
+          />
+        </div>
+        <label htmlFor="situation-text" className="mt-4 block text-sm font-bold">
+          What makes funding difficult for you?
+        </label>
+        <textarea
+          id="situation-text"
+          value={situationText}
+          onChange={(e) => setSituationText(e.target.value)}
+          rows={3}
+          maxLength={600}
+          placeholder={placeholder ?? "e.g. My business has poor credit and has been trading for 6 years."}
+          className={`${field} mt-1.5 resize-y px-3 py-2.5`}
+        />
+        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Common situations">
+          {CHIPS.map((chip) => {
+            const on = chosen.includes(chip.id);
+            return (
+              <button
+                key={chip.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => toggle(chip.id)}
+                className={
+                  on
+                    ? "inline-flex min-h-9 items-center gap-1 rounded-full border border-[#2167e8] bg-[#eaf1ff] px-3 text-sm font-semibold text-[#1d4fb8]"
+                    : "inline-flex min-h-9 items-center rounded-full border border-[#d8e2f2] bg-[#f5f8fe] px-3 text-sm font-semibold text-[#334866] hover:border-[#9db8e8]"
+                }
+              >
+                {chip.label}
+                {on && <X className="h-3.5 w-3.5" aria-hidden="true" />}
+              </button>
+            );
+          })}
+        </div>
+        {error && <p role="alert" className="mt-3 text-sm font-semibold text-red-700">{error}</p>}
+        <button
+          type="submit"
+          disabled={loading}
+          className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#2167e8] text-base font-bold text-white shadow-[0_12px_24px_rgba(33,103,232,0.25)] transition hover:bg-[#1858cf] disabled:opacity-70"
+        >
+          {loading ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : <Search className="h-5 w-5" aria-hidden="true" />}
+          {loading ? (website.trim() ? "Reading your website…" : "Finding your options…") : "Find my funding options"}
+        </button>
+      </form>
+
+      {result && !resultsTarget && resultsView}
+      {result && resultsTarget && createPortal(resultsView, resultsTarget)}
     </div>
   );
 }
