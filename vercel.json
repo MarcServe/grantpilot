@@ -44,6 +44,10 @@
     {
       "path": "/api/cron/fit-readings",
       "schedule": "35 */2 * * *"
+    },
+    {
+      "path": "/api/cron/adviser-requests",
+      "schedule": "50 * * * *"
     }
   ]
 }

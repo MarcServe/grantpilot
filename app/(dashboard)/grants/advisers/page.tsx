@@ -3,6 +3,9 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { ADVISER_REGIONS, SPECIALISMS, listApprovedAdvisers, regionLabel, specialismLabel } from "@/lib/adviser-listing";
 import { AdviserCard } from "@/components/advisers/adviser-card";
+import { AskAdviserButton } from "@/components/advisers/ask-adviser-button";
+import { YourRequests } from "@/components/advisers/your-requests";
+import { loadAskContext } from "@/lib/adviser-ask-context";
 
 export const metadata: Metadata = { title: "Find an adviser | GrantsCopilot" };
 export const dynamic = "force-dynamic";
@@ -20,7 +23,7 @@ export default async function FindAdviserPage({ searchParams }: { searchParams: 
   const { specialism: rawSpecialism, region: rawRegion } = await searchParams;
   const specialism = SPECIALISMS.some((s) => s.key === rawSpecialism) ? rawSpecialism! : null;
   const region = ADVISER_REGIONS.some((r) => r.key === rawRegion) && rawRegion !== "uk" ? rawRegion! : null;
-  const advisers = await listApprovedAdvisers({ specialism, region });
+  const [advisers, ask] = await Promise.all([listApprovedAdvisers({ specialism, region }), loadAskContext()]);
   const chip = (on: boolean) =>
     `inline-flex min-h-10 shrink-0 items-center rounded-full border px-3 text-sm font-medium ${on ? "border-blue-600 bg-blue-600 text-white" : "bg-white text-[#243a5a] hover:bg-slate-50"}`;
 
@@ -35,6 +38,8 @@ export default async function FindAdviserPage({ searchParams }: { searchParams: 
           Grant advisers, incubators and partners GrantsCopilot has checked. Each one lists the kinds of grants they help with and where they work.
         </p>
       </div>
+
+      {ask.supported && <YourRequests requests={ask.requests} />}
 
       <nav aria-label="Grant area" className="space-y-2">
         <p className="text-sm font-semibold text-[#071a3a]">Grant area</p>
@@ -76,7 +81,12 @@ export default async function FindAdviserPage({ searchParams }: { searchParams: 
         </p>
         <div className="grid gap-3 sm:grid-cols-2">
           {advisers.map((adviser) => (
-            <AdviserCard key={adviser.organisationId} adviser={adviser} highlight={specialism ? [specialism] : []} />
+            <AdviserCard
+              key={adviser.organisationId}
+              adviser={adviser}
+              highlight={specialism ? [specialism] : []}
+              action={ask.supported ? <AskAdviserButton adviserOrganisationId={adviser.organisationId} adviserName={adviser.name} state={ask.stateFor(adviser.organisationId)} /> : undefined}
+            />
           ))}
         </div>
       </section>

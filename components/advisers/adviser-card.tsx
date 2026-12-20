@@ -1,7 +1,7 @@
 import { regionLabel, specialismLabel, type AdviserCard as Card } from "@/lib/adviser-specialisms";
 
 /** One approved adviser: logo, name, how they help, grant areas and regions. */
-export function AdviserCard({ adviser, highlight = [], compact = false }: { adviser: Card; highlight?: readonly string[]; compact?: boolean }) {
+export function AdviserCard({ adviser, highlight = [], compact = false, action }: { adviser: Card; highlight?: readonly string[]; compact?: boolean; action?: React.ReactNode }) {
   return (
     <article className="flex min-w-0 flex-col gap-3 rounded-2xl border bg-white p-4 shadow-sm">
       <div className="flex min-w-0 items-center gap-3">
@@ -27,6 +27,7 @@ export function AdviserCard({ adviser, highlight = [], compact = false }: { advi
           </li>
         ))}
       </ul>
+      {action && <div className="mt-auto pt-1">{action}</div>}
     </article>
   );
 }
