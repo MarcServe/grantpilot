@@ -1,4 +1,5 @@
 import type { DocumentData } from "./profile-data.js";
+import { documentMatchScore } from "./document-names.js";
 
 export interface RequiredAttachment {
   kind: "video" | "document";
@@ -10,7 +11,9 @@ export interface RequiredAttachment {
 }
 
 /**
- * Match grant required_attachments to user documents by kind and category.
+ * Match grant required_attachments to user documents: a document the business named like the
+ * requested attachment wins (its label first, then its file name), then the category, then any
+ * PDF or Word file.
  * Returns for each requirement either the index of the document to use or -1 if missing.
  */
 export function matchDocumentsToRequirements(
@@ -34,7 +37,11 @@ export function matchDocumentsToRequirements(
       const name = (d.name ?? "").toLowerCase();
       const isDocVideo = type.startsWith("video/") || /\.(mp4|webm|mov)$/.test(name);
       let score = 0;
-      if (isVideo && isDocVideo) {
+      // Named the way the form asks ("Letter of support"): always ahead of a category guess.
+      const named = Math.max(d.label ? documentMatchScore(req.label, d.label) : 0, documentMatchScore(req.label, d.name ?? ""));
+      if (named > 0 && isVideo === isDocVideo) {
+        score = 10 + named;
+      } else if (isVideo && isDocVideo) {
         score = cat === hint ? 2 : 1;
       } else if (!isVideo) {
         if (cat === hint) score = 2;

@@ -80,6 +80,8 @@ export interface DocumentData {
   type: string;
   size: number;
   category?: string | null;
+  /** The business's own name for the document, e.g. "Letter of support from Bristol City Council". */
+  label?: string | null;
 }
 
 function normaliseProfile(row: Record<string, unknown>): ProfileData {
@@ -180,6 +182,7 @@ function normaliseDocument(row: Record<string, unknown>): DocumentData {
     type: String(get("type") ?? "application/octet-stream"),
     size: Number(get("size") ?? 0),
     category: cat != null && cat !== "" ? String(cat) : null,
+    label: typeof get("label") === "string" && String(get("label")).trim() ? String(get("label")).trim() : null,
   };
 }
 
@@ -260,14 +263,16 @@ export async function fetchProfileAndDocuments(
 
   const { data: docRowsById } = await getSupabase()
     .from("Document")
-    .select("id, name, url, type, size, category")
+    // All columns, so the label added in migration 080 comes through when it exists.
+    .select("*")
     .eq("profileId", businessProfileId);
 
   let docRows = docRowsById;
   if (!docRows?.length) {
     const { data: altRows } = await getSupabase()
       .from("Document")
-      .select("id, name, url, type, size, category")
+      // All columns, so the label added in migration 080 comes through when it exists.
+    .select("*")
       .eq("profile_id", businessProfileId);
     if (altRows?.length) docRows = altRows;
   }
