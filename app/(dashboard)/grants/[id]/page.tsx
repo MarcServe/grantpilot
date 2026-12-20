@@ -32,6 +32,7 @@ import { ExternalLink, ArrowLeft, AlertTriangle } from "lucide-react";
 import { ApplyButton } from "@/components/grants/apply-button";
 import { EditApplicationUrl } from "@/components/grants/edit-application-url";
 import { EligibilityCard } from "@/components/grants/eligibility-card";
+import { GrantAdvisers } from "@/components/grants/grant-advisers";
 import { EnsureFormLinkScout } from "@/components/grants/ensure-form-link-scout";
 import { checkRequirementsAgainstDocuments } from "@/lib/grant-requirements";
 import type { RequiredAttachment } from "@/lib/grant-requirements";
@@ -765,6 +766,8 @@ export default async function GrantDetailPage({
             </div>
           </GrantSection>
         )}
+
+        <GrantAdvisers grant={grant} />
 
         <GrantSection title="Funder link" hint={detailUrl ? "Change the page we open for this grant" : "Add the funder's own page for this grant"}>
           <EditApplicationUrl grantId={grant.id} applicationUrl={applicationStartUrl ?? detailUrl} />
