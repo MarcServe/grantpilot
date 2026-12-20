@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { AREA_PROOF, classifyRule, deriveFitAreas, findEarlierAnswer, fitItemKey, FIT_AREAS, profileHref, proofKey, rollUp, sameCriterion, WRITTEN_CONFIRMATION_KEY } from "../lib/fit-areas";
+import { AREA_PROOF, classifyRule, deriveFitAreas, findEarlierAnswer, locationRuleMet, fitItemKey, FIT_AREAS, profileHref, proofKey, rollUp, sameCriterion, WRITTEN_CONFIRMATION_KEY } from "../lib/fit-areas";
 import type { FitChecks } from "../lib/fit-checks";
 
 assert.equal(FIT_AREAS.length, 12);
@@ -281,7 +281,7 @@ const docs = deriveFitAreas({ ...base5, reading: { version: 1, sourceUrl: "u", r
 assert.match(area(docs, "G10").proof, /business plan, last year's accounts/);
 console.log("fit areas: ok");
 
-// --- Answers on other grants are offered as suggestions, never counted ---
+// --- Answers on other grants: an identical funder rule is settled, a similar one suggested ---
 {
   const derive = deriveFitAreas;
   const keyOf = fitItemKey;
@@ -289,26 +289,46 @@ console.log("fit areas: ok");
   const earlier = [
     { key: keyOf(spending), text: spending, ok: true, grantId: "g-sage", grantName: "Sage Impact Programme" },
     { key: "zzz", text: "Applicants must be based in Wales and trading for three years", ok: false, grantId: "g-wales", grantName: "Wales Fund" },
+    { key: keyOf("What you want funding for is something this grant pays for"), text: "What you want funding for is something this grant pays for", ok: true, grantId: "g-sage", grantName: "Sage Impact Programme" },
   ];
-  // Same wording → same key → suggested.
-  assert.deepEqual(findEarlierAnswer(keyOf(spending), spending, earlier), { ok: true, grantId: "g-sage", grantName: "Sage Impact Programme" });
-  // Almost the same wording → suggested.
-  assert.equal(findEarlierAnswer("other", "Grant can be used for equipment, software and staff costs of the project.", earlier)?.grantId, "g-sage");
-  // A different rule in the same area → nothing.
+  assert.deepEqual(findEarlierAnswer(keyOf(spending), spending, earlier), { ok: true, grantId: "g-sage", grantName: "Sage Impact Programme", exact: true });
+  assert.equal(findEarlierAnswer("other", "The grant can be used for equipment, software and staff costs for the innovation project", earlier)?.exact, false, "near wording is a suggestion");
   assert.equal(findEarlierAnswer("other", "The grant cannot be used for marketing or travel costs", earlier), null);
-  // A short rule never borrows an answer by wording alone.
   assert.equal(findEarlierAnswer("other", "Staff costs", earlier), null);
-  // In the areas: shown as a suggestion, still unknown, not answered.
-  const result = derive({ checks: null, rules: [spending], exclusions: [], met: [], missing: [], repayable: false, earlierAnswers: earlier });
-  const item = result.areas.flatMap((area) => area.items).find((entry) => entry.rule === spending);
-  assert.ok(item, "the spending rule is listed");
-  assert.equal(item!.status, "unknown", "a suggestion is not counted");
-  assert.equal(item!.answered, undefined);
-  assert.equal(item!.suggestion?.grantName, "Sage Impact Programme");
-  // Once answered on this grant, no suggestion is shown.
-  const answered = derive({ checks: null, rules: [spending], exclusions: [], met: [], missing: [], repayable: false, answers: { [keyOf(spending)]: false }, earlierAnswers: earlier });
-  const settled = answered.areas.flatMap((area) => area.items).find((entry) => entry.rule === spending);
-  assert.equal(settled!.suggestion, undefined);
-  assert.equal(settled!.status, "fail");
+  // A question about "this grant" never carries to another grant.
+  assert.equal(findEarlierAnswer(keyOf("What you want funding for is something this grant pays for"), null, earlier), null);
+
+  const items = (result: ReturnType<typeof deriveFitAreas>) => result.areas.flatMap((area) => area.items);
+  // Identical funder rule: settled by the earlier answer, and says where it came from.
+  const same = items(derive({ checks: null, rules: [spending], exclusions: [], met: [], missing: [], repayable: false, earlierAnswers: earlier })).find((entry) => entry.rule === spending)!;
+  assert.equal(same.status, "pass");
+  assert.equal(same.answered, true);
+  assert.equal(same.answeredOn, "Sage Impact Programme");
+  // Near wording: suggested, still to check.
+  const near = "The grant can be used for equipment, software and staff costs for the innovation project";
+  const similar = items(derive({ checks: null, rules: [near], exclusions: [], met: [], missing: [], repayable: false, earlierAnswers: earlier })).find((entry) => entry.rule === near)!;
+  assert.equal(similar.status, "unknown", "a suggestion is not counted");
+  assert.equal(similar.suggestion?.grantName, "Sage Impact Programme");
+  // This grant's own answer wins over an earlier one.
+  const own = items(derive({ checks: null, rules: [spending], exclusions: [], met: [], missing: [], repayable: false, answers: { [keyOf(spending)]: false }, earlierAnswers: earlier })).find((entry) => entry.rule === spending)!;
+  assert.equal(own.status, "fail");
+  assert.equal(own.answeredOn, undefined);
   console.log("earlier answers: ok");
+}
+
+// --- Rules about where the business is are judged from the Business DNA ---
+{
+  const bristol = { location: "Bristol, UK" };
+  assert.equal(locationRuleMet("Applicant must operate in UK or Europe", bristol), "Bristol, UK");
+  assert.equal(locationRuleMet("Located in UK or Europe", bristol), "Bristol, UK");
+  assert.equal(locationRuleMet("Businesses must be registered in the United Kingdom", bristol), "Bristol, UK");
+  assert.equal(locationRuleMet("Applicants must be based in an EU member state", bristol), null, "the UK is not in the EU");
+  assert.equal(locationRuleMet("Must be based in Scotland", bristol), null, "a narrower area is judged by the area check");
+  assert.equal(locationRuleMet("Must be a UK-based SME with fewer than 50 staff", bristol), null, "other conditions need an answer");
+  assert.equal(locationRuleMet("Applicant must operate in UK or Europe", { location: "Paris, France" }), null);
+  const rule = "Applicant must operate in UK or Europe";
+  const item = deriveFitAreas({ checks: null, rules: [rule], exclusions: [], met: [], missing: [], repayable: false, profile: bristol }).areas.flatMap((area) => area.items).find((entry) => entry.rule === rule)!;
+  assert.equal(item.status, "pass");
+  assert.equal(item.fromProfile, "Bristol, UK");
+  console.log("location rules: ok");
 }
