@@ -29,6 +29,10 @@ function SignUpForm() {
   const signInHref = hasCommunityAccess || safeRedirect
     ? `/sign-in?redirect=${encodeURIComponent(claimPath)}`
     : "/sign-in";
+  // A business or an adviser/incubator/partner account. Invites and community links are always businesses.
+  const askKind = !hasCommunityAccess && !safeRedirect;
+  const [accountKind, setAccountKind] = useState<"business" | "adviser">(searchParams?.get("as") === "adviser" ? "adviser" : "business");
+  const destination = askKind && accountKind === "adviser" ? "/onboarding/adviser" : claimPath;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -47,8 +51,8 @@ function SignUpForm() {
       password,
       options: {
         emailRedirectTo:
-          hasCommunityAccess || safeRedirect
-            ? `${window.location.origin}/auth/callback?next=${encodeURIComponent(claimPath)}`
+          hasCommunityAccess || safeRedirect || destination !== "/dashboard"
+            ? `${window.location.origin}/auth/callback?next=${encodeURIComponent(destination)}`
             : `${window.location.origin}/auth/callback`,
       },
     });
@@ -69,7 +73,7 @@ function SignUpForm() {
     }
     // When email confirmation is off the account is signed in straight away.
     if (data.session) {
-      router.push(claimPath);
+      router.push(destination);
       router.refresh();
       return;
     }
@@ -174,6 +178,26 @@ function SignUpForm() {
               <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
                 {error}
               </div>
+            )}
+            {askKind && (
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-medium">I am</legend>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {([
+                    ["business", "A business", "Find and apply for grants for my business"],
+                    ["adviser", "An adviser, incubator or partner", "Help businesses I work with find and win grants"],
+                  ] as const).map(([value, title, hint]) => (
+                    <label
+                      key={value}
+                      className={`flex cursor-pointer flex-col rounded-lg border p-3 text-sm ${accountKind === value ? "border-blue-600 bg-blue-50 ring-1 ring-blue-600" : "hover:bg-muted/50"}`}
+                    >
+                      <input type="radio" name="accountKind" value={value} checked={accountKind === value} onChange={() => setAccountKind(value)} className="sr-only" />
+                      <span className="font-semibold">{title}</span>
+                      <span className="text-xs text-muted-foreground">{hint}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
             )}
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
