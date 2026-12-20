@@ -13,6 +13,8 @@ import { canAct } from "@/lib/permissions";
 import { RemoveAdviserButton } from "@/components/settings/remove-adviser-button";
 import { BrandingSettings } from "@/components/settings/branding-settings";
 import { loadPartnerBrand } from "@/lib/partner-branding";
+import { AdviserListingSettings } from "@/components/settings/adviser-listing-settings";
+import { loadOwnListing } from "@/lib/adviser-listing";
 
 export default async function SettingsPage() {
   let active;
@@ -36,6 +38,9 @@ export default async function SettingsPage() {
   }));
   // Partner branding: owners and admins only, and hidden until migration 082 adds the columns.
   const brand = canAct(role, "manage_people") ? await loadPartnerBrand(orgId) : null;
+  // Adviser listing: adviser, incubator and partner accounts only, hidden until migration 083 runs.
+  const isAgency = String((org as { type?: string }).type ?? "").toUpperCase() === "AGENCY";
+  const listing = isAgency && canAct(role, "manage_people") ? await loadOwnListing(orgId) : null;
   const userRow = user as {
     email?: string | null;
     name?: string | null;
@@ -126,6 +131,8 @@ export default async function SettingsPage() {
       </Card>
 
       {brand?.supported && <BrandingSettings brandName={brand.brandName} brandLogoUrl={brand.brandLogoUrl} />}
+
+      {listing?.supported && <AdviserListingSettings listing={listing} />}
 
       <NotificationPreferences
         defaultValues={{

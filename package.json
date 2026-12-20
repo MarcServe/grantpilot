@@ -20,6 +20,7 @@
     "test:notification-timezone": "tsx scripts/test-notification-timezone.ts",
     "test:notification-opt-out": "tsx scripts/test-notification-opt-out.ts",
     "test:fit-checks": "tsx scripts/test-fit-checks.ts",
+    "test:adviser-listing": "tsx scripts/test-adviser-listing.ts",
     "test:deadline-backfill": "tsx scripts/test-backfill-grant-deadlines.ts",
     "test:funder-links": "tsx scripts/test-funder-links.ts",
     "report:funder-links": "tsx scripts/find-funder-links.ts",
