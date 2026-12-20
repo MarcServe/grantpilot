@@ -93,8 +93,11 @@ function profilesWithActiveFirst(
   profiles: NormalisedProfile[] | undefined,
   activeProfileId: string | null,
 ): { profiles: NormalisedProfile[]; activeProfile: NormalisedProfile | null } {
+  // The account's own businesses first, then client profiles, each oldest first: with no profile
+  // chosen, the account opens on its own business, never on a client's.
+  const clientRank = (profile: NormalisedProfile) => (profile.isClient === true ? 1 : 0);
   const sorted = [...(profiles ?? [])].sort(
-    (a, b) => profileCreatedTime(a) - profileCreatedTime(b),
+    (a, b) => clientRank(a) - clientRank(b) || profileCreatedTime(a) - profileCreatedTime(b),
   );
   const activeIndex = activeProfileId
     ? sorted.findIndex((profile) => profile.id === activeProfileId)

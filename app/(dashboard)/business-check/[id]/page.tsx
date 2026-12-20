@@ -7,6 +7,8 @@ import { getCheck } from "@/lib/business-check/store";
 import { CheckReport } from "@/components/business-check/check-report";
 import { RunCheckButton } from "@/components/business-check/run-check-button";
 import { PrintButton } from "@/components/business-check/print-button";
+import { ClientProfileButton } from "@/components/business-check/client-profile-button";
+import { clientProfileIdsByCompany } from "@/lib/client-profiles";
 
 export const metadata: Metadata = { title: "Business check | GrantsCopilot" };
 export const dynamic = "force-dynamic";
@@ -18,6 +20,7 @@ export default async function SavedCheckPage({ params }: { params: Promise<{ id:
   const check = await getCheck(orgId, id);
   if (!check) notFound();
   const adviser = check.audience === "adviser";
+  const clientProfiles = adviser ? await clientProfileIdsByCompany(orgId) : new Map<string, string>();
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">
@@ -25,7 +28,8 @@ export default async function SavedCheckPage({ params }: { params: Promise<{ id:
         <Link href={adviser ? "/business-check/clients" : "/business-check"} className="inline-flex items-center gap-1 text-sm font-semibold text-blue-700 hover:underline">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {adviser ? "Client checks" : "Your business check"}
         </Link>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-start gap-2">
+          {adviser && <ClientProfileButton checkId={check.id} hasProfile={clientProfiles.has(check.companyNumber)} />}
           <PrintButton />
           <RunCheckButton refresh audience={check.audience} companyNumber={check.companyNumber} label="Run again" />
         </div>

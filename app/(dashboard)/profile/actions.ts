@@ -31,6 +31,7 @@ import { analyseWebsite } from "@/lib/website-intelligence";
 import { generateAndStoreProfileEmbedding } from "@/lib/embeddings";
 import { PLAN_LIMITS } from "@/lib/plans";
 import { getCheck } from "@/lib/business-check/store";
+import { countProfiles, isMissingColumn } from "@/lib/client-profiles";
 import { profileUpdateRow, profileUpdatesFromCheck } from "@/lib/business-check/profile-fill";
 import { PLAN_CAPABILITY_MESSAGES } from "@/lib/plan-features";
 import {
@@ -113,11 +114,6 @@ async function getOrCreateProfile(organisationId: string) {
   const supabase = getSupabaseAdmin();
   const { activeProfileId } = await getActiveOrg();
 
-  const { count: profileCount } = await supabase
-    .from("BusinessProfile")
-    .select("id", { count: "exact", head: true })
-    .eq("organisationId", organisationId);
-
   if (activeProfileId) {
     const { data: activeProfile } = await supabase
       .from("BusinessProfile")
@@ -153,7 +149,8 @@ async function getOrCreateProfile(organisationId: string) {
 
   const plan = await getOrganisationPlanKey(organisationId);
   const profileLimit = PLAN_LIMITS[plan].profiles;
-  if ((profileCount ?? 0) >= profileLimit) {
+  const { own: profileCount } = await countProfiles(organisationId);
+  if (profileCount >= profileLimit) {
     throw new Error(
       `Your plan allows up to ${profileLimit} business profile(s). Upgrade on Billing to add more.`,
     );
@@ -206,12 +203,10 @@ export async function createBusinessProfile(data: { businessName: string }) {
   const plan = await getOrganisationPlanKey(orgId);
   const profileLimit = PLAN_LIMITS[plan].profiles;
 
-  const { count } = await supabase
-    .from("BusinessProfile")
-    .select("id", { count: "exact", head: true })
-    .eq("organisationId", orgId);
+  // Client profiles have their own allowance and never count here.
+  const { own: count } = await countProfiles(orgId);
 
-  if ((count ?? 0) >= profileLimit) {
+  if (count >= profileLimit) {
     return {
       error: `Your ${plan.replace("_", " ").toLowerCase()} plan allows up to ${profileLimit} business profile${profileLimit === 1 ? "" : "s"}. Upgrade on Billing to add more.`,
     };
@@ -741,4 +736,79 @@ export async function applyBusinessCheckUpdates(checkId: string, accept: string[
   revalidatePath("/business-check");
   revalidatePath("/profile");
   return { updated: Object.keys(row).length };
+}
+
+/**
+ * Turn an adviser's client check into a client profile in the adviser's account, filled from the
+ * public record, so matching, fit checks and applications work for that client. Opens it.
+ */
+export async function createClientProfileFromCheck(checkId: string) {
+  const { orgId } = await getActiveOrg();
+  const check = await getCheck(orgId, checkId);
+  if (!check || check.audience !== "adviser") return { error: "That client check was not found." };
+  const supabase = getSupabaseAdmin();
+
+  // A client profile already made from this company: open it rather than make another.
+  const { data: existing, error: lookupError } = await supabase
+    .from("BusinessProfile")
+    .select("id")
+    .eq("organisationId", orgId)
+    .eq("isClient", true)
+    .eq("registrationNumber", check.companyNumber)
+    .limit(1)
+    .maybeSingle();
+  if (lookupError && isMissingColumn(lookupError, "isClient")) {
+    return { error: "Client profiles are being switched on. Please try again shortly." };
+  }
+  if (lookupError) return { error: lookupError.message };
+  if (existing) {
+    await setActiveProfileCookie(existing.id);
+    return { success: true, profileId: existing.id, href: "/grants/eligible", existing: true };
+  }
+
+  const plan = await getOrganisationPlanKey(orgId);
+  const allowance = PLAN_LIMITS[plan].clientProfiles;
+  const { clients } = await countProfiles(orgId);
+  if (clients >= allowance) {
+    return {
+      error: `Your plan keeps up to ${allowance} client profile${allowance === 1 ? "" : "s"}. Upgrade on Billing to add more, or remove a client you no longer work with.`,
+      code: "LIMIT_REACHED" as const,
+    };
+  }
+
+  const fill = profileUpdateRow(profileUpdatesFromCheck(check, {}), []);
+  const { record: _record, ...traits } = check.summary;
+  void _record;
+  const id = crypto.randomUUID();
+  const { data: created, error } = await supabase
+    .from("BusinessProfile")
+    .insert({
+      id,
+      organisationId: orgId,
+      businessName: check.companyName,
+      sector: "",
+      missionStatement: "",
+      description: "",
+      location: "",
+      fundingMin: 0,
+      fundingMax: 0,
+      fundingPurposes: [],
+      fundingDetails: null,
+      funderLocations: ["UK"],
+      preferredOpportunityTypes: [],
+      ...fill,
+      isClient: true,
+      businessCheckId: check.id,
+      businessCheckSummary: traits,
+    })
+    .select("id")
+    .single();
+  if (error || !created) return { error: error?.message ?? "Could not create the client profile." };
+
+  await setActiveProfileCookie(created.id);
+  await recalcAndSaveCompletionScore(created.id);
+  await triggerEligibilityForProfile(orgId, created.id, "profile.client.created");
+  revalidatePath("/business-check/clients");
+  // What public records can't say: what the money is for, and how much.
+  return { success: true, profileId: created.id, href: "/profile?step=4&field=fundingPurposes&client=1", existing: false };
 }

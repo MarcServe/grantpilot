@@ -1,5 +1,7 @@
 export const PLAN_LIMITS = {
   FREE_TRIAL: {
+    /** Client profiles an adviser can keep, apart from the account's own business profiles. */
+    clientProfiles: 1,
     businessChecksPerMonth: 1,
     profiles: 1,
     matchesPerMonth: Infinity,
@@ -7,6 +9,8 @@ export const PLAN_LIMITS = {
     trialDays: 0, // Free discovery access does not expire.
   },
   STARTER: {
+    /** Client profiles an adviser can keep, apart from the account's own business profiles. */
+    clientProfiles: 3,
     businessChecksPerMonth: 3,
     profiles: 1,
     matchesPerMonth: 50,
@@ -14,6 +18,8 @@ export const PLAN_LIMITS = {
     trialDays: 0,
   },
   GROWTH: {
+    /** Client profiles an adviser can keep, apart from the account's own business profiles. */
+    clientProfiles: 10,
     businessChecksPerMonth: 10,
     profiles: 1,
     matchesPerMonth: Infinity,
@@ -21,6 +27,8 @@ export const PLAN_LIMITS = {
     trialDays: 0,
   },
   PRO: {
+    /** Client profiles an adviser can keep, apart from the account's own business profiles. */
+    clientProfiles: 25,
     businessChecksPerMonth: 30,
     profiles: 2,
     matchesPerMonth: Infinity,
@@ -28,6 +36,8 @@ export const PLAN_LIMITS = {
     trialDays: 0,
   },
   BUSINESS: {
+    /** Client profiles an adviser can keep, apart from the account's own business profiles. */
+    clientProfiles: 100,
     businessChecksPerMonth: 100,
     profiles: 5,
     matchesPerMonth: Infinity,

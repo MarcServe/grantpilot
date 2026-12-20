@@ -63,6 +63,8 @@ export async function runDeadlineReminderJob(): Promise<{
 
     const byOrgId = new Map<string, (typeof list)[number]>();
     for (const p of list) {
+      // An adviser's client profile never stands in for the adviser's own business.
+      if ((p as { isClient?: boolean }).isClient === true) continue;
       const orgId = (p as { organisationId?: string; organisation_id?: string }).organisationId ?? (p as { organisation_id?: string }).organisation_id;
       if (orgId && !byOrgId.has(orgId)) byOrgId.set(orgId, p);
     }

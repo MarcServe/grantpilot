@@ -23,6 +23,8 @@ type BusinessProfileSummary = {
   location?: string | null;
   sector?: string | null;
   completionScore?: number | null;
+  /** An adviser's client, with its own allowance. */
+  isClient?: boolean;
 };
 
 function profileLabel(profile: BusinessProfileSummary): string {
@@ -44,7 +46,9 @@ export function BusinessProfilesManager({
   const [dialogOpen, setDialogOpen] = useState(false);
   const [businessName, setBusinessName] = useState("");
   const [isPending, startTransition] = useTransition();
-  const canCreate = profiles.length < profileLimit;
+  // Client profiles have their own allowance; only the account's own businesses count here.
+  const ownCount = profiles.filter((profile) => !profile.isClient).length;
+  const canCreate = ownCount < profileLimit;
 
   function handleSwitch(profileId: string) {
     if (profileId === activeProfileId || isPending) return;
@@ -89,7 +93,7 @@ export function BusinessProfilesManager({
           </p>
         </div>
         <div className="shrink-0 rounded-full bg-[#eef5ff] px-3 py-1 text-xs font-bold text-[#31547d]">
-          {profiles.length}/{profileLimit} on {planName}
+          {ownCount}/{profileLimit} on {planName}
         </div>
       </div>
 
@@ -106,6 +110,9 @@ export function BusinessProfilesManager({
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <p className="truncate text-sm font-extrabold text-[#071a3a]">{profileLabel(profile)}</p>
+                  {profile.isClient ? (
+                    <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-800">Client</span>
+                  ) : null}
                   {active ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-[#dff7ea] px-2 py-0.5 text-[11px] font-bold text-[#126b3f]">
                       <Check className="h-3 w-3" />

@@ -37,6 +37,7 @@ export default async function ProfilePage({
     location: typeof item.location === "string" ? item.location : null,
     sector: typeof item.sector === "string" ? item.sector : null,
     completionScore: criteriaProfileCompletionScore(item),
+    isClient: (item as { isClient?: unknown }).isClient === true,
   }));
   const companyDnaAutofillEnabled = planAllowsForOrg(
     activeOrg.org,
@@ -92,6 +93,17 @@ export default async function ProfilePage({
           </Link>
         </div>
       </header>
+
+      {(profile as { isClient?: unknown }).isClient === true && (
+        <div role="note" className="rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-[#071a3a] dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-50">
+          <p className="font-semibold">You’re working on a client’s profile: {String((profile as { businessName?: unknown }).businessName ?? "your client")}</p>
+          <p className="mt-0.5 text-[#243a5a] dark:text-blue-100">
+            Filled from public records. Add what they want funding for and how much (step 4), then see their matches. Switch back to your own business from your
+            account menu.
+          </p>
+          <Link href="/grants/eligible" className="mt-1 inline-block font-semibold text-blue-700 hover:underline">See this client’s matches →</Link>
+        </div>
+      )}
 
       <ProfileForm profile={profile} initialStep={initialStep} companyDnaAutofillEnabled={companyDnaAutofillEnabled} />
 

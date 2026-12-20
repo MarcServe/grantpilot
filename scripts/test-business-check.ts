@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { isClientProfile, isMissingColumn } from "../lib/client-profiles";
+import { PLAN_LIMITS } from "../lib/plans";
 import { legalStructureFor, profileUpdateRow, profileUpdatesFromCheck, townFrom } from "../lib/business-check/profile-fill";
 import { parseAccounts, latestAccountsFiling } from "../lib/business-check/accounts";
 import { parseCharges, parseControlPeople, parseFilingHistory, parseOfficers } from "../lib/business-check/companies-house";
@@ -295,6 +297,23 @@ assert.deepEqual(strict?.risks.map((r) => r.title), ["Thin balance sheet"], "a r
   assert.equal(factAction({ id: "employees", rating: "info" }, "01234567"), null, "nothing to fix on an info finding");
   assert.equal(factAction({ id: "status", rating: "green" }, "01234567"), null);
   console.log("fix links: ok");
+}
+
+// --- Client profiles: own allowance, and safe before migration 078 ---
+{
+  const missing = { code: "42703", message: "column BusinessProfile.isClient does not exist" };
+  assert.equal(isMissingColumn(missing, "isClient"), true);
+  assert.equal(isMissingColumn(missing, "businessCheckId"), false, "only the named column");
+  assert.equal(isMissingColumn({ code: "23505", message: "duplicate key" }, "isClient"), false);
+  assert.equal(isMissingColumn(null, "isClient"), false);
+  assert.equal(isClientProfile({ isClient: true }), true);
+  assert.equal(isClientProfile({ isClient: false }), false);
+  assert.equal(isClientProfile({}), false, "a profile from before the migration is the account's own");
+  // Each plan keeps more clients than businesses, and the allowance grows with the plan.
+  const order = ["FREE_TRIAL", "STARTER", "GROWTH", "PRO", "BUSINESS"] as const;
+  for (let i = 1; i < order.length; i++) assert.ok(PLAN_LIMITS[order[i]].clientProfiles > PLAN_LIMITS[order[i - 1]].clientProfiles);
+  assert.deepEqual(order.map((plan) => PLAN_LIMITS[plan].clientProfiles), [1, 3, 10, 25, 100]);
+  console.log("client profiles: ok");
 }
 
 console.log("business check: all checks passed");

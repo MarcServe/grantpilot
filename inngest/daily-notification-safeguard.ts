@@ -644,10 +644,13 @@ export async function runDailyNotificationSafeguardJob(options?: {
 
   const { data: profiles = [] } = await supabase
     .from("BusinessProfile")
-    .select("id, organisationId, businessName, completionScore, updatedAt, funderLocations, location, country, region");
+    // All columns, so this works before and after migration 078 adds isClient.
+    .select("*");
 
   const byOrg = new Map<string, ProfileRow[]>();
   for (const profile of (profiles ?? []) as ProfileRow[]) {
+    // An adviser's client profile never drives the adviser's own daily update.
+    if ((profile as { isClient?: boolean }).isClient === true) continue;
     const orgId = profileOrgId(profile);
     if (!orgId) continue;
     if (options?.orgIdsFilter && !options.orgIdsFilter.has(orgId)) continue;

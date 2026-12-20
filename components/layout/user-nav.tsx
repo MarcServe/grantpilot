@@ -21,6 +21,7 @@ type UserNavProfile = {
   id: string;
   businessName: string | null;
   completionScore?: number | null;
+  isClient?: boolean;
 };
 
 function displayInitials(value: string): string {
@@ -135,7 +136,10 @@ export function UserNav({
                     <Building2 className="mt-0.5 h-4 w-4" />
                   )}
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{name}</span>
+                    <span className="block truncate font-medium">
+                      {name}
+                      {profile.isClient && <span className="ml-1.5 rounded-full bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-blue-800">Client</span>}
+                    </span>
                     <span className="block text-xs text-muted-foreground">
                       {Math.max(0, Number(profile.completionScore ?? 0))}% complete
                     </span>

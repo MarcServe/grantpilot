@@ -3,7 +3,7 @@ import { DIGEST_WITHIN_REACH_MIN_SCORE } from "@/lib/eligible-match-rules";
 import { inngest } from "./client";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { getEligibilityDecision } from "@/lib/claude";
-import { notifyOrgMembers, orgHasNotificationChannelSince, orgHasNotificationSince } from "@/lib/notify";
+import { notifyOrgMembers as notifyOrgMembersFor, orgHasNotificationChannelSince, orgHasNotificationSince } from "@/lib/notify";
 import { grantMatchesFunderLocations, inferFunderLocationsFromProfile } from "@/lib/constants";
 import { createStartApplicationToken } from "@/lib/start-application-token";
 import { checkRequirementsAgainstDocuments } from "@/lib/grant-requirements";
@@ -468,6 +468,9 @@ export async function runEligibilityRefreshJob(options?: {
 
     for (const profile of profilesWithOrg) {
       const orgId = getProfileOrgId(profile as { organisationId?: string; organisation_id?: string })!;
+      // A client profile (an adviser's client) is scored for matches but never sends digests or alerts:
+      // they would reach the adviser's inbox as if they were the adviser's own matches.
+      const notifyOrgMembers: typeof notifyOrgMembersFor = (profile as { isClient?: boolean }).isClient === true ? async () => {} : notifyOrgMembersFor;
       const profileId = (profile as { id?: string }).id ?? "unknown";
       try {
         const completionScore = getProfileCompletionScore(profile as Record<string, unknown>);
