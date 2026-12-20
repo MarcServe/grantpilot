@@ -85,7 +85,15 @@ export type FitAreaItem = {
   advice?: string;
   /** Information from the funder's page (a date, an amount, a document list): shown, never judged. */
   info?: boolean;
+  /** The business's answer to the same check on another grant: offered, never counted until accepted. */
+  suggestion?: FitAnswerSuggestion;
 };
+
+/** An answer the business gave to the same (or an almost identically worded) check on another grant. */
+export type FitAnswerSuggestion = { ok: boolean; grantId: string; grantName: string };
+
+/** One saved answer on another grant, as stored: its check key, the wording the user saw, and the answer. */
+export type EarlierFitAnswer = { key: string; text: string | null; ok: boolean; grantId: string; grantName: string };
 
 export type FitItemResolve = "answer" | "profile" | "none";
 
@@ -177,6 +185,8 @@ export type FitAreasInput = {
   repayable: boolean;
   /** The user's own answers, by check key: true = this is fine for us, false = it rules us out. */
   answers?: Record<string, boolean>;
+  /** The same business's answers on other grants, newest first, offered as suggestions. */
+  earlierAnswers?: EarlierFitAnswer[];
   /** The Business DNA, to tell a missing detail from one the listing cannot judge. */
   profile?: Record<string, unknown> | null;
   /** The grant's closing date and text, for the business's own terms (timing, guarantees, cash). */
@@ -502,6 +512,29 @@ function tokens(text: string): string[] {
   return [...new Set(text.toLowerCase().replace(/[^a-z0-9£€$%]+/g, " ").split(" ").filter((word) => word.length >= 2 && !STOP_WORDS.has(word)))];
 }
 
+/**
+ * The business's answer to this check on another grant. The same standard question has the same
+ * key everywhere; a funder's own rule matches only when the wording is almost the same, since
+ * funders word spending and eligibility rules differently.
+ */
+export function findEarlierAnswer(key: string, rule: string | null, earlier?: EarlierFitAnswer[]): FitAnswerSuggestion | null {
+  if (!earlier?.length) return null;
+  const pick = (found: EarlierFitAnswer | undefined) => (found ? { ok: found.ok, grantId: found.grantId, grantName: found.grantName } : null);
+  const exact = earlier.find((answer) => answer.key === key);
+  if (exact) return pick(exact);
+  if (!rule) return null;
+  const ruleTokens = tokens(rule);
+  if (ruleTokens.length < 4) return null;
+  return pick(
+    earlier.find((answer) => {
+      if (!answer.text) return false;
+      const other = tokens(answer.text);
+      const shared = ruleTokens.filter((word) => other.includes(word)).length;
+      return shared >= 4 && shared / Math.max(ruleTokens.length, other.length) >= 0.8;
+    }),
+  );
+}
+
 /** True when a scored criterion is about the same thing as a published rule. */
 export function sameCriterion(rule: string, criterion: string): boolean {
   const ruleTokens = tokens(rule);
@@ -578,7 +611,18 @@ export function deriveFitAreas(input: FitAreasInput): FitAreasResult {
     // that already passed or failed on the evidence.
     // "Not yet" on the funder's written confirmation leaves it to check; it never stops a grant.
     const settled = answer != null && item.status === "unknown" && !(key === WRITTEN_CONFIRMATION_KEY && answer === false);
-    items.get(area)!.push({ ...item, how, key, ...(settled ? { status: answer ? "pass" : "fail", answered: true } : {}) });
+    // An unanswered check may borrow the business's answer from another grant, as a suggestion only.
+    const suggestion =
+      !settled && how === "answer" && key != null && key !== WRITTEN_CONFIRMATION_KEY && item.status === "unknown"
+        ? findEarlierAnswer(key, item.rule ?? null, input.earlierAnswers)
+        : null;
+    items.get(area)!.push({
+      ...item,
+      how,
+      key,
+      ...(settled ? { status: answer ? "pass" : "fail", answered: true } : {}),
+      ...(suggestion ? { suggestion } : {}),
+    });
   };
 
   // The checks already worked out for the summary card.

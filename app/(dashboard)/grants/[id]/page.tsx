@@ -18,7 +18,7 @@ import { PreparationChecklist } from "@/components/grants/preparation-checklist"
 import { notFound } from "next/navigation";
 import { GrantSection, GrantSummary, GrantTag, GrantTagKey } from "@/components/grants/grant-summary";
 import { deriveFitChecks, type FitCheckProfile } from "@/lib/fit-checks";
-import { deriveFitAreas, type FitAreasResult } from "@/lib/fit-areas";
+import { deriveFitAreas, type EarlierFitAnswer, type FitAreasResult } from "@/lib/fit-areas";
 import { FitAreaGrid } from "@/components/grants/fit-area-grid";
 import { isOpenAllYear } from "@/lib/open-all-year-schemes";
 import { grantDeadlineDisplay } from "@/lib/grant-deadline-display";
@@ -426,6 +426,35 @@ export default async function GrantDetailPage({
       const ok = (row.answer as { ok?: unknown } | null)?.ok;
       if (typeof ok === "boolean") fitAnswers[String(row.criterion_id).slice(4)] = ok;
     }
+    // The same business's answers on other grants, offered as suggestions on matching checks.
+    const earlierAnswers: EarlierFitAnswer[] = [];
+    if (profileId) {
+      const { data: otherRows } = await supabase
+        .from("grant_criteria_answers")
+        .select("criterion_id, answer, grant_id")
+        .eq("organisation_id", orgId)
+        .eq("profile_id", profileId)
+        .neq("grant_id", grant.id)
+        .like("criterion_id", "fit:%")
+        .order("updated_at", { ascending: false })
+        .limit(300);
+      const otherIds = [...new Set((otherRows ?? []).map((row) => String(row.grant_id)))];
+      const { data: otherGrants } = otherIds.length
+        ? await supabase.from("Grant").select("id, name").in("id", otherIds)
+        : { data: [] };
+      const names = new Map((otherGrants ?? []).map((row) => [String(row.id), String(row.name ?? "another grant")]));
+      for (const row of otherRows ?? []) {
+        const saved = row.answer as { ok?: unknown; text?: unknown } | null;
+        if (typeof saved?.ok !== "boolean" || !names.has(String(row.grant_id))) continue;
+        earlierAnswers.push({
+          key: String(row.criterion_id).slice(4),
+          text: typeof saved.text === "string" ? saved.text : null,
+          ok: saved.ok,
+          grantId: String(row.grant_id),
+          grantName: names.get(String(row.grant_id))!,
+        });
+      }
+    }
     const rulesReady = intelligenceRow?.status === "ready";
     const list = (value: unknown) => (rulesReady && Array.isArray(value) ? value.map(String) : []);
     fitAreas = deriveFitAreas({
@@ -436,6 +465,7 @@ export default async function GrantDetailPage({
       missing: initialEligibilityResult.missing ?? [],
       repayable: summaryChecks.repayable,
       answers: fitAnswers,
+      earlierAnswers,
       reading: parseFitReading((intelligenceRow as { fitReading?: unknown } | null)?.fitReading),
       // Terms saved before migration 074 live in the readiness metadata; restore them first.
       profile: restoredProfile,

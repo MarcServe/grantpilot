@@ -15,6 +15,7 @@ export function FitAnswerButtons({
   exclusion = false,
   answered = false,
   wording = "us",
+  suggestion,
 }: {
   grantId: string;
   itemKey: string;
@@ -26,6 +27,8 @@ export function FitAnswerButtons({
    * "confirm": the funder's written confirmation, which has only a yes.
    */
   wording?: "us" | "fits" | "can" | "confirm";
+  /** The business's answer to the same check on another grant: shown, and saved here only on a tap. */
+  suggestion?: { ok: boolean; grantId: string; grantName: string };
 }) {
   const yes = exclusion ? "That's not us" : wording === "confirm" ? "Mark as confirmed in writing" : wording === "fits" ? "Yes, it fits" : wording === "can" ? "Yes, we can" : "Yes, that's us";
   const no = exclusion ? "That is us" : wording === "fits" ? "No, it doesn't" : wording === "can" ? "No, we can't" : "No, it isn't";
@@ -60,8 +63,29 @@ export function FitAnswerButtons({
   const button = "inline-flex min-h-11 items-center gap-1 rounded-lg border px-3 text-xs font-bold disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2167e8]";
   const spinner = <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />;
 
+  const offer = !answered && suggestion && (suggestion.ok || wording !== "confirm") ? suggestion : null;
+
   return (
     <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+      {offer && (
+        <span className="flex basis-full flex-wrap items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs text-[#243a5a] dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-100">
+          <span>
+            On{" "}
+            <a href={`/grants/${offer.grantId}`} className="font-semibold underline underline-offset-2">
+              {offer.grantName}
+            </a>{" "}
+            you answered &ldquo;{offer.ok ? yes : no}&rdquo;.
+          </span>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => answer(offer.ok, offer.ok ? "yes" : "no")}
+            className="inline-flex min-h-9 items-center gap-1 rounded-md border border-blue-600 bg-white px-2.5 font-bold text-blue-800 hover:bg-blue-100 disabled:opacity-60 dark:bg-transparent dark:text-blue-100"
+          >
+            {saving != null ? spinner : <Check className="h-3.5 w-3.5" aria-hidden="true" />} Use the same answer here
+          </button>
+        </span>
+      )}
       {answered ? (
         <button type="button" disabled={busy} onClick={() => answer(null, "clear")} className={`${button} border-slate-300 bg-white text-[#243a5a] hover:bg-slate-50`}>
           {saving === "clear" ? spinner : <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />} Change my answer

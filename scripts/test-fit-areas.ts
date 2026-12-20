@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { AREA_PROOF, classifyRule, deriveFitAreas, fitItemKey, FIT_AREAS, profileHref, proofKey, rollUp, sameCriterion, WRITTEN_CONFIRMATION_KEY } from "../lib/fit-areas";
+import { AREA_PROOF, classifyRule, deriveFitAreas, findEarlierAnswer, fitItemKey, FIT_AREAS, profileHref, proofKey, rollUp, sameCriterion, WRITTEN_CONFIRMATION_KEY } from "../lib/fit-areas";
 import type { FitChecks } from "../lib/fit-checks";
 
 assert.equal(FIT_AREAS.length, 12);
@@ -280,3 +280,35 @@ assert.equal(deriveFitAreas({ ...base5, checks: checks({ "Organisation type": "f
 const docs = deriveFitAreas({ ...base5, reading: { version: 1, sourceUrl: "u", readAt: "t", rules: [], terms: { documents: { value: "business plan, last year's accounts", quote: "You need a business plan and last year's accounts." } } } });
 assert.match(area(docs, "G10").proof, /business plan, last year's accounts/);
 console.log("fit areas: ok");
+
+// --- Answers on other grants are offered as suggestions, never counted ---
+{
+  const derive = deriveFitAreas;
+  const keyOf = fitItemKey;
+  const spending = "The grant can be used for equipment, software and staff costs for the project";
+  const earlier = [
+    { key: keyOf(spending), text: spending, ok: true, grantId: "g-sage", grantName: "Sage Impact Programme" },
+    { key: "zzz", text: "Applicants must be based in Wales and trading for three years", ok: false, grantId: "g-wales", grantName: "Wales Fund" },
+  ];
+  // Same wording → same key → suggested.
+  assert.deepEqual(findEarlierAnswer(keyOf(spending), spending, earlier), { ok: true, grantId: "g-sage", grantName: "Sage Impact Programme" });
+  // Almost the same wording → suggested.
+  assert.equal(findEarlierAnswer("other", "Grant can be used for equipment, software and staff costs of the project.", earlier)?.grantId, "g-sage");
+  // A different rule in the same area → nothing.
+  assert.equal(findEarlierAnswer("other", "The grant cannot be used for marketing or travel costs", earlier), null);
+  // A short rule never borrows an answer by wording alone.
+  assert.equal(findEarlierAnswer("other", "Staff costs", earlier), null);
+  // In the areas: shown as a suggestion, still unknown, not answered.
+  const result = derive({ checks: null, rules: [spending], exclusions: [], met: [], missing: [], repayable: false, earlierAnswers: earlier });
+  const item = result.areas.flatMap((area) => area.items).find((entry) => entry.rule === spending);
+  assert.ok(item, "the spending rule is listed");
+  assert.equal(item!.status, "unknown", "a suggestion is not counted");
+  assert.equal(item!.answered, undefined);
+  assert.equal(item!.suggestion?.grantName, "Sage Impact Programme");
+  // Once answered on this grant, no suggestion is shown.
+  const answered = derive({ checks: null, rules: [spending], exclusions: [], met: [], missing: [], repayable: false, answers: { [keyOf(spending)]: false }, earlierAnswers: earlier });
+  const settled = answered.areas.flatMap((area) => area.items).find((entry) => entry.rule === spending);
+  assert.equal(settled!.suggestion, undefined);
+  assert.equal(settled!.status, "fail");
+  console.log("earlier answers: ok");
+}
