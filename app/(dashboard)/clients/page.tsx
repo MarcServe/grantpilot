@@ -5,12 +5,14 @@ import { getActiveOrg } from "@/lib/auth";
 import { deadlinesWithin, loadAdviserClients, pageNow, sortClients } from "@/lib/adviser-clients";
 import { ClientsTable } from "@/components/clients/clients-table";
 import { AdviserRequestsInbox } from "@/components/clients/adviser-requests-inbox";
+import { WorkQueue } from "@/components/clients/work-queue";
+import { loadWorkQueue, yourItems } from "@/lib/adviser-queue";
 import { canRespond, loadAdviserInbox } from "@/lib/adviser-requests";
 
 export const metadata: Metadata = { title: "Clients | GrantsCopilot" };
 export const dynamic = "force-dynamic";
 
-type Search = Promise<{ sort?: string; cohort?: string; waiting?: string }>;
+type Search = Promise<{ sort?: string; cohort?: string; waiting?: string; view?: string }>;
 
 /** The adviser's home: every client, what's next and who it waits on. */
 export default async function ClientsPage({ searchParams }: { searchParams: Search }) {
@@ -22,9 +24,9 @@ export default async function ClientsPage({ searchParams }: { searchParams: Sear
   const own = memberships.find((m) => m.role === "OWNER") ?? memberships.find((m) => m.role === "ADMIN") ?? memberships.find((m) => m.role !== "ADVISER");
   const ownOrganisationId = String(own?.organisationId ?? "");
   const advised = memberships.filter((m) => m.role === "ADVISER").map((m) => String(m.organisationId));
-  const [all, inbox] = ownOrganisationId
-    ? await Promise.all([loadAdviserClients(ownOrganisationId, advised), loadAdviserInbox(ownOrganisationId)])
-    : [[], { supported: false, requests: [] }];
+  const [all, inbox, queue] = ownOrganisationId
+    ? await Promise.all([loadAdviserClients(ownOrganisationId, advised), loadAdviserInbox(ownOrganisationId), loadWorkQueue(ownOrganisationId, advised)])
+    : [[], { supported: false, requests: [] }, []];
 
   const order = params.sort === "name" || params.sort === "matches" ? params.sort : "deadline";
   const cohorts = [...new Set(all.map((row) => row.cohort).filter((c): c is string => Boolean(c)))].sort();
@@ -64,12 +66,16 @@ export default async function ClientsPage({ searchParams }: { searchParams: Sear
         </div>
       </header>
 
+      {all.length + inbox.requests.length > 0 && (
+        <WorkQueue items={queue} ownOrganisationId={ownOrganisationId} showAll={params.view === "queue"} today={new Date(now).toISOString().slice(0, 10)} />
+      )}
+
       {inbox.supported && <AdviserRequestsInbox requests={inbox.requests} canAnswer={canRespond(own?.role)} />}
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
         {[
           { label: "Clients", value: all.length, href: "/clients" },
-          { label: "Waiting on you", value: all.filter((row) => row.waitingOn === "you").length, href: href({ waiting: "you" }) },
+          { label: "To do this week", value: yourItems(queue).length, href: "/clients?view=queue#work-queue-heading" },
           { label: "Deadlines in 14 days", value: soon, href: href({ sort: undefined }) },
           { label: "Invites pending", value: all.filter((row) => row.invite.status === "invited").length, href: "/clients" },
         ].map((tile) => (
