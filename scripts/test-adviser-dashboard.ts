@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { buildWorkQueue, yourItems } from "../lib/adviser-queue";
+import { buildImpactReport, presetPeriod, reportCsv, successRate } from "../lib/adviser-report";
 import { bandFor, mergeClientsForGrant, planBulkStart, MAX_BULK_START } from "../lib/grant-clients";
 
 const now = Date.parse("2026-12-21T09:00:00Z");
@@ -118,4 +119,51 @@ const inDays = (n: number) => new Date(now + n * 86_400_000).toISOString();
   assert.equal(capped.start.length, MAX_BULK_START, "at most 20 at once");
   assert.equal(capped.overLimit, 5);
   console.log("grant to clients: ok");
+}
+
+// --- Results and impact report ---
+{
+  assert.equal(successRate(0, 0), null, "nothing decided yet");
+  assert.equal(successRate(1, 3), 0.25);
+  const q4 = presetPeriod("this-quarter", new Date("2026-12-21T09:00:00Z"));
+  assert.deepEqual([q4.from, q4.to, q4.label], ["2026-10-01T00:00:00.000Z", "2027-01-01T00:00:00.000Z", "Q4 2026"]);
+  const lastQ = presetPeriod("last-quarter", new Date("2027-02-10T09:00:00Z"));
+  assert.equal(lastQ.label, "Q4 2026", "last quarter wraps into the previous year");
+  const year = presetPeriod("this-year", new Date("2026-12-21T09:00:00Z"));
+  const report = buildImpactReport(
+    {
+      clients: [
+        { profileId: "p1", name: "Alpha Ltd", cohort: "Spring" },
+        { profileId: "p2", name: "Bravo Ltd", cohort: "Spring" },
+        { profileId: "p3", name: "Charlie Ltd", cohort: null },
+      ],
+      applications: [
+        { profileId: "p1", status: "SUBMITTED", submittedAt: "2026-03-01T10:00:00Z" },
+        { profileId: "p1", status: "SUBMITTED", submittedAt: "2025-12-31T23:59:00Z" },
+        { profileId: "p2", status: "FILLING", submittedAt: null },
+        { profileId: "p2", status: "SUBMITTED", submittedAt: "2026-06-01T10:00:00Z" },
+      ],
+      outcomes: [
+        { profileId: "p1", outcome: "awarded", awardedAmount: 50000, reportedAt: "2026-05-01T10:00:00Z" },
+        { profileId: "p1", outcome: "rejected", awardedAmount: null, reportedAt: "2026-07-01T10:00:00Z" },
+        { profileId: "p2", outcome: "shortlisted", awardedAmount: null, reportedAt: "2026-08-01T10:00:00Z" },
+        { profileId: "p2", outcome: "awarded", awardedAmount: 12000, reportedAt: "2027-01-01T00:00:00Z" },
+      ],
+    },
+    year,
+  );
+  const alpha = report.rows.find((r) => r.name === "Alpha Ltd")!;
+  assert.deepEqual([alpha.submitted, alpha.awarded, alpha.rejected, alpha.amount], [1, 1, 1, 50000], "only this year's submissions and outcomes");
+  const bravo = report.rows.find((r) => r.name === "Bravo Ltd")!;
+  assert.deepEqual([bravo.submitted, bravo.shortlisted, bravo.awarded], [1, 1, 0], "an award on 1 January falls in next year");
+  assert.equal(report.rows[0].name, "Alpha Ltd", "most secured first");
+  assert.deepEqual(report.totals, { clients: 3, submitted: 2, shortlisted: 1, awarded: 1, rejected: 1, amount: 50000, successRate: 0.5 });
+  assert.deepEqual(report.cohorts.map((c) => [c.cohort, c.clients, c.amount]), [["Spring", 2, 50000]]);
+  const spring = buildImpactReport({ clients: [{ profileId: "p3", name: "Charlie Ltd", cohort: null }], applications: [], outcomes: [] }, year, "Spring");
+  assert.equal(spring.rows.length, 0, "the cohort filter");
+  const csv = reportCsv(report).split("\r\n");
+  assert.equal(csv[0], '"Client","Cohort","Applications submitted","Shortlisted","Awarded","Rejected","Amount awarded (£)","Success rate"');
+  assert.equal(csv[1], '"Alpha Ltd","Spring","1","0","1","1","50000","50%"');
+  assert.equal(csv[csv.length - 1], '"All clients","","2","1","1","1","50000","50%"');
+  console.log("impact report: ok");
 }
