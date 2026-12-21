@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getActiveOrg } from "@/lib/auth";
 import { signInErrorResponse } from "@/lib/api-auth-errors";
-import { ownMembership } from "@/lib/account-type";
+import { homeMembership } from "@/lib/account-type";
 import { clientsCsv, loadAdviserClients, sortClients } from "@/lib/adviser-clients";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   try {
     const { user } = await getActiveOrg();
-    const own = ownMembership(user.memberships);
+    const own = homeMembership(user.memberships);
     if (!own?.organisationId) return NextResponse.json({ error: "We couldn't find your account." }, { status: 400 });
     const advised = (user.memberships as Array<{ role?: string; organisationId?: string }>).filter((m) => m.role === "ADVISER").map((m) => String(m.organisationId));
     const cohort = new URL(req.url).searchParams.get("cohort");

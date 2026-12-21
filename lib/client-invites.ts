@@ -73,3 +73,20 @@ ${logo}${paragraphs.slice(0, -1).map((p) => `<p>${escapeHtml(p)}</p>`).join("\n"
 export function isInviteUsable(invite: { status?: string | null; expiresAt?: string | null } | null | undefined, now = Date.now()): boolean {
   return Boolean(invite && invite.status === "pending" && invite.expiresAt && Date.parse(invite.expiresAt) > now);
 }
+
+/** A colleague invited into an adviser account, exactly as they will receive it. */
+export function teamInviteEmail(input: { inviterName: string; organisationName: string; role: "MEMBER" | "ADMIN"; link: string }): { subject: string; text: string; html: string } {
+  const subject = `${input.inviterName} invited you to ${input.organisationName} on GrantsCopilot`;
+  const paragraphs = [
+    `${input.inviterName} has invited you to join ${input.organisationName} on GrantsCopilot as ${input.role === "ADMIN" ? "an admin" : "a team member"}.`,
+    "You’ll see the team’s clients, their best grants, deadlines and applications, and can prepare applications with them.",
+    `This link works for ${INVITE_DAYS} days.`,
+  ];
+  const text = [...paragraphs.slice(0, -1), `Join the team: ${input.link}`, paragraphs[paragraphs.length - 1]].join("\n\n");
+  const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#071a3a;max-width:560px">
+${paragraphs.slice(0, -1).map((p) => `<p>${escapeHtml(p)}</p>`).join("\n")}
+<p><a href="${escapeHtml(input.link)}" style="display:inline-block;background:#2167e8;color:#fff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:8px">Join the team</a></p>
+<p style="color:#51627d;font-size:13px">${escapeHtml(paragraphs[paragraphs.length - 1])} If you weren't expecting this, you can ignore it.</p>
+</div>`;
+  return { subject, text, html };
+}

@@ -10,7 +10,7 @@ import { Bell } from "lucide-react";
 import { UserNav } from "@/components/layout/user-nav";
 import { DashboardNav } from "@/components/layout/dashboard-nav";
 import { getActiveOrg } from "@/lib/auth";
-import { hasClientsView, isAdviserAccount, ownMembership } from "@/lib/account-type";
+import { hasClientsView, isAdviserAccount, homeMembership } from "@/lib/account-type";
 import { ClientContextBar } from "@/components/clients/client-context-bar";
 import { fetchApplicationsNeedingOutcome } from "@/lib/outcome-feedback";
 import { PLAN_LIMITS } from "@/lib/plans";
@@ -69,7 +69,7 @@ async function ClientContext() {
   const active = org.profiles?.[0] as { id?: string; businessName?: string | null; isClient?: boolean } | undefined;
   const inWorkspace = role === "ADVISER";
   if (!inWorkspace && active?.isClient !== true) return null;
-  const own = ownMembership(user.memberships) as { organisationId?: string; organisation?: { profiles?: Array<{ id?: string; isClient?: boolean; createdAt?: string }> } } | undefined;
+  const own = homeMembership(user.memberships) as { organisationId?: string; organisation?: { profiles?: Array<{ id?: string; isClient?: boolean; createdAt?: string }> } } | undefined;
   const ownProfile = (own?.organisation?.profiles ?? []).filter((p) => !p.isClient).sort((a, b) => String(a.createdAt ?? "").localeCompare(String(b.createdAt ?? "")))[0];
   return (
     <ClientContextBar

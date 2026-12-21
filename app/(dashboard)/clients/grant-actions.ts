@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getActiveOrg } from "@/lib/auth";
-import { ownMembership } from "@/lib/account-type";
+import { homeMembership } from "@/lib/account-type";
 import { clientsForGrant, planBulkStart, MAX_BULK_START } from "@/lib/grant-clients";
 import { startApplication } from "@/lib/start-application";
 
@@ -12,7 +12,7 @@ import { startApplication } from "@/lib/start-application";
  */
 export async function startDraftApplications(grantId: string, profileIds: string[]) {
   const { user } = await getActiveOrg();
-  const own = ownMembership(user.memberships);
+  const own = homeMembership(user.memberships);
   if (!own?.organisationId) return { error: "We couldn't find your account." };
   const advised = (user.memberships as Array<{ role?: string; organisationId?: string }>).filter((m) => m.role === "ADVISER").map((m) => String(m.organisationId));
   const clients = await clientsForGrant(grantId, String(own.organisationId), advised);

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getActiveOrg, setActiveOrgCookie, setActiveProfileCookie } from "@/lib/auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
-import { ownMembership } from "@/lib/account-type";
+import { homeMembership, ownMembership } from "@/lib/account-type";
 
 /** Set the account up as an adviser, incubator or partner (AGENCY), or back to a business (FOUNDER). */
 export async function setAccountType(kind: "adviser" | "business", organisationName?: string) {
@@ -31,7 +31,7 @@ export async function setAccountType(kind: "adviser" | "business", organisationN
 /** The adviser's own account and the client organisations they advise, for checks below. */
 async function adviserScope() {
   const { user } = await getActiveOrg();
-  const own = ownMembership(user.memberships);
+  const own = homeMembership(user.memberships);
   const advised = (user.memberships as Array<{ role?: string; organisationId?: string }>).filter((m) => m.role === "ADVISER").map((m) => String(m.organisationId));
   return { ownOrgId: own?.organisationId ? String(own.organisationId) : null, advised };
 }

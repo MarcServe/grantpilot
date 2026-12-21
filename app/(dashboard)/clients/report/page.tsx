@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, Download, Trophy } from "lucide-react";
 import { getActiveOrg } from "@/lib/auth";
-import { ownMembership } from "@/lib/account-type";
+import { homeMembership } from "@/lib/account-type";
 import { loadImpactReport, presetPeriod, successRate } from "@/lib/adviser-report";
 import { PrintButton } from "@/components/business-check/print-button";
 
@@ -26,7 +26,7 @@ const rate = (awarded: number, rejected: number) => {
 export default async function ImpactReportPage({ searchParams }: { searchParams: Promise<{ period?: string; cohort?: string }> }) {
   const params = await searchParams;
   const { user } = await getActiveOrg();
-  const own = ownMembership(user.memberships);
+  const own = homeMembership(user.memberships);
   const advised = (user.memberships as Array<{ role?: string; organisationId?: string }>).filter((m) => m.role === "ADVISER").map((m) => String(m.organisationId));
   const preset = PRESETS.some(([key]) => key === params.period) ? params.period! : "this-year";
   const period = presetPeriod(preset);

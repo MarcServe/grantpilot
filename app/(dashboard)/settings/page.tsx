@@ -10,6 +10,9 @@ import { PortalCredentialsManager } from "@/components/settings/portal-credentia
 import { planAllowsForOrg } from "@/lib/plan-features";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { canAct } from "@/lib/permissions";
+import { homeMembership } from "@/lib/account-type";
+import { loadTeam } from "@/lib/adviser-team";
+import { TeamSettings } from "@/components/settings/team-settings";
 import { RemoveAdviserButton } from "@/components/settings/remove-adviser-button";
 import { AccountTypeForm } from "@/components/clients/account-type-form";
 import { BrandingSettings } from "@/components/settings/branding-settings";
@@ -26,6 +29,10 @@ export default async function SettingsPage() {
   }
 
   const { user, org, role, orgId } = active;
+  // Team management for the adviser account the user runs (owner or admin).
+  const home = homeMembership(user.memberships) as { organisationId?: string; role?: string; organisation?: { name?: string; type?: string } } | undefined;
+  const teamHome = home && String(home.organisation?.type ?? "").toUpperCase() === "AGENCY" && canAct(home.role, "manage_team") ? home : null;
+  const team = teamHome?.organisationId ? await loadTeam(String(teamHome.organisationId)) : null;
   // Advisers the business invited in, for the owner to see and remove.
   const { data: adviserRows } = await getSupabaseAdmin()
     .from("OrganisationMember")
@@ -86,6 +93,24 @@ export default async function SettingsPage() {
               current={String((org as { type?: string }).type ?? "").toUpperCase() === "AGENCY" ? "adviser" : "business"}
               defaultName={String((org as { name?: string }).name ?? "")}
             />
+          </CardContent>
+        </Card>
+      )}
+
+      {teamHome && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <UserRound className="h-4 w-4" />
+              Team
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {team?.supported ? (
+              <TeamSettings members={team.members} invites={team.invites} currentUserId={String((user as { id?: string }).id ?? "")} defaultName={String(teamHome.organisation?.name ?? "")} />
+            ) : (
+              <p className="text-sm text-muted-foreground">Team access is being switched on.</p>
+            )}
           </CardContent>
         </Card>
       )}
