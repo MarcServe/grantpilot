@@ -3,6 +3,7 @@ import { CalendarClock, CircleAlert, FileCheck2, Mail, Star } from "lucide-react
 import type { ClientRow } from "@/lib/adviser-clients";
 import { OpenClientButton } from "@/components/clients/open-client-button";
 import { ClientNotesEditor } from "@/components/clients/client-notes-editor";
+import { AssignClientSelect } from "@/components/clients/assign-client-select";
 
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—");
 
@@ -23,7 +24,12 @@ function Invite({ row }: { row: ClientRow }) {
 }
 
 /** Every client: a table on wide screens, a card each on a phone. */
-export function ClientsTable({ rows, ownOrganisationId, now, cohorts = [] }: { rows: ClientRow[]; ownOrganisationId: string; now: number; cohorts?: string[] }) {
+export type TeamContext = { members: Array<{ userId: string; name: string }>; canAssign: boolean };
+
+export function ClientsTable({ rows, ownOrganisationId, now, cohorts = [], team = null }: { rows: ClientRow[]; ownOrganisationId: string; now: number; cohorts?: string[]; team?: TeamContext | null }) {
+  const nameOf = (userId: string | null | undefined) => (userId ? team?.members.find((m) => m.userId === userId)?.name ?? "A colleague" : "Unassigned");
+  const adviserCell = (row: ClientRow) =>
+    team ? (team.canAssign ? <AssignClientSelect profileId={row.profileId} assignedUserId={row.assignedUserId ?? null} members={team.members} /> : <span className="text-xs">{nameOf(row.assignedUserId)}</span>) : null;
   const open = (row: ClientRow, to: string, label: string, variant: "primary" | "link" = "link") => (
     <OpenClientButton location={row.location} profileId={row.profileId} organisationId={row.organisationId} ownOrganisationId={ownOrganisationId} to={to} label={label} variant={variant} />
   );
@@ -40,6 +46,7 @@ export function ClientsTable({ rows, ownOrganisationId, now, cohorts = [] }: { r
               <th scope="col" className="px-3 py-3">Documents</th>
               <th scope="col" className="px-3 py-3">Records</th>
               <th scope="col" className="px-3 py-3">Invite</th>
+              {team && <th scope="col" className="px-3 py-3">Adviser</th>}
               <th scope="col" className="px-3 py-3"><span className="sr-only">Actions</span></th>
             </tr>
           </thead>
@@ -82,6 +89,7 @@ export function ClientsTable({ rows, ownOrganisationId, now, cohorts = [] }: { r
                     )}
                   </td>
                   <td className="px-3 py-3"><Invite row={row} /></td>
+                  {team && <td className="px-3 py-3">{adviserCell(row)}</td>}
                   <td className="px-3 py-3">
                     <div className="flex flex-col items-start gap-0.5">
                       {open(row, "/dashboard", "Open", "primary")}
@@ -116,6 +124,9 @@ export function ClientsTable({ rows, ownOrganisationId, now, cohorts = [] }: { r
                 <div className="flex items-center gap-1"><CalendarClock className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" /><dt className="sr-only">Next deadline</dt><dd className={left != null && left <= 14 ? "font-semibold text-red-700" : ""}>{row.nextDeadline ? day(row.nextDeadline) : "No deadline"}</dd></div>
                 <div className="flex items-center gap-1"><FileCheck2 className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" /><dt className="sr-only">Documents</dt><dd>{row.documents.total ? `${row.documents.ready}/${row.documents.total} documents` : "No documents listed"}</dd></div>
                 <div className="flex items-center gap-1"><Mail className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" /><dt className="sr-only">Invite</dt><dd><Invite row={row} /></dd></div>
+                {team && (
+                  <div className="col-span-2 flex items-center gap-1"><dt className="text-muted-foreground">Adviser:</dt><dd>{adviserCell(row)}</dd></div>
+                )}
                 {row.risks && (
                   <div className="col-span-2 flex items-center gap-1"><CircleAlert className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" /><dt className="sr-only">Records</dt><dd>{row.risks.red} risk{row.risks.red === 1 ? "" : "s"}, {row.risks.amber} to check</dd></div>
                 )}

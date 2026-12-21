@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Download, Users, Plus, Trophy } from "lucide-react";
 import { getActiveOrg } from "@/lib/auth";
+import { homeMembership } from "@/lib/account-type";
+import { colleagueName, loadTeam } from "@/lib/adviser-team";
+import { canAct } from "@/lib/permissions";
 import { deadlinesWithin, loadAdviserClients, pageNow, sortClients } from "@/lib/adviser-clients";
 import { ClientsTable } from "@/components/clients/clients-table";
 import { AdviserRequestsInbox } from "@/components/clients/adviser-requests-inbox";
@@ -14,7 +17,7 @@ import { canRespond, loadAdviserInbox } from "@/lib/adviser-requests";
 export const metadata: Metadata = { title: "Clients | GrantsCopilot" };
 export const dynamic = "force-dynamic";
 
-type Search = Promise<{ sort?: string; cohort?: string; waiting?: string; view?: string }>;
+type Search = Promise<{ sort?: string; cohort?: string; waiting?: string; view?: string; mine?: string }>;
 
 /** The adviser's home: every client, what's next and who it waits on. */
 export default async function ClientsPage({ searchParams }: { searchParams: Search }) {
@@ -23,7 +26,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Sear
   type M = { organisationId?: string; role?: string };
   const memberships = user.memberships as M[];
   // Always the adviser's own account, even while working inside a client's workspace.
-  const own = memberships.find((m) => m.role === "OWNER") ?? memberships.find((m) => m.role === "ADMIN") ?? memberships.find((m) => m.role !== "ADVISER");
+  const own = homeMembership(memberships) as M | undefined;
   const ownOrganisationId = String(own?.organisationId ?? "");
   const advised = memberships.filter((m) => m.role === "ADVISER").map((m) => String(m.organisationId));
   const [all, inbox, queue, newGrants] = ownOrganisationId
@@ -40,10 +43,18 @@ export default async function ClientsPage({ searchParams }: { searchParams: Sear
   let rows = sortClients(all, order);
   if (params.cohort) rows = rows.filter((row) => row.cohort === params.cohort);
   if (params.waiting === "you") rows = rows.filter((row) => row.waitingOn === "you");
+  // A team account: who each client is assigned to, and "My clients".
+  const teamData = ownOrganisationId ? await loadTeam(ownOrganisationId).catch(() => null) : null;
+  const userId = String((user as { id?: string }).id ?? "");
+  const team =
+    teamData && teamData.members.length > 1
+      ? { members: teamData.members.map((m) => ({ userId: m.userId, name: m.userId === userId ? "Me" : colleagueName(m.email) })), canAssign: canAct(own?.role, "assign_clients") }
+      : null;
+  if (team && params.mine === "1") rows = rows.filter((row) => row.assignedUserId === userId);
   const now = pageNow();
   const soon = deadlinesWithin(all, 14, now);
   const href = (next: Record<string, string | undefined>) => {
-    const query = new URLSearchParams(Object.entries({ sort: order === "deadline" ? undefined : order, cohort: params.cohort, waiting: params.waiting, ...next }).filter((e): e is [string, string] => Boolean(e[1])));
+    const query = new URLSearchParams(Object.entries({ sort: order === "deadline" ? undefined : order, cohort: params.cohort, waiting: params.waiting, mine: params.mine, ...next }).filter((e): e is [string, string] => Boolean(e[1])));
     const text = query.toString();
     return text ? `/clients?${text}` : "/clients";
   };
@@ -119,6 +130,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Sear
             <Link href={href({ sort: "matches" })} className={pill(order === "matches")}>Matches</Link>
             <Link href={href({ sort: "name" })} className={pill(order === "name")}>Name</Link>
             <Link href={href({ waiting: params.waiting === "you" ? undefined : "you" })} className={pill(params.waiting === "you")}>Waiting on you</Link>
+            {team && <Link href={href({ mine: params.mine === "1" ? undefined : "1" })} className={pill(params.mine === "1")}>My clients</Link>}
             {cohorts.length > 0 && (
               <>
                 <span className="ml-2 text-sm text-muted-foreground">Cohort</span>
@@ -132,7 +144,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Sear
           {rows.length === 0 ? (
             <p className="text-sm text-muted-foreground">No clients match these filters.</p>
           ) : (
-            <ClientsTable rows={rows} ownOrganisationId={ownOrganisationId} now={now} cohorts={cohorts} />
+            <ClientsTable rows={rows} ownOrganisationId={ownOrganisationId} now={now} cohorts={cohorts} team={team} />
           )}
         </>
       )}

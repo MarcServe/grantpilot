@@ -10,6 +10,8 @@ export type WaitingOn = "you" | "client" | null;
 
 export type ClientRow = {
   profileId: string;
+  /** The colleague the client is assigned to (a User id), in a team account. */
+  assignedUserId?: string | null;
   /** The organisation the client's profile lives in: the adviser's own, or the client's workspace. */
   organisationId: string;
   location: ClientLocation;
@@ -36,7 +38,7 @@ export type ClientInputs = {
   grantDeadlines: Map<string, string | null>;
   customDocuments: Array<{ profile_id: string; status: string; document_id: string | null }>;
   invites: Array<{ profileId: string; status: string; email: string; createdAt: string }>;
-  cohorts: Map<string, { cohort: string | null; notes: string | null }>;
+  cohorts: Map<string, { cohort: string | null; notes: string | null; assignedUserId?: string | null }>;
   /** Red and amber counts from each profile's latest business check. */
   checkRisks: Map<string, { red: number; amber: number }>;
   now?: Date;
@@ -111,6 +113,7 @@ export function buildClientRows(input: ClientInputs): ClientRow[] {
       companyNumber: profile.registrationNumber?.trim() || null,
       cohort: meta?.cohort ?? null,
       notes: meta?.notes ?? null,
+      assignedUserId: meta?.assignedUserId ?? null,
       strongMatches: scores.filter((score) => score >= 80).length,
       withinReach: scores.filter((score) => score >= 50 && score < 80).length,
       nextDeadline: deadlines[0] ?? null,
@@ -226,7 +229,7 @@ export async function loadAdviserClients(organisationId: string, advisedOrganisa
     all<ClientInputs["savedGrants"][number]>((part) => db.from("SavedGrant").select("profile_id, grant_id, status").in("profile_id", part)),
     all<ClientInputs["customDocuments"][number]>((part) => db.from("grant_custom_documents").select("profile_id, status, document_id").in("profile_id", part)),
     all<ClientInputs["invites"][number]>((part) => db.from("ClientInvite").select("profileId, status, email, createdAt").in("profileId", part)),
-    all<{ profile_id: string; cohort: string | null; notes: string | null }>((part) => db.from("adviser_clients").select("profile_id, cohort, notes").eq("adviser_org_id", organisationId).in("profile_id", part)),
+    loadClientNotes(organisationId, ids),
     all<{ profileId: string; facts: Array<{ rating?: string }>; createdAt: string }>((part) => db.from("BusinessCheck").select("profileId, facts, createdAt").in("profileId", part).order("createdAt", { ascending: false })),
   ]);
   const grantIds = [...new Set([...applications.map((app) => app.grantId), ...savedGrants.map((row) => row.grant_id)])];
@@ -260,7 +263,7 @@ export async function loadAdviserClients(organisationId: string, advisedOrganisa
     grantDeadlines,
     customDocuments,
     invites,
-    cohorts: new Map(cohortRows.map((row) => [row.profile_id, { cohort: row.cohort, notes: row.notes }])),
+    cohorts: new Map(cohortRows.map((row) => [row.profile_id, { cohort: row.cohort, notes: row.notes, assignedUserId: row.assigned_user_id ?? null }])),
     checkRisks,
   });
 }
@@ -273,4 +276,25 @@ export function deadlinesWithin(rows: ClientRow[], days: number, now: number = D
 /** The time a page is drawn, for day counts. */
 export function pageNow(): number {
   return Date.now();
+}
+
+/**
+ * The adviser's cohort, note and assigned colleague for each client. Before migration 085 adds
+ * assigned_user_id, it reads cohort and note alone.
+ */
+export async function loadClientNotes(organisationId: string, profileIds: string[]): Promise<Array<{ profile_id: string; cohort: string | null; notes: string | null; assigned_user_id?: string | null }>> {
+  const db = getSupabaseAdmin();
+  const out: Array<{ profile_id: string; cohort: string | null; notes: string | null; assigned_user_id?: string | null }> = [];
+  for (let i = 0; i < profileIds.length; i += 200) {
+    const part = profileIds.slice(i, i + 200);
+    const withAssignee = await db.from("adviser_clients").select("profile_id, cohort, notes, assigned_user_id").eq("adviser_org_id", organisationId).in("profile_id", part);
+    if (!withAssignee.error) {
+      out.push(...((withAssignee.data ?? []) as typeof out));
+      continue;
+    }
+    if (!/assigned_user_id/.test(withAssignee.error.message)) continue;
+    const plain = await db.from("adviser_clients").select("profile_id, cohort, notes").eq("adviser_org_id", organisationId).in("profile_id", part);
+    if (!plain.error) out.push(...((plain.data ?? []) as typeof out));
+  }
+  return out;
 }

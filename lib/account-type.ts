@@ -10,9 +10,21 @@ export function ownMembership(memberships: unknown[]): Membership | undefined {
   return list.find((m) => m.role === "OWNER") ?? list.find((m) => m.role === "ADMIN") ?? list.find((m) => m.role !== "ADVISER");
 }
 
-/** True for an account set up as an adviser, incubator or partner. */
+/**
+ * The adviser account the user works from: one they own or were invited into as a team member
+ * (an AGENCY account, never a client's workspace they advise); otherwise the account they own.
+ * A colleague's own automatic account would otherwise hide the partner's clients from them.
+ */
+export function homeMembership(memberships: unknown[]): Membership | undefined {
+  const list = memberships as Membership[];
+  const agency = (m: Membership) => m.role !== "ADVISER" && String(m.organisation?.type ?? "").toUpperCase() === "AGENCY";
+  const rank = (m: Membership) => (m.role === "OWNER" ? 0 : m.role === "ADMIN" ? 1 : 2);
+  return [...list].filter(agency).sort((a, b) => rank(a) - rank(b))[0] ?? ownMembership(list);
+}
+
+/** True for an account set up as an adviser, incubator or partner (owned, or joined as a colleague). */
 export function isAdviserAccount(memberships: unknown[]): boolean {
-  return String(ownMembership(memberships)?.organisation?.type ?? "").toUpperCase() === "AGENCY";
+  return String(homeMembership(memberships)?.organisation?.type ?? "").toUpperCase() === "AGENCY";
 }
 
 /** Whether to show the Clients view: an adviser account, or anyone with clients. */
@@ -20,5 +32,5 @@ export function hasClientsView(memberships: unknown[]): boolean {
   const list = memberships as Membership[];
   if (isAdviserAccount(list)) return true;
   if (list.some((m) => m.role === "ADVISER")) return true;
-  return Boolean(ownMembership(list)?.organisation?.profiles?.some((profile) => profile.isClient === true));
+  return Boolean(homeMembership(list)?.organisation?.profiles?.some((profile) => profile.isClient === true));
 }

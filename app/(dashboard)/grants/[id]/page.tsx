@@ -18,7 +18,7 @@ import { PreparationChecklist } from "@/components/grants/preparation-checklist"
 import { CustomDocuments } from "@/components/grants/custom-documents";
 import { GrantClientsPanel } from "@/components/clients/grant-clients-panel";
 import { clientsForGrant } from "@/lib/grant-clients";
-import { hasClientsView, ownMembership } from "@/lib/account-type";
+import { hasClientsView, homeMembership } from "@/lib/account-type";
 import { fundersDocumentList } from "@/lib/application-documents";
 import { notFound } from "next/navigation";
 import { GrantSection, GrantSummary, GrantTag, GrantTagKey } from "@/components/grants/grant-summary";
@@ -144,7 +144,7 @@ export default async function GrantDetailPage({
 
   const { org, orgId, user } = await getActiveOrg();
   // For advisers (or anyone with clients): which clients fit this grant.
-  const ownForClients = ownMembership(user.memberships);
+  const ownForClients = homeMembership(user.memberships);
   const grantClients = hasClientsView(user.memberships) && ownForClients?.organisationId
     ? await clientsForGrant(
         id,

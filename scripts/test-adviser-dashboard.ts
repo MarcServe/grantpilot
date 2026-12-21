@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import { buildWorkQueue, yourItems } from "../lib/adviser-queue";
+import { canAct } from "../lib/permissions";
+import { homeMembership, isAdviserAccount } from "../lib/account-type";
+import { teamInviteEmail, hashInviteToken, newInviteToken } from "../lib/client-invites";
+import { colleagueName } from "../lib/adviser-team";
 import { buildImpactReport, presetPeriod, reportCsv, successRate } from "../lib/adviser-report";
 import { bandFor, mergeClientsForGrant, planBulkStart, MAX_BULK_START } from "../lib/grant-clients";
 
@@ -166,4 +170,41 @@ const inDays = (n: number) => new Date(now + n * 86_400_000).toISOString();
   assert.equal(csv[1], '"Alpha Ltd","Spring","1","0","1","1","50000","50%"');
   assert.equal(csv[csv.length - 1], '"All clients","","2","1","1","1","50000","50%"');
   console.log("impact report: ok");
+}
+
+// --- Team access ---
+{
+  for (const role of ["OWNER", "ADMIN"]) {
+    assert.equal(canAct(role, "manage_team"), true);
+    assert.equal(canAct(role, "assign_clients"), true);
+  }
+  for (const role of ["MEMBER", "ADVISER", "VIEWER"]) {
+    assert.equal(canAct(role, "manage_team"), false, `${role} can't manage the team`);
+    assert.equal(canAct(role, "assign_clients"), false);
+  }
+  // A colleague's home is the partner account they joined, not their own automatic account.
+  const colleague = [
+    { role: "OWNER", organisationId: "own", organisation: { type: "FOUNDER" } },
+    { role: "MEMBER", organisationId: "partner", organisation: { type: "AGENCY" } },
+    { role: "ADVISER", organisationId: "client", organisation: { type: "AGENCY" } },
+  ];
+  assert.equal(homeMembership(colleague)?.organisationId, "partner");
+  assert.equal(isAdviserAccount(colleague), true);
+  const founder = [{ role: "OWNER", organisationId: "own", organisation: { type: "FOUNDER" } }];
+  assert.equal(homeMembership(founder)?.organisationId, "own", "no adviser account: your own");
+  const ownerOfTwo = [
+    { role: "MEMBER", organisationId: "other-partner", organisation: { type: "AGENCY" } },
+    { role: "OWNER", organisationId: "my-partner", organisation: { type: "AGENCY" } },
+  ];
+  assert.equal(homeMembership(ownerOfTwo)?.organisationId, "my-partner", "the one you own comes first");
+  assert.equal(isAdviserAccount([{ role: "ADVISER", organisationId: "client", organisation: { type: "AGENCY" } }, ...founder]), false, "advising a client never makes you an adviser account");
+
+  const token = newInviteToken();
+  assert.equal(hashInviteToken(token.token), token.tokenHash);
+  const email = teamInviteEmail({ inviterName: "Sam <Lead>", organisationName: "Example Growth", role: "ADMIN", link: "https://www.grantscopilot.com/team-invite?token=abc" });
+  assert.equal(email.subject, "Sam <Lead> invited you to Example Growth on GrantsCopilot");
+  assert.match(email.text, /as an admin/);
+  assert.match(email.html, /Sam &lt;Lead&gt;/, "names are escaped in the email");
+  assert.equal(colleagueName("sarah.jones@example.co.uk"), "Sarah Jones");
+  console.log("team access: ok");
 }
