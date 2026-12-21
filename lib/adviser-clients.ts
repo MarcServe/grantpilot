@@ -176,21 +176,43 @@ export function clientsCsv(rows: ClientRow[]): string {
 
 const chunk = <T,>(items: T[], size = 200) => Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, i * size + size));
 
-/** Load every client of an adviser account, as table rows. Tables added later are optional. */
-export async function loadAdviserClients(organisationId: string, advisedOrganisationIds: string[]): Promise<ClientRow[]> {
+export type ClientProfileRow = {
+  id: string;
+  organisationId: string;
+  location: ClientLocation;
+  businessName: string | null;
+  registrationNumber: string | null;
+  businessCheckSummary?: unknown;
+  businessCheckId?: string | null;
+  updatedAt?: string | null;
+  isClient?: boolean;
+};
+
+/**
+ * Every client of an adviser account: client profiles kept in the account, and the first business
+ * profile of each client workspace the user advises.
+ */
+export async function loadClientProfileList(organisationId: string, advisedOrganisationIds: string[]): Promise<ClientProfileRow[]> {
   const db = getSupabaseAdmin();
   const columns = "id, organisationId, businessName, registrationNumber, businessCheckSummary, businessCheckId, updatedAt, isClient, createdAt";
   const own = await db.from("BusinessProfile").select(columns).eq("organisationId", organisationId).eq("isClient", true);
   const advised = advisedOrganisationIds.length
     ? await db.from("BusinessProfile").select(columns).in("organisationId", advisedOrganisationIds).order("createdAt", { ascending: true })
     : { data: [] as unknown[], error: null };
-  type P = { id: string; organisationId: string; businessName: string | null; registrationNumber: string | null; businessCheckSummary?: unknown; businessCheckId?: string | null; updatedAt?: string | null; isClient?: boolean };
+  type P = Omit<ClientProfileRow, "location">;
   const firstPerOrg = new Map<string, P>();
   for (const row of (advised.data ?? []) as P[]) if (!row.isClient && !firstPerOrg.has(row.organisationId)) firstPerOrg.set(row.organisationId, row);
-  const profiles: ClientInputs["profiles"] = [
+  return [
     ...((own.data ?? []) as P[]).map((row) => ({ ...row, location: "profile" as const })),
     ...[...firstPerOrg.values()].map((row) => ({ ...row, location: "workspace" as const })),
   ];
+}
+
+/** Load every client of an adviser account, as table rows. Tables added later are optional. */
+export async function loadAdviserClients(organisationId: string, advisedOrganisationIds: string[]): Promise<ClientRow[]> {
+  const db = getSupabaseAdmin();
+  type P = ClientProfileRow;
+  const profiles: ClientInputs["profiles"] = await loadClientProfileList(organisationId, advisedOrganisationIds);
   const ids = profiles.map((profile) => profile.id);
   if (ids.length === 0) return [];
 
