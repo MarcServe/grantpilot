@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { NotificationPreferences } from "@/components/profile/notification-preferences";
 import { NotificationTimezone } from "@/components/billing/notification-timezone";
 import { PortalCredentialsManager } from "@/components/settings/portal-credentials";
-import { planAllowsForOrg } from "@/lib/plan-features";
+import { planAllowsForOrg, teamSeatCheck } from "@/lib/plan-features";
+import { getOrganisationPlanKey } from "@/lib/plan-check";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { canAct } from "@/lib/permissions";
 import { homeMembership } from "@/lib/account-type";
@@ -33,6 +34,9 @@ export default async function SettingsPage() {
   const home = homeMembership(user.memberships) as { organisationId?: string; role?: string; organisation?: { name?: string; type?: string } } | undefined;
   const teamHome = home && String(home.organisation?.type ?? "").toUpperCase() === "AGENCY" && canAct(home.role, "manage_team") ? home : null;
   const team = teamHome?.organisationId ? await loadTeam(String(teamHome.organisationId)) : null;
+  const teamSeats = team?.supported && teamHome?.organisationId
+    ? teamSeatCheck(await getOrganisationPlanKey(String(teamHome.organisationId)), team.members, team.invites)
+    : null;
   // Advisers the business invited in, for the owner to see and remove.
   const { data: adviserRows } = await getSupabaseAdmin()
     .from("OrganisationMember")
@@ -107,7 +111,7 @@ export default async function SettingsPage() {
           </CardHeader>
           <CardContent>
             {team?.supported ? (
-              <TeamSettings members={team.members} invites={team.invites} currentUserId={String((user as { id?: string }).id ?? "")} defaultName={String(teamHome.organisation?.name ?? "")} />
+              <TeamSettings members={team.members} invites={team.invites} currentUserId={String((user as { id?: string }).id ?? "")} defaultName={String(teamHome.organisation?.name ?? "")} seats={teamSeats ? { used: teamSeats.used, total: teamSeats.seats, message: teamSeats.message } : undefined} />
             ) : (
               <p className="text-sm text-muted-foreground">Team access is being switched on.</p>
             )}

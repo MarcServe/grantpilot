@@ -9,10 +9,14 @@ export type PlanCapability =
   | "outcome_learning_ai"
   | "founder_pack"
   | "proactive_notifications"
-  | "whatsapp_opportunity_alerts";
+  | "whatsapp_opportunity_alerts"
+  | "adviser_impact_report"
+  | "bulk_draft_applications";
 
 export const PLAN_CAPABILITIES: Record<PlanKey, Record<PlanCapability, boolean>> = {
   FREE_TRIAL: {
+    adviser_impact_report: false,
+    bulk_draft_applications: false,
     company_dna_ai: true,
     website_intelligence_refresh: true,
     grant_auto_improve: false,
@@ -22,6 +26,8 @@ export const PLAN_CAPABILITIES: Record<PlanKey, Record<PlanCapability, boolean>>
     whatsapp_opportunity_alerts: true,
   },
   STARTER: {
+    adviser_impact_report: false,
+    bulk_draft_applications: false,
     company_dna_ai: true,
     website_intelligence_refresh: false,
     grant_auto_improve: false,
@@ -31,6 +37,8 @@ export const PLAN_CAPABILITIES: Record<PlanKey, Record<PlanCapability, boolean>>
     whatsapp_opportunity_alerts: false,
   },
   PRO: {
+    adviser_impact_report: true,
+    bulk_draft_applications: true,
     company_dna_ai: true,
     website_intelligence_refresh: true,
     grant_auto_improve: true,
@@ -40,6 +48,8 @@ export const PLAN_CAPABILITIES: Record<PlanKey, Record<PlanCapability, boolean>>
     whatsapp_opportunity_alerts: true,
   },
   GROWTH: {
+    adviser_impact_report: false,
+    bulk_draft_applications: false,
     company_dna_ai: true,
     website_intelligence_refresh: true,
     grant_auto_improve: true,
@@ -49,6 +59,8 @@ export const PLAN_CAPABILITIES: Record<PlanKey, Record<PlanCapability, boolean>>
     whatsapp_opportunity_alerts: true,
   },
   BUSINESS: {
+    adviser_impact_report: true,
+    bulk_draft_applications: true,
     company_dna_ai: true,
     website_intelligence_refresh: true,
     grant_auto_improve: true,
@@ -71,7 +83,32 @@ export const PLAN_CAPABILITY_MESSAGES: Record<PlanCapability, string> = {
     "Grant match, deadline, and outcome reminder notifications are available on free access or on Starter, Growth, Pro, and Business.",
   whatsapp_opportunity_alerts:
     "WhatsApp opportunity alerts are available on free access or on Growth, Pro, and Business.",
+  adviser_impact_report: "The results and impact report is available on Pro and Business.",
+  bulk_draft_applications: "Starting drafts for several clients at once is available on Pro and Business.",
 };
+
+/**
+ * Whether an adviser account can invite one more colleague. Members other than the owner, plus
+ * pending invites (except one to the same address, which a new invite replaces), use a seat.
+ */
+export function teamSeatCheck(
+  plan: PlanKey,
+  members: Array<{ role?: string | null }>,
+  pendingInvites: Array<{ email?: string | null }>,
+  inviting?: string,
+): { allowed: boolean; used: number; seats: number; message?: string } {
+  const seats = PLAN_LIMITS[plan].teamSeats;
+  const address = (inviting ?? "").trim().toLowerCase();
+  const used =
+    members.filter((m) => String(m.role ?? "").toUpperCase() !== "OWNER").length +
+    pendingInvites.filter((i) => !address || String(i.email ?? "").trim().toLowerCase() !== address).length;
+  if (used < seats) return { allowed: true, used, seats };
+  const message =
+    seats === 0
+      ? "Adding colleagues is available on Growth (1 colleague), Pro (3) and Business (10)."
+      : `Your plan includes ${seats} ${seats === 1 ? "colleague" : "colleagues"}, and ${used === 1 ? "that seat is" : "those seats are"} in use. Upgrade, or remove someone or cancel an invite first.`;
+  return { allowed: false, used, seats, message };
+}
 
 export function resolvePlanKey(plan: unknown): PlanKey {
   if (typeof plan === "string") {

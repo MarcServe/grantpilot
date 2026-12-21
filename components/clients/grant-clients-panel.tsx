@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Loader2, Play, Users } from "lucide-react";
@@ -14,7 +15,7 @@ const BAND: Record<string, { label: string; tone: string }> = {
 };
 
 /** On a grant page, for advisers: which clients fit it, and draft applications for several at once. */
-export function GrantClientsPanel({ grantId, clients, ownOrganisationId }: { grantId: string; clients: GrantClient[]; ownOrganisationId: string }) {
+export function GrantClientsPanel({ grantId, clients, ownOrganisationId, canBulkStart = true }: { grantId: string; clients: GrantClient[]; ownOrganisationId: string; canBulkStart?: boolean }) {
   const router = useRouter();
   const startable = clients.filter((c) => !c.applicationId && c.band && c.band !== "weak");
   const [chosen, setChosen] = useState<Set<string>>(new Set(startable.filter((c) => c.band === "strong").map((c) => c.profileId)));
@@ -64,21 +65,23 @@ export function GrantClientsPanel({ grantId, clients, ownOrganisationId }: { gra
       ) : (
         <>
           <p className="mt-1 text-sm text-[#51627d]">
-            Start draft applications for the clients you choose. Nothing is submitted: each client reviews and submits their own.
+            {canBulkStart
+              ? "Start draft applications for the clients you choose. Nothing is submitted: each client reviews and submits their own."
+              : "Open a client to start their application from their grant page."}
           </p>
           <ul className="mt-3 divide-y rounded-xl border bg-white">
             {clients.map((c) => {
               const canStart = !c.applicationId && c.band !== null && c.band !== "weak";
               return (
                 <li key={c.profileId} className="flex flex-wrap items-center gap-3 px-3 py-2.5">
-                  <input
+                  {canBulkStart && <input
                     type="checkbox"
                     aria-label={`Start a draft for ${c.name}`}
                     disabled={!canStart || busy}
                     checked={chosen.has(c.profileId)}
                     onChange={() => toggle(c.profileId)}
                     className="h-5 w-5 accent-blue-600 disabled:opacity-40"
-                  />
+                  />}
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold text-[#071a3a] [overflow-wrap:anywhere]">{c.name}</span>
                     <span className="text-xs text-muted-foreground">
@@ -87,7 +90,7 @@ export function GrantClientsPanel({ grantId, clients, ownOrganisationId }: { gra
                       {c.location === "workspace" && " · Their workspace"}
                     </span>
                   </span>
-                  <span className="flex basis-full items-center gap-3 pl-8 sm:basis-auto sm:pl-0">
+                  <span className={`flex basis-full items-center gap-3 sm:basis-auto ${canBulkStart ? "pl-8 sm:pl-0" : ""}`}>
                   {c.band && <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${BAND[c.band].tone}`}>{BAND[c.band].label}</span>}
                   <OpenClientButton
                     location={c.location}
@@ -103,6 +106,12 @@ export function GrantClientsPanel({ grantId, clients, ownOrganisationId }: { gra
               );
             })}
           </ul>
+          {!canBulkStart ? (
+            <p className="mt-3 text-xs text-muted-foreground">
+              Starting drafts for several clients at once is on Pro and Business.{" "}
+              <Link href="/billing" className="font-semibold text-blue-700 hover:underline">See plans</Link>
+            </p>
+          ) : (
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <button type="button" onClick={start} disabled={busy || chosen.size === 0} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60">
               {busy ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
@@ -110,6 +119,7 @@ export function GrantClientsPanel({ grantId, clients, ownOrganisationId }: { gra
             </button>
             <span className="text-xs text-muted-foreground">Each draft uses one of the account’s monthly application preps.</span>
           </div>
+          )}
           {message && <p role={message.ok ? "status" : "alert"} className={`mt-2 text-sm font-semibold ${message.ok ? "text-emerald-700" : "text-red-700"}`}>{message.text}</p>}
         </>
       )}

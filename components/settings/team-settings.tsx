@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Loader2, Mail, UserMinus, Users } from "lucide-react";
@@ -7,7 +8,7 @@ import type { TeamInviteRow, TeamMember } from "@/lib/adviser-team";
 import { inviteTeammate, removeTeamMember, revokeTeamInvite, setTeamMemberRole } from "@/app/(dashboard)/settings/team-actions";
 
 /** Settings → Team, for an adviser account's owners and admins. */
-export function TeamSettings({ members, invites, currentUserId, defaultName }: { members: TeamMember[]; invites: TeamInviteRow[]; currentUserId: string; defaultName: string }) {
+export function TeamSettings({ members, invites, currentUserId, defaultName, seats }: { members: TeamMember[]; invites: TeamInviteRow[]; currentUserId: string; defaultName: string; seats?: { used: number; total: number; message?: string } }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<"MEMBER" | "ADMIN">("MEMBER");
@@ -26,6 +27,7 @@ export function TeamSettings({ members, invites, currentUserId, defaultName }: {
       router.refresh();
     }
   }
+  const full = seats ? seats.used >= seats.total : false;
   const spin = <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />;
   const input = "mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm font-normal";
 
@@ -75,6 +77,11 @@ export function TeamSettings({ members, invites, currentUserId, defaultName }: {
 
       <div className="rounded-xl border p-3">
         <p className="flex items-center gap-1.5 font-semibold text-[#071a3a]"><Users className="h-4 w-4 text-blue-600" aria-hidden="true" /> Invite a colleague</p>
+        {seats && (
+          <p className="mt-1 text-xs text-muted-foreground">
+            {seats.total === 0 ? "Your plan doesn’t include colleagues." : `${seats.used} of ${seats.total} colleague ${seats.total === 1 ? "seat" : "seats"} used, including invites waiting to be accepted.`}
+          </p>
+        )}
         <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_auto]">
           <label className="text-xs font-semibold">
             Their email
@@ -93,6 +100,12 @@ export function TeamSettings({ members, invites, currentUserId, defaultName }: {
           </label>
         </div>
         <p className="mt-2 text-xs text-muted-foreground">Team members see all your clients and can prepare applications. Admins can also manage the team and assign clients.</p>
+        {full ? (
+          <p className="mt-2 text-xs font-semibold text-[#071a3a]">
+            {seats?.message}{" "}
+            <Link href="/billing" className="text-blue-700 hover:underline">See plans</Link>
+          </p>
+        ) : (
         <button
           type="button"
           disabled={busy != null || !email.trim()}
@@ -101,6 +114,7 @@ export function TeamSettings({ members, invites, currentUserId, defaultName }: {
         >
           {busy === "invite" ? spin : <Mail className="h-4 w-4" aria-hidden="true" />} Send invite
         </button>
+        )}
       </div>
       {message && <p role={message.ok ? "status" : "alert"} className={`text-sm font-semibold ${message.ok ? "text-emerald-700" : "text-red-700"}`}>{message.text}</p>}
     </div>

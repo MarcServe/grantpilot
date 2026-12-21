@@ -5,6 +5,8 @@ import { getActiveOrg } from "@/lib/auth";
 import { homeMembership } from "@/lib/account-type";
 import { loadImpactReport, presetPeriod, successRate } from "@/lib/adviser-report";
 import { PrintButton } from "@/components/business-check/print-button";
+import { getOrganisationPlanKey } from "@/lib/plan-check";
+import { planAllows } from "@/lib/plan-features";
 
 export const metadata: Metadata = { title: "Results and impact | GrantsCopilot" };
 export const dynamic = "force-dynamic";
@@ -28,6 +30,26 @@ export default async function ImpactReportPage({ searchParams }: { searchParams:
   const { user } = await getActiveOrg();
   const own = homeMembership(user.memberships);
   const advised = (user.memberships as Array<{ role?: string; organisationId?: string }>).filter((m) => m.role === "ADVISER").map((m) => String(m.organisationId));
+  const allowed = own?.organisationId ? planAllows(await getOrganisationPlanKey(String(own.organisationId)), "adviser_impact_report") : false;
+  if (!allowed) {
+    return (
+      <div className="mx-auto max-w-2xl space-y-4">
+        <Link href="/clients" className="inline-flex items-center gap-1 text-sm font-semibold text-blue-700 hover:underline">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Clients
+        </Link>
+        <section className="rounded-2xl border bg-card p-6">
+          <h1 className="flex items-center gap-2 text-xl font-bold text-[#071a3a]">
+            <Trophy className="h-6 w-6 text-amber-500" aria-hidden="true" /> Results and impact
+          </h1>
+          <p className="mt-2 text-sm text-[#51627d]">
+            Report what your clients applied for and won, by period and cohort: money secured, awards and success rate, ready to print as a PDF or export as CSV for funders and boards.
+          </p>
+          <p className="mt-3 text-sm font-semibold text-[#071a3a]">The results report is on Pro and Business.</p>
+          <Link href="/billing" className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700">See plans</Link>
+        </section>
+      </div>
+    );
+  }
   const preset = PRESETS.some(([key]) => key === params.period) ? params.period! : "this-year";
   const period = presetPeriod(preset);
   const report = own?.organisationId ? await loadImpactReport(String(own.organisationId), advised, period, params.cohort || null) : null;
