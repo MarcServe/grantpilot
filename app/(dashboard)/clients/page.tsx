@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Download, Users, Plus } from "lucide-react";
+import { Download, Users, Plus, Trophy } from "lucide-react";
 import { getActiveOrg } from "@/lib/auth";
 import { deadlinesWithin, loadAdviserClients, pageNow, sortClients } from "@/lib/adviser-clients";
 import { ClientsTable } from "@/components/clients/clients-table";
@@ -66,6 +66,11 @@ export default async function ClientsPage({ searchParams }: { searchParams: Sear
             >
               <Download className="h-4 w-4" aria-hidden="true" /> Export CSV{params.cohort ? ` (${params.cohort})` : ""}
             </a>
+          )}
+          {all.length > 0 && (
+            <Link href="/clients/report" className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border bg-card px-4 text-sm font-semibold hover:bg-muted">
+              <Trophy className="h-4 w-4 text-amber-500" aria-hidden="true" /> Results
+            </Link>
           )}
           <Link href="/business-check/clients" className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700">
             <Plus className="h-4 w-4" aria-hidden="true" /> Add a client
