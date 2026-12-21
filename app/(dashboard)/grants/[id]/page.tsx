@@ -16,6 +16,9 @@ import { criteriaEnabled } from "@/lib/criteria-flags";
 import { CriteriaPanel } from "@/components/grants/criteria-panel";
 import { PreparationChecklist } from "@/components/grants/preparation-checklist";
 import { CustomDocuments } from "@/components/grants/custom-documents";
+import { GrantClientsPanel } from "@/components/clients/grant-clients-panel";
+import { clientsForGrant } from "@/lib/grant-clients";
+import { hasClientsView, ownMembership } from "@/lib/account-type";
 import { fundersDocumentList } from "@/lib/application-documents";
 import { notFound } from "next/navigation";
 import { GrantSection, GrantSummary, GrantTag, GrantTagKey } from "@/components/grants/grant-summary";
@@ -139,7 +142,16 @@ export default async function GrantDetailPage({
 
   if (grantError || !grant) notFound();
 
-  const { org, orgId } = await getActiveOrg();
+  const { org, orgId, user } = await getActiveOrg();
+  // For advisers (or anyone with clients): which clients fit this grant.
+  const ownForClients = ownMembership(user.memberships);
+  const grantClients = hasClientsView(user.memberships) && ownForClients?.organisationId
+    ? await clientsForGrant(
+        id,
+        String(ownForClients.organisationId),
+        (user.memberships as Array<{ role?: string; organisationId?: string }>).filter((m) => m.role === "ADVISER").map((m) => String(m.organisationId)),
+      ).catch(() => null)
+    : null;
   const freshness = getGrantFreshnessStatus(grant);
   const verificationWarning = getGrantVerificationWarning(grant);
   const grantUrlMeta = grant as {
@@ -671,6 +683,7 @@ export default async function GrantDetailPage({
 
         {fitAreas && <FitAreaGrid result={fitAreas} grantId={grant.id} grantName={grant.name} sourceUrl={detailUrl || null} />}
         {profileId && <CustomDocuments grantId={grant.id} funderList={funderDocuments} />}
+        {grantClients && <GrantClientsPanel grantId={grant.id} clients={grantClients} ownOrganisationId={String(ownForClients?.organisationId ?? "")} />}
 
         {(fitPreview?.targetSummary || grant.description || grant.objectives) && (
           <GrantSection title="What it funds" defaultOpen>

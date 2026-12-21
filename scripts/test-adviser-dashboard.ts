@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { buildWorkQueue, yourItems } from "../lib/adviser-queue";
+import { bandFor, mergeClientsForGrant, planBulkStart, MAX_BULK_START } from "../lib/grant-clients";
 
 const now = Date.parse("2026-12-21T09:00:00Z");
 const inDays = (n: number) => new Date(now + n * 86_400_000).toISOString();
@@ -77,4 +78,44 @@ const inDays = (n: number) => new Date(now + n * 86_400_000).toISOString();
   assert.equal(new Set(items.map((i) => i.key)).size, items.length, "keys are unique");
   assert.equal(items[0].key, `deadline:p1:g1:${inDays(2).slice(0, 10)}`, "a deadline key changes if the date moves");
   console.log("work queue: ok");
+}
+
+// --- Grant to clients ---
+{
+  assert.equal(bandFor(80), "strong");
+  assert.equal(bandFor(79), "within_reach");
+  assert.equal(bandFor(50), "within_reach");
+  assert.equal(bandFor(49), "weak");
+  const clients = mergeClientsForGrant(
+    [
+      { id: "p1", organisationId: "adviser", location: "profile", businessName: "Bravo Ltd" },
+      { id: "p2", organisationId: "client-org", location: "workspace", businessName: "Alpha Ltd" },
+      { id: "p3", organisationId: "adviser", location: "profile", businessName: "Charlie Ltd" },
+    ],
+    [
+      { profile_id: "p1", score: 85 },
+      { profile_id: "p2", score: 62 },
+    ],
+    [{ id: "app-1", profileId: "p1" }],
+  );
+  assert.deepEqual(clients.map((c) => [c.profileId, c.band, c.applicationId]), [
+    ["p1", "strong", "app-1"],
+    ["p2", "within_reach", null],
+    ["p3", null, null],
+  ], "best fit first; unscored last; existing applications flagged");
+
+  const plan = planBulkStart(["p1", "p2", "p2", "stranger"], clients);
+  assert.deepEqual(plan.notYours, ["stranger"], "only your own clients");
+  assert.deepEqual(plan.alreadyApplied.map((c) => c.profileId), ["p1"], "skip ones already applied");
+  assert.deepEqual(plan.start.map((c) => c.profileId), ["p2"], "duplicates collapse");
+
+  const many = mergeClientsForGrant(
+    Array.from({ length: 25 }, (_, i) => ({ id: `m${i}`, organisationId: "adviser", location: "profile" as const, businessName: `Client ${i}` })),
+    [],
+    [],
+  );
+  const capped = planBulkStart(many.map((c) => c.profileId), many);
+  assert.equal(capped.start.length, MAX_BULK_START, "at most 20 at once");
+  assert.equal(capped.overLimit, 5);
+  console.log("grant to clients: ok");
 }
