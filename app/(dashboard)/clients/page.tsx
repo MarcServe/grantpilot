@@ -6,6 +6,8 @@ import { deadlinesWithin, loadAdviserClients, pageNow, sortClients } from "@/lib
 import { ClientsTable } from "@/components/clients/clients-table";
 import { AdviserRequestsInbox } from "@/components/clients/adviser-requests-inbox";
 import { WorkQueue } from "@/components/clients/work-queue";
+import { NewGrantsForClients } from "@/components/clients/new-grants-for-clients";
+import { newGrantsForClients } from "@/lib/grant-clients";
 import { loadWorkQueue, yourItems } from "@/lib/adviser-queue";
 import { canRespond, loadAdviserInbox } from "@/lib/adviser-requests";
 
@@ -24,9 +26,14 @@ export default async function ClientsPage({ searchParams }: { searchParams: Sear
   const own = memberships.find((m) => m.role === "OWNER") ?? memberships.find((m) => m.role === "ADMIN") ?? memberships.find((m) => m.role !== "ADVISER");
   const ownOrganisationId = String(own?.organisationId ?? "");
   const advised = memberships.filter((m) => m.role === "ADVISER").map((m) => String(m.organisationId));
-  const [all, inbox, queue] = ownOrganisationId
-    ? await Promise.all([loadAdviserClients(ownOrganisationId, advised), loadAdviserInbox(ownOrganisationId), loadWorkQueue(ownOrganisationId, advised)])
-    : [[], { supported: false, requests: [] }, []];
+  const [all, inbox, queue, newGrants] = ownOrganisationId
+    ? await Promise.all([
+        loadAdviserClients(ownOrganisationId, advised),
+        loadAdviserInbox(ownOrganisationId),
+        loadWorkQueue(ownOrganisationId, advised),
+        newGrantsForClients(ownOrganisationId, advised).catch(() => []),
+      ])
+    : [[], { supported: false, requests: [] }, [], []];
 
   const order = params.sort === "name" || params.sort === "matches" ? params.sort : "deadline";
   const cohorts = [...new Set(all.map((row) => row.cohort).filter((c): c is string => Boolean(c)))].sort();
@@ -71,6 +78,8 @@ export default async function ClientsPage({ searchParams }: { searchParams: Sear
       )}
 
       {inbox.supported && <AdviserRequestsInbox requests={inbox.requests} canAnswer={canRespond(own?.role)} />}
+
+      <NewGrantsForClients grants={newGrants} />
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
         {[
