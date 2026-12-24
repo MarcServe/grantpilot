@@ -1,5 +1,7 @@
 export const PLAN_LIMITS = {
   FREE_TRIAL: {
+    /** Colleagues an adviser account can add, apart from the owner (pending invites hold a seat). */
+    teamSeats: 0,
     /** Client profiles an adviser can keep, apart from the account's own business profiles. */
     clientProfiles: 1,
     businessChecksPerMonth: 1,
@@ -9,6 +11,8 @@ export const PLAN_LIMITS = {
     trialDays: 0, // Free discovery access does not expire.
   },
   STARTER: {
+    /** Colleagues an adviser account can add, apart from the owner (pending invites hold a seat). */
+    teamSeats: 0,
     /** Client profiles an adviser can keep, apart from the account's own business profiles. */
     clientProfiles: 3,
     businessChecksPerMonth: 3,
@@ -18,6 +22,8 @@ export const PLAN_LIMITS = {
     trialDays: 0,
   },
   GROWTH: {
+    /** Colleagues an adviser account can add, apart from the owner (pending invites hold a seat). */
+    teamSeats: 1,
     /** Client profiles an adviser can keep, apart from the account's own business profiles. */
     clientProfiles: 10,
     businessChecksPerMonth: 10,
@@ -27,6 +33,8 @@ export const PLAN_LIMITS = {
     trialDays: 0,
   },
   PRO: {
+    /** Colleagues an adviser account can add, apart from the owner (pending invites hold a seat). */
+    teamSeats: 3,
     /** Client profiles an adviser can keep, apart from the account's own business profiles. */
     clientProfiles: 25,
     businessChecksPerMonth: 30,
@@ -36,6 +44,8 @@ export const PLAN_LIMITS = {
     trialDays: 0,
   },
   BUSINESS: {
+    /** Colleagues an adviser account can add, apart from the owner (pending invites hold a seat). */
+    teamSeats: 10,
     /** Client profiles an adviser can keep, apart from the account's own business profiles. */
     clientProfiles: 100,
     businessChecksPerMonth: 100,
@@ -120,6 +130,14 @@ export const PLAN_CATALOG: PlanCatalogRow[] = [
           "Email reminders and WhatsApp opportunity alerts",
         ],
       },
+      {
+        heading: "Checks, clients and team",
+        bullets: [
+          "1 before-you-apply business check a month",
+          "Client dashboard with 1 client profile",
+          "Custom funder documents",
+        ],
+      },
     ],
     homepageFeatures: ["Free access with no time limit", "Browse grants with preliminary fit", "Ongoing matching and grant alerts"],
     cta: "Start Free",
@@ -148,6 +166,15 @@ export const PLAN_CATALOG: PlanCatalogRow[] = [
       {
         heading: "Applications",
         bullets: ["3 grant-specific application prep runs per month"],
+      },
+      {
+        heading: "Checks, clients and team",
+        bullets: [
+          "3 business checks a month",
+          "Client dashboard with up to 3 client profiles",
+          "Custom funder documents",
+          "No colleagues",
+        ],
       },
       {
         heading: "Not included",
@@ -201,6 +228,15 @@ export const PLAN_CATALOG: PlanCatalogRow[] = [
         heading: "Notifications",
         bullets: ["Email reminders and WhatsApp opportunity alerts"],
       },
+      {
+        heading: "Checks, clients and team",
+        bullets: [
+          "10 business checks a month",
+          "Up to 10 client profiles, with work queue and new-grant alerts",
+          "1 colleague seat",
+          "Custom funder documents",
+        ],
+      },
     ],
     homepageFeatures: ["Company DNA engine & unlimited scoring", "10 prep runs/month", "Founder Pack & outcome learning"],
     cta: "Get Growth",
@@ -242,6 +278,16 @@ export const PLAN_CATALOG: PlanCatalogRow[] = [
       {
         heading: "Notifications",
         bullets: ["Email reminders and WhatsApp opportunity alerts"],
+      },
+      {
+        heading: "Checks, clients and team",
+        bullets: [
+          "30 business checks a month",
+          "Up to 25 client profiles, with work queue and new-grant alerts",
+          "3 colleague seats with client assignment",
+          "Results and impact report (PDF and CSV)",
+          "Start drafts for several clients at once",
+        ],
       },
     ],
     homepageFeatures: ["2 profiles & 25 prep runs/month", "Everything in Growth with higher limits", "Built for heavier funding pipelines"],
@@ -285,6 +331,16 @@ export const PLAN_CATALOG: PlanCatalogRow[] = [
       {
         heading: "Notifications & support",
         bullets: ["Email reminders and WhatsApp opportunity alerts", "Priority support"],
+      },
+      {
+        heading: "Checks, clients and team",
+        bullets: [
+          "100 business checks a month",
+          "Up to 100 client profiles, with work queue and new-grant alerts",
+          "10 colleague seats with client assignment",
+          "Results and impact report (PDF and CSV)",
+          "Start drafts for several clients at once",
+        ],
       },
     ],
     homepageFeatures: ["Multi-profile workspace", "Unlimited prep runs", "Priority support & intelligence"],

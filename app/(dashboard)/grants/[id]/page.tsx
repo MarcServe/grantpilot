@@ -39,7 +39,8 @@ import { GrantAdvisers } from "@/components/grants/grant-advisers";
 import { EnsureFormLinkScout } from "@/components/grants/ensure-form-link-scout";
 import { checkRequirementsAgainstDocuments } from "@/lib/grant-requirements";
 import type { RequiredAttachment } from "@/lib/grant-requirements";
-import { planAllowsForOrg } from "@/lib/plan-features";
+import { planAllows, planAllowsForOrg } from "@/lib/plan-features";
+import { getOrganisationPlanKey } from "@/lib/plan-check";
 import { getConfidenceBand } from "@/lib/claude";
 import { GrantStateActions } from "@/components/grants/grant-state-actions";
 import { applyEligibilityScoreGuards } from "@/lib/eligibility-score-guards";
@@ -152,6 +153,9 @@ export default async function GrantDetailPage({
         (user.memberships as Array<{ role?: string; organisationId?: string }>).filter((m) => m.role === "ADVISER").map((m) => String(m.organisationId)),
       ).catch(() => null)
     : null;
+  const canBulkStart = grantClients && grantClients.length > 0
+    ? planAllows(await getOrganisationPlanKey(String(ownForClients?.organisationId)).catch(() => "FREE_TRIAL" as const), "bulk_draft_applications")
+    : false;
   const freshness = getGrantFreshnessStatus(grant);
   const verificationWarning = getGrantVerificationWarning(grant);
   const grantUrlMeta = grant as {
@@ -683,7 +687,7 @@ export default async function GrantDetailPage({
 
         {fitAreas && <FitAreaGrid result={fitAreas} grantId={grant.id} grantName={grant.name} sourceUrl={detailUrl || null} />}
         {profileId && <CustomDocuments grantId={grant.id} funderList={funderDocuments} />}
-        {grantClients && <GrantClientsPanel grantId={grant.id} clients={grantClients} ownOrganisationId={String(ownForClients?.organisationId ?? "")} />}
+        {grantClients && <GrantClientsPanel grantId={grant.id} clients={grantClients} ownOrganisationId={String(ownForClients?.organisationId ?? "")} canBulkStart={canBulkStart} />}
 
         {(fitPreview?.targetSummary || grant.description || grant.objectives) && (
           <GrantSection title="What it funds" defaultOpen>

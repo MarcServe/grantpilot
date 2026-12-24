@@ -6,6 +6,8 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 import { sendEmail } from "@/lib/email";
 import { homeMembership } from "@/lib/account-type";
 import { canAct } from "@/lib/permissions";
+import { getOrganisationPlanKey } from "@/lib/plan-check";
+import { teamSeatCheck } from "@/lib/plan-features";
 import { INVITE_DAYS, inviteLink, newInviteToken, teamInviteEmail, validInviteEmail } from "@/lib/client-invites";
 
 const appUrl = () => process.env.NEXT_PUBLIC_APP_URL ?? "https://www.grantscopilot.com";
@@ -29,6 +31,13 @@ export async function inviteTeammate(email: string, role: "MEMBER" | "ADMIN", in
   const address = email.trim().toLowerCase();
   const { data: already } = await db.from("OrganisationMember").select("id, User!inner(email)").eq("organisationId", scope.orgId).ilike("User.email", address).maybeSingle();
   if (already) return { error: "They're already in your team." };
+  const [plan, { data: members }, { data: pending }] = await Promise.all([
+    getOrganisationPlanKey(scope.orgId),
+    db.from("OrganisationMember").select("role").eq("organisationId", scope.orgId),
+    db.from("TeamInvite").select("email").eq("organisationId", scope.orgId).eq("status", "pending").gt("expiresAt", new Date().toISOString()),
+  ]);
+  const seats = teamSeatCheck(plan, members ?? [], pending ?? [], address);
+  if (!seats.allowed) return { error: seats.message, upgrade: true };
   const { token, tokenHash } = newInviteToken();
   await db.from("TeamInvite").update({ status: "revoked" }).eq("organisationId", scope.orgId).ilike("email", address).eq("status", "pending");
   const { data: invite, error } = await db

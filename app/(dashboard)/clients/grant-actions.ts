@@ -5,6 +5,8 @@ import { getActiveOrg } from "@/lib/auth";
 import { homeMembership } from "@/lib/account-type";
 import { clientsForGrant, planBulkStart, MAX_BULK_START } from "@/lib/grant-clients";
 import { startApplication } from "@/lib/start-application";
+import { getOrganisationPlanKey } from "@/lib/plan-check";
+import { PLAN_CAPABILITY_MESSAGES, planAllows } from "@/lib/plan-features";
 
 /**
  * Start draft applications for several clients on one grant. Never autopilot: each client still
@@ -14,6 +16,9 @@ export async function startDraftApplications(grantId: string, profileIds: string
   const { user } = await getActiveOrg();
   const own = homeMembership(user.memberships);
   if (!own?.organisationId) return { error: "We couldn't find your account." };
+  if (!planAllows(await getOrganisationPlanKey(String(own.organisationId)), "bulk_draft_applications")) {
+    return { error: PLAN_CAPABILITY_MESSAGES.bulk_draft_applications, upgrade: true };
+  }
   const advised = (user.memberships as Array<{ role?: string; organisationId?: string }>).filter((m) => m.role === "ADVISER").map((m) => String(m.organisationId));
   const clients = await clientsForGrant(grantId, String(own.organisationId), advised);
   const plan = planBulkStart(Array.isArray(profileIds) ? profileIds.map(String) : [], clients);
