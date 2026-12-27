@@ -10,7 +10,8 @@ import { Bell } from "lucide-react";
 import { UserNav } from "@/components/layout/user-nav";
 import { DashboardNav } from "@/components/layout/dashboard-nav";
 import { getActiveOrg } from "@/lib/auth";
-import { hasClientsView, isAdviserAccount, homeMembership } from "@/lib/account-type";
+import { canSwitchView, clientsModeFor, homeMembership } from "@/lib/account-type";
+import { readAccountView } from "@/lib/account-view";
 import { ClientContextBar } from "@/components/clients/client-context-bar";
 import { fetchApplicationsNeedingOutcome } from "@/lib/outcome-feedback";
 import { PLAN_LIMITS } from "@/lib/plans";
@@ -40,6 +41,8 @@ async function loadAccountNavData() {
       const name = (adviser ? m.organisation?.profiles?.[0]?.businessName?.trim() : null) || m.organisation?.name?.trim() || "Workspace";
       return { id, name, adviser, active: id === orgId };
     }),
+    // Owners of an adviser account can switch between their clients and their own business.
+    view: canSwitchView(user.memberships) ? await readAccountView(user.memberships) : null,
     profiles: (org.profiles ?? []).map((profile) => ({
       id: profile.id,
       businessName: profile.businessName ?? null,
@@ -57,10 +60,6 @@ async function pendingOutcomeCount(orgId: string): Promise<number> {
   } catch {
     return 0;
   }
-}
-
-function clientsModeFor(memberships: unknown[]): "none" | "clients" | "adviser" {
-  return isAdviserAccount(memberships) ? "adviser" : hasClientsView(memberships) ? "clients" : "none";
 }
 
 /** Whose business is open, when it's a client's: a bar on every page with the way back. */
@@ -91,7 +90,7 @@ async function SidebarNavWithProfileStrength() {
       profileStrength={profileStrength}
       placement="sidebar"
       pendingOutcomes={await pendingOutcomeCount(orgId)}
-      clientsMode={clientsModeFor(user.memberships)}
+      clientsMode={clientsModeFor(user.memberships, await readAccountView(user.memberships))}
     />
   );
 }
@@ -99,7 +98,7 @@ async function SidebarNavWithProfileStrength() {
 /** The phone menu, with the same outcome count as the sidebar. */
 async function HeaderNavWithOutcomeCount() {
   const { orgId, user } = await getActiveOrg();
-  return <DashboardNav profileStrength={0} placement="header" pendingOutcomes={await pendingOutcomeCount(orgId)} clientsMode={clientsModeFor(user.memberships)} />;
+  return <DashboardNav profileStrength={0} placement="header" pendingOutcomes={await pendingOutcomeCount(orgId)} clientsMode={clientsModeFor(user.memberships, await readAccountView(user.memberships))} />;
 }
 
 export default function DashboardLayout({
@@ -226,6 +225,7 @@ async function UserNavWithAccountName({
       activeProfileId={accountNav?.activeProfileId ?? null}
       profileLimit={accountNav?.profileLimit ?? 1}
       workspaces={accountNav?.workspaces ?? []}
+      view={accountNav?.view ?? null}
     />
   );
 }

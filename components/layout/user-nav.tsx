@@ -13,10 +13,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Building2, Check, ChevronDown, LogOut, Plus, User } from "lucide-react";
+import { ArrowLeftRight, Building2, Check, ChevronDown, LogOut, Plus, User } from "lucide-react";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
 import { switchBusinessProfile } from "@/app/(dashboard)/profile/actions";
 import { switchWorkspace } from "@/app/(dashboard)/business-check/client-actions";
+import { switchAccountView } from "@/app/(dashboard)/clients/actions";
 
 /** A workspace the user can work in: their own, or a client's they were invited into as adviser. */
 type UserNavWorkspace = { id: string; name: string; adviser: boolean; active: boolean };
@@ -44,12 +45,15 @@ export function UserNav({
   activeProfileId,
   profileLimit = 1,
   workspaces = [],
+  view = null,
 }: {
   accountName?: string | null;
   profiles?: UserNavProfile[];
   activeProfileId?: string | null;
   profileLimit?: number;
   workspaces?: UserNavWorkspace[];
+  /** Set for owners of an adviser account: which view they're in, to offer the other. */
+  view?: "adviser" | "business" | null;
 }) {
   const router = useRouter();
   const [user, setUser] = useState<SupabaseUser | null>(null);
@@ -108,6 +112,20 @@ export function UserNav({
     });
   }
 
+  function handleSwitchView(next: "adviser" | "business") {
+    if (isSwitching) return;
+    startTransition(async () => {
+      const result = await switchAccountView(next);
+      if ("error" in result && result.error) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success(next === "business" ? "Now viewing your business" : "Now viewing your clients");
+      router.push(("href" in result && result.href) || "/dashboard");
+      router.refresh();
+    });
+  }
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -134,6 +152,20 @@ export function UserNav({
             <p className="text-xs text-muted-foreground">{user.email}</p>
           </div>
         </div>
+        {view ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem disabled={isSwitching} onSelect={() => handleSwitchView(view === "business" ? "adviser" : "business")} className="items-start gap-2">
+              <ArrowLeftRight className="mt-0.5 h-4 w-4 text-blue-600" />
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">{view === "business" ? "Switch to your clients" : "Switch to your business"}</span>
+                <span className="block text-xs text-muted-foreground">
+                  {view === "business" ? "Adviser view: clients, work queue and results" : "Your own grants, matches and applications"}
+                </span>
+              </span>
+            </DropdownMenuItem>
+          </>
+        ) : null}
         {workspaces.length > 1 ? (
           <>
             <DropdownMenuSeparator />

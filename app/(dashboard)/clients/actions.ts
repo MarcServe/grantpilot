@@ -3,7 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { getActiveOrg, setActiveOrgCookie, setActiveProfileCookie } from "@/lib/auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
-import { homeMembership, ownMembership } from "@/lib/account-type";
+import { canSwitchView, homeMembership, ownMembership } from "@/lib/account-type";
+import { cookies } from "next/headers";
+import { ACCOUNT_VIEW_COOKIE } from "@/lib/account-view";
 
 /** Set the account up as an adviser, incubator or partner (AGENCY), or back to a business (FOUNDER). */
 export async function setAccountType(kind: "adviser" | "business", organisationName?: string) {
@@ -26,6 +28,29 @@ export async function setAccountType(kind: "adviser" | "business", organisationN
   if (kind === "business" && ownProfiles[0]?.id) await setActiveProfileCookie(ownProfiles[0].id);
   revalidatePath("/", "layout");
   return { success: true, href: kind === "adviser" ? "/clients" : "/dashboard" };
+}
+
+/**
+ * Switch between the adviser view (your clients) and your own business, without changing the
+ * account: colleagues, clients and your listing stay as they are. Remembered in this browser.
+ */
+export async function switchAccountView(view: "adviser" | "business") {
+  const { user } = await getActiveOrg();
+  if (!canSwitchView(user.memberships)) return { error: "Switching views is for owners of an adviser account with their own business profile." };
+  const home = homeMembership(user.memberships) as { organisationId?: string; organisation?: { profiles?: Array<{ id?: string; isClient?: boolean; createdAt?: string }> } };
+  const jar = await cookies();
+  await setActiveOrgCookie(String(home.organisationId));
+  if (view === "business") {
+    const ownProfile = (home.organisation?.profiles ?? [])
+      .filter((p) => p.isClient !== true)
+      .sort((a, b) => String(a.createdAt ?? "").localeCompare(String(b.createdAt ?? "")))[0];
+    if (ownProfile?.id) await setActiveProfileCookie(ownProfile.id);
+    jar.set(ACCOUNT_VIEW_COOKIE, "business", { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 24 * 365 });
+  } else {
+    jar.delete(ACCOUNT_VIEW_COOKIE);
+  }
+  revalidatePath("/", "layout");
+  return { success: true, href: view === "business" ? "/dashboard" : "/clients" };
 }
 
 /** The adviser's own account and the client organisations they advise, for checks below. */

@@ -5,6 +5,7 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 import { getActiveOrg } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { isAdviserAccount } from "@/lib/account-type";
+import { readAccountView } from "@/lib/account-view";
 import { EMPTY_TOP_MATCHES, loadTopMatches } from "@/lib/top-matches";
 import { grantDeadlineDisplay } from "@/lib/grant-deadline-display";
 import { applicationNeedsOutcomeReminder } from "@/lib/outcome-feedback";
@@ -82,7 +83,8 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
   // client's workspace, or asked for its own business dashboard (?own=1).
   const own = (await searchParams)?.own === "1";
   const activeIsClient = (org.profiles?.[0] as { isClient?: unknown } | undefined)?.isClient === true;
-  if (!own && role !== "ADVISER" && !activeIsClient && isAdviserAccount(user.memberships)) redirect("/clients");
+  const businessView = (await readAccountView(user.memberships)) === "business";
+  if (!own && !businessView && role !== "ADVISER" && !activeIsClient && isAdviserAccount(user.memberships)) redirect("/clients");
   const rawUser = user as Record<string, unknown> | undefined;
   const supabase = getSupabaseAdmin();
   const profile = org.profiles?.[0];
