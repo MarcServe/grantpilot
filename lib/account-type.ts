@@ -34,3 +34,27 @@ export function hasClientsView(memberships: unknown[]): boolean {
   if (list.some((m) => m.role === "ADVISER")) return true;
   return Boolean(homeMembership(list)?.organisation?.profiles?.some((profile) => profile.isClient === true));
 }
+
+/** Which side of an adviser account the user is looking at: their clients, or their own business. */
+export type AccountView = "adviser" | "business";
+
+/**
+ * Whether the user can switch between the adviser view and their own business: they own an adviser
+ * account that also holds their own (non-client) business profile.
+ */
+export function canSwitchView(memberships: unknown[]): boolean {
+  const home = homeMembership(memberships);
+  if (!home || home.role !== "OWNER" || String(home.organisation?.type ?? "").toUpperCase() !== "AGENCY") return false;
+  return Boolean(home.organisation?.profiles?.some((profile) => profile.isClient !== true));
+}
+
+/** The view in force: the business view only applies where the user can switch. */
+export function effectiveView(memberships: unknown[], requested: string | null | undefined): AccountView {
+  return requested === "business" && canSwitchView(memberships) ? "business" : "adviser";
+}
+
+/** The menu for the view: adviser-first, or the business menu with Clients second. */
+export function clientsModeFor(memberships: unknown[], view: AccountView = "adviser"): "none" | "clients" | "adviser" {
+  if (isAdviserAccount(memberships)) return view === "business" ? "clients" : "adviser";
+  return hasClientsView(memberships) ? "clients" : "none";
+}
