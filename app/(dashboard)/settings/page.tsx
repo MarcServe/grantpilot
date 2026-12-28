@@ -48,10 +48,10 @@ export default async function SettingsPage() {
     since: row.createdAt,
     email: (Array.isArray(row.User) ? row.User[0]?.email : row.User?.email) ?? "An adviser",
   }));
-  // Partner branding: owners and admins only, and hidden until migration 082 adds the columns.
-  const brand = canAct(role, "manage_people") ? await loadPartnerBrand(orgId) : null;
-  // Adviser listing: adviser, incubator and partner accounts only, hidden until migration 083 runs.
   const isAgency = String((org as { type?: string }).type ?? "").toUpperCase() === "AGENCY";
+  // Partner branding: adviser, incubator and partner accounts, owners and admins only, hidden until migration 082 adds the columns.
+  const brand = isAgency && canAct(role, "manage_people") ? await loadPartnerBrand(orgId) : null;
+  // Adviser listing: adviser, incubator and partner accounts only, hidden until migration 083 runs.
   const listing = isAgency && canAct(role, "manage_people") ? await loadOwnListing(orgId) : null;
   const userRow = user as {
     email?: string | null;

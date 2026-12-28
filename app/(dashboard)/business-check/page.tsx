@@ -10,13 +10,16 @@ import { PrintButton } from "@/components/business-check/print-button";
 import { ProfileFillPanel } from "@/components/business-check/profile-fill-panel";
 import { profileUpdatesFromCheck } from "@/lib/business-check/profile-fill";
 import { getSupabaseAdmin } from "@/lib/supabase";
+import { hasClientsView } from "@/lib/account-type";
 
 export const metadata: Metadata = { title: "Business check | GrantsCopilot" };
 export const dynamic = "force-dynamic";
 
 /** "Before you apply": what public records say about the business, rated, with what to fix. */
 export default async function BusinessCheckPage() {
-  const { orgId, profile } = await getActiveOrg();
+  const { orgId, profile, user } = await getActiveOrg();
+  // Client checks are for adviser accounts and people with clients; regular businesses don't see the link.
+  const showClientChecks = hasClientsView(user.memberships);
   const profileId = (profile as { id?: string } | null)?.id ?? undefined;
   const companyNumber = normaliseCompanyNumber(String((profile as { registrationNumber?: string | null } | null)?.registrationNumber ?? ""));
   const check = profileId ? await latestCheck(orgId, { profileId, audience: "self" }) : null;
@@ -44,17 +47,19 @@ export default async function BusinessCheckPage() {
         </div>
       </header>
 
-      <Link
-        data-print-hidden
-        href="/business-check/clients"
-        className="flex items-center justify-between gap-3 rounded-2xl border border-dashed bg-card px-4 py-3 text-sm transition-colors hover:border-blue-300"
-      >
-        <span>
-          <span className="font-semibold text-[#071a3a]">Adviser, accelerator or partner?</span>{" "}
-          <span className="text-muted-foreground">Check a client’s company before you meet them.</span>
-        </span>
-        <span className="shrink-0 font-semibold text-blue-700">Client checks →</span>
-      </Link>
+      {showClientChecks && (
+        <Link
+          data-print-hidden
+          href="/business-check/clients"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-dashed bg-card px-4 py-3 text-sm transition-colors hover:border-blue-300"
+        >
+          <span>
+            <span className="font-semibold text-[#071a3a]">Adviser, accelerator or partner?</span>{" "}
+            <span className="text-muted-foreground">Check a client’s company before you meet them.</span>
+          </span>
+          <span className="shrink-0 font-semibold text-blue-700">Client checks →</span>
+        </Link>
+      )}
 
       {check && fillPlan && (fillPlan.fill.length > 0 || fillPlan.differs.length > 0) && (
         <ProfileFillPanel checkId={check.id} fill={fillPlan.fill} differs={fillPlan.differs} />
