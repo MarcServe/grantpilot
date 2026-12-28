@@ -1,12 +1,13 @@
-# Fly app for grantpilot-worker. Used when deploying from repo root (e.g. GitHub → Fly).
-# Build uses Dockerfile.worker so the worker subdirectory is built correctly.
-# To deploy from CLI from the worker dir: cd grantpilot-worker && fly deploy
+# fly.toml app configuration file generated for grantpilot on 2026-12-28T05:47:55Z
+#
+# See https://docs.fly.io/reference/configuration for information about how to use this file.
+#
 
-app = 'grantpilot-1ak4uw'
+app = 'grantpilot'
 primary_region = 'lhr'
 
 [build]
-  dockerfile = "Dockerfile.worker"
+  dockerfile = 'Dockerfile.worker'
 
 [http_service]
   internal_port = 8080
