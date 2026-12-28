@@ -5,6 +5,7 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 import { hashInviteToken, isInviteUsable, sameEmail } from "@/lib/client-invites";
 import { BrandMark } from "@/components/brand/brand-mark";
 import { AcceptTeamInviteButton } from "./accept-button";
+import { SignOutAndReturnButton } from "./sign-out-button";
 
 export const metadata: Metadata = { title: "Join your team | GrantsCopilot", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -54,9 +55,12 @@ export default async function TeamInvitePage({ searchParams }: { searchParams: P
             <Link href={`/sign-in?redirect=${encodeURIComponent(here)}`} className="inline-flex min-h-11 items-center rounded-lg border px-5 text-sm font-semibold hover:bg-slate-50">I already have one</Link>
           </div>
         ) : !sameEmail(String(user.email ?? ""), invite.email) ? (
-          <p className="text-sm text-[#071a3a]">
-            This invite was sent to <strong>{invite.email}</strong>, but you’re signed in as <strong>{String(user.email ?? "")}</strong>. Sign out, then sign in with the invited email.
-          </p>
+          <div>
+            <p className="text-sm text-[#071a3a]">
+              This invite was sent to <strong>{invite.email}</strong>, but you’re signed in as <strong>{String(user.email ?? "")}</strong>. Sign out, then sign in with the invited email.
+            </p>
+            <SignOutAndReturnButton returnTo={here} />
+          </div>
         ) : (
           <AcceptTeamInviteButton token={token} />
         )}

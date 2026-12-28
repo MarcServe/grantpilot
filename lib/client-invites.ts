@@ -76,9 +76,16 @@ export function isInviteUsable(invite: { status?: string | null; expiresAt?: str
 
 /** A colleague invited into an adviser account, exactly as they will receive it. */
 export function teamInviteEmail(input: { inviterName: string; organisationName: string; role: "MEMBER" | "ADMIN"; link: string }): { subject: string; text: string; html: string } {
-  const subject = `${input.inviterName} invited you to ${input.organisationName} on GrantsCopilot`;
+  const inviter = input.inviterName.trim();
+  const team = input.organisationName.trim();
+  // When the inviter's name is just the organisation's name, "Biz Boosters invited you to Biz Boosters" reads oddly.
+  const namedInviter = inviter && inviter.toLowerCase() !== team.toLowerCase() ? inviter : "";
+  const asRole = input.role === "ADMIN" ? "an admin" : "a team member";
+  const subject = namedInviter ? `${namedInviter} invited you to join ${team} on GrantsCopilot` : `You’re invited to join ${team} on GrantsCopilot`;
   const paragraphs = [
-    `${input.inviterName} has invited you to join ${input.organisationName} on GrantsCopilot as ${input.role === "ADMIN" ? "an admin" : "a team member"}.`,
+    namedInviter
+      ? `${namedInviter} has invited you to join ${team} on GrantsCopilot as ${asRole}.`
+      : `You’ve been invited to join ${team} on GrantsCopilot as ${asRole}.`,
     "You’ll see the team’s clients, their best grants, deadlines and applications, and can prepare applications with them.",
     `This link works for ${INVITE_DAYS} days.`,
   ];
