@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Briefcase } from "lucide-react";
+import { redirect } from "next/navigation";
 import { getActiveOrg } from "@/lib/auth";
+import { hasClientsView } from "@/lib/account-type";
 import { listChecks } from "@/lib/business-check/store";
 import { clientProfileIdsByCompany } from "@/lib/client-profiles";
 import { OpenWorkspaceButton } from "@/components/business-check/open-workspace-button";
@@ -16,6 +18,8 @@ export const dynamic = "force-dynamic";
  */
 export default async function ClientChecksPage() {
   const { orgId, user } = await getActiveOrg();
+  // Only adviser accounts and people with clients; a regular business goes back to its own check.
+  if (!hasClientsView(user.memberships)) redirect("/business-check");
   // Clients who accepted an invite: their own workspaces, which this user advises.
   const clientWorkspaces = user.memberships
     .filter((m) => (m as { role?: string }).role === "ADVISER")
