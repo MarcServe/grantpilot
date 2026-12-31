@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { bookingLinkOrNull } from "@/lib/booking-links";
 import type { LucideIcon } from "lucide-react";
 import type { BlockerCounts } from "@/lib/blocker-counts";
 
@@ -137,9 +136,7 @@ export function ProofAside({ tiles, label, cardLink }: { tiles: MiniProof[]; lab
   );
 }
 
-/**
- * GrantsCopilot's own booking or meeting link (Calendly, Google Calendar, Microsoft Bookings, Teams, Zoom…),
- * from NEXT_PUBLIC_BOOKING_URL. Empty when unset or not an accepted link; the risk page then shows its call form.
- */
-export const BOOKING_URL = bookingLinkOrNull(process.env.NEXT_PUBLIC_BOOKING_URL)?.url ?? "";
-export const BOOK_CALL_HREF = BOOKING_URL || "/reduce-risk#book-call";
+/** Where "Book a call" goes: GrantsCopilot's own link (lib/site-settings.ts), or the call form on the risk page. */
+export function bookCallHref(bookingUrl: string): string {
+  return bookingUrl || "/reduce-risk#book-call";
+}

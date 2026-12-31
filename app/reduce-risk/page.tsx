@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import { BadgeCheck, FileCheck2, Landmark, ShieldCheck } from "lucide-react";
 import { MarketingShell } from "@/components/marketing/marketing-shell";
 import { BookCallForm } from "@/components/marketing/book-call-form";
-import { BOOKING_URL, HowWeCount, JourneySteps, PageHero, ProofAside, formatCount as n, type MiniProof } from "@/components/marketing/blocker-page-parts";
+import { HowWeCount, JourneySteps, PageHero, ProofAside, formatCount as n, type MiniProof } from "@/components/marketing/blocker-page-parts";
 import { getBlockerCounts, type BlockerCounts } from "@/lib/blocker-counts";
+import { getSiteBookingUrl } from "@/lib/site-settings";
 
 export const metadata: Metadata = {
   title: "Funding with no personal risk | GrantsCopilot",
@@ -29,7 +30,7 @@ async function loadCounts(): Promise<BlockerCounts | null> {
 }
 
 export default async function ReduceRiskPage() {
-  const counts = await loadCounts();
+  const [counts, bookingUrl] = await Promise.all([loadCounts(), getSiteBookingUrl()]);
 
   // Proof under the card: no guarantee, and the fewest forms ("Time to apply" under 2 hours).
   const tiles: MiniProof[] = counts
@@ -58,7 +59,7 @@ export default async function ReduceRiskPage() {
         aside={<ProofAside label="Low-risk funding open now" tiles={tiles} cardLink={{ href: "/find-funding", text: "See my low-risk options" }} />}
       >
         <div id="book-call" className="scroll-mt-6">
-          <BookCallForm bookingUrl={BOOKING_URL} />
+          <BookCallForm bookingUrl={bookingUrl} />
         </div>
       </PageHero>
 
