@@ -5,6 +5,7 @@ import { buildEmailHtml, buildWhatsAppMessage } from "./notification-templates";
 import { organisationAllowsCapability } from "./plan-check";
 import { buildDigestWhatsAppTemplateVariables } from "./whatsapp-digest-template";
 import { resolveWhatsAppTemplateForType } from "./whatsapp-template-config";
+import { appBaseUrl } from "@/lib/app-url";
 
 interface NotifyUser {
   id: string;
@@ -217,7 +218,7 @@ export async function notifyUser(
   payload: NotificationPayload,
   options?: NotifyOptions
 ): Promise<void> {
-  const appUrl = payload.appUrl ?? process.env.NEXT_PUBLIC_APP_URL ?? "https://grantpilot.co.uk";
+  const appUrl = payload.appUrl?.trim().replace(/\/+$/, "") || appBaseUrl();
 
   const supabase = getSupabaseAdmin();
 

@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 
 function originFromRequest(request: Request): string {
   const url = new URL(request.url);
-  const configured = process.env.NEXT_PUBLIC_APP_URL ?? process.env.APP_URL;
+  const configured = (process.env.NEXT_PUBLIC_APP_URL ?? process.env.APP_URL)?.trim();
   return configured?.trim() || url.origin;
 }
 

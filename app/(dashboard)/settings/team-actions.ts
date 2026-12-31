@@ -9,8 +9,9 @@ import { canAct } from "@/lib/permissions";
 import { getOrganisationPlanKey } from "@/lib/plan-check";
 import { teamSeatCheck } from "@/lib/plan-features";
 import { INVITE_DAYS, inviteLink, newInviteToken, teamInviteEmail, validInviteEmail } from "@/lib/client-invites";
+import { appBaseUrl } from "@/lib/app-url";
 
-const appUrl = () => process.env.NEXT_PUBLIC_APP_URL ?? "https://www.grantscopilot.com";
+const appUrl = () => appBaseUrl();
 
 /** The adviser account the user runs (owner or admin), or why they can't manage its team. */
 async function teamScope(action: "manage_team" | "assign_clients") {

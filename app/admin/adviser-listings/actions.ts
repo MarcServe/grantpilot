@@ -6,6 +6,7 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 import { sendEmail } from "@/lib/email";
 import { cleanBrandName } from "@/lib/partner-branding";
 import { listingDecisionEmail } from "@/lib/adviser-specialisms";
+import { appBaseUrl } from "@/lib/app-url";
 
 /** Approve, decline or take down an adviser listing. Emails the adviser account's owners. */
 export async function decideAdviserListing(organisationId: string, decision: "approved" | "rejected", reason?: string): Promise<{ error?: string; emailed?: number }> {
@@ -31,7 +32,7 @@ export async function decideAdviserListing(organisationId: string, decision: "ap
     ),
   ];
   const name = cleanBrandName((org as { brandName?: string }).brandName) ?? cleanBrandName((org as { name?: string }).name) ?? "your organisation";
-  const email = listingDecisionEmail({ decision, adviserName: name, reason: reason ?? null, appUrl: process.env.NEXT_PUBLIC_APP_URL ?? "https://www.grantscopilot.com" });
+  const email = listingDecisionEmail({ decision, adviserName: name, reason: reason ?? null, appUrl: appBaseUrl() });
   let emailed = 0;
   for (const to of emails) {
     const sent = await sendEmail(to, email.subject, email.html).catch(() => ({ success: false }));

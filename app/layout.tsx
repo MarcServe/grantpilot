@@ -5,8 +5,9 @@ import { Analytics } from "@vercel/analytics/next";
 import { Providers } from "@/components/providers";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
+import { appBaseUrl } from "@/lib/app-url";
 
-const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://www.grantscopilot.com";
+const appUrl = appBaseUrl();
 const title = "GrantsCopilot — AI-Powered Grant Discovery & Preparation";
 const description =
   "Find fresh grants, check eligibility against your company DNA, and prepare funder-ready documents and application tasks.";

@@ -172,9 +172,10 @@ export async function getOnboardingMatches(): Promise<{ matches: OnboardingMatch
 }
 
 /** Short on time: start "one and done" for the active business (used when no DNA changes were saved). */
-export async function requestOneAndDone(): Promise<{ ok: boolean }> {
+export async function requestOneAndDone(shownGrantIds: string[] = []): Promise<{ ok: boolean }> {
   const { orgId, user, profile } = await getActiveOrg();
   if (!profile?.id || !user?.id) return { ok: false };
-  await startOneAndDone({ orgId, profileId: String(profile.id), userId: String(user.id) });
+  const grantIds = shownGrantIds.map(String).filter((id) => id.length > 0 && id.length <= 100).slice(0, 3);
+  await startOneAndDone({ orgId, profileId: String(profile.id), userId: String(user.id), grantIds });
   return { ok: true };
 }

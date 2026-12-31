@@ -21,8 +21,16 @@ export function preparationCount(picks: number, remainingPreps: number): number 
   return Math.max(0, Math.min(picks, ONE_AND_DONE_MAX, allowance));
 }
 
+/**
+ * Sent with each standard question. The drafting prompt already forbids invented costs, but a
+ * real run still produced "Software Development (£40,000)" and "at least 15%", so each question
+ * repeats it.
+ */
+export const NO_INVENTED_FIGURES =
+  "Use only facts from the Business DNA and the grant's details. Never invent costs, amounts, percentages, targets, dates, partners or results: write [TO CONFIRM: what's needed] instead, for example [TO CONFIRM: software development cost]. Describe the project as proposed, not as done.";
+
 /** Used when a grant's published questions haven't been read yet: what almost every UK grant form asks. */
-export const STANDARD_GRANT_QUESTIONS: Array<{ question: string; wordLimit?: number }> = [
+export const STANDARD_GRANT_QUESTIONS: Array<{ question: string; wordLimit?: number; guidance?: string }> = [
   { question: "Describe your business and the project you want funding for.", wordLimit: 300 },
   { question: "What problem or need does the project address, and how do you know it exists?", wordLimit: 250 },
   { question: "What will the funding pay for, and roughly how much will each part cost?", wordLimit: 250 },
@@ -33,9 +41,10 @@ export const STANDARD_GRANT_QUESTIONS: Array<{ question: string; wordLimit?: num
 /** At most this many questions are drafted per grant, to keep each run quick and affordable. */
 export const MAX_QUESTIONS_PER_GRANT = 6;
 
-export function questionsToDraft(published: Array<{ question: string; wordLimit?: number }>): Array<{ question: string; wordLimit?: number }> {
+export function questionsToDraft(published: Array<{ question: string; wordLimit?: number }>): Array<{ question: string; wordLimit?: number; guidance?: string }> {
   const usable = published.filter((q) => q.question.trim().length > 0);
-  return (usable.length > 0 ? usable : STANDARD_GRANT_QUESTIONS).slice(0, MAX_QUESTIONS_PER_GRANT);
+  const chosen = usable.length > 0 ? usable : STANDARD_GRANT_QUESTIONS;
+  return chosen.slice(0, MAX_QUESTIONS_PER_GRANT).map((q) => ({ ...q, guidance: NO_INVENTED_FIGURES }));
 }
 
 export type ReadyGrant = {
@@ -79,7 +88,7 @@ function checkLines(fit: ReadyGrant["fitChecks"]): string[] {
 
 /** The "your applications are ready" email: per grant, the checks, the drafts and the funder's link. */
 export function oneAndDoneEmail(input: ReadyEmailInput): { subject: string; html: string; text: string } {
-  const base = input.appUrl.replace(/\/+$/, "");
+  const base = input.appUrl.trim().replace(/\/+$/, "");
   const drafted = input.grants.filter((g) => g.drafted).length;
   const who = input.businessName?.trim() || "your business";
   const subject =

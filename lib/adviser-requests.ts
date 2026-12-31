@@ -2,6 +2,7 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 import { cleanBrandName, safeLogoUrl } from "@/lib/partner-branding";
 import { sendEmail } from "@/lib/email";
 import { dueForReminder, dueToExpire, newRequestEmail, requestOutcomeEmail, shownStatus, type RequestStatus } from "@/lib/adviser-request-rules";
+import { appBaseUrl } from "@/lib/app-url";
 
 export * from "@/lib/adviser-request-rules";
 
@@ -183,7 +184,7 @@ export async function loadAdviserInbox(adviserOrganisationId: string, now = Date
  */
 export async function sweepAdviserRequests(now = Date.now()): Promise<{ supported: boolean; reminded: number; expired: number }> {
   const db = getSupabaseAdmin();
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://www.grantscopilot.com";
+  const appUrl = appBaseUrl();
   const nowIso = new Date(now).toISOString();
   const { data, error } = await db
     .from("AdviserRequest")
