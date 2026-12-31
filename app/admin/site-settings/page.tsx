@@ -1,15 +1,16 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { isAdmin } from "@/lib/admin-auth";
-import { loadSiteBookingSetting } from "@/lib/site-settings";
+import { loadCallNotifySetting, loadSiteBookingSetting } from "@/lib/site-settings";
 import { SiteBookingLinkForm } from "@/components/admin/site-booking-link-form";
+import { CallNotifyForm } from "@/components/admin/call-notify-form";
 
 export const dynamic = "force-dynamic";
 
 /** Settings for GrantsCopilot as a whole. */
 export default async function SiteSettingsPage() {
   if (!(await isAdmin())) redirect("/dashboard");
-  const booking = await loadSiteBookingSetting();
+  const [booking, notify] = await Promise.all([loadSiteBookingSetting(), loadCallNotifySetting().catch(() => "")]);
 
   return (
     <main className="mx-auto max-w-3xl space-y-5 p-6">
@@ -37,6 +38,17 @@ export default async function SiteSettingsPage() {
         )}
         {booking.updatedAt && <p className="text-xs text-muted-foreground">Last changed {new Date(booking.updatedAt).toLocaleString("en-GB")}</p>}
       </section>
+
+      {booking.supported && (
+        <section className="space-y-3 rounded-xl border bg-white p-5">
+          <h2 className="text-lg font-bold">Book a call heads-ups</h2>
+          <p className="text-sm text-muted-foreground">
+            When a visitor presses &ldquo;Book my call&rdquo;, the team address ({process.env.ENQUIRY_EMAIL ?? "contact@bizboosters.co.uk"}) gets an email with their website before
+            the booking page opens. Add the default adviser here so they get it too. The booking itself arrives from the booking tool.
+          </p>
+          <CallNotifyForm initial={notify} />
+        </section>
+      )}
     </main>
   );
 }
