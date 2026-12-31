@@ -9,7 +9,7 @@ import { getActiveOrg } from "@/lib/auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { analyseWebsite } from "@/lib/website-intelligence";
 import { syncGrantMemoryFromProfile } from "@/lib/grant-memory";
-import { requestEligibilityRefresh, requestProfileEligibilityBackfill } from "@/lib/eligibility-refresh-trigger";
+import { requestEligibilityRefresh, requestProfileEligibilityBackfill, startOneAndDone } from "@/lib/eligibility-refresh-trigger";
 import { generateAndStoreProfileEmbedding } from "@/lib/embeddings";
 import { planAllowsForOrg, PLAN_CAPABILITY_MESSAGES } from "@/lib/plan-features";
 
@@ -42,6 +42,8 @@ type ProfileDnaField = keyof typeof PROFILE_DNA_FIELDS;
 
 const applySchema = z.object({
   updates: z.record(z.string(), z.string().min(1)).default({}),
+  /** Started from Short on time: score quietly, then the one-and-done job prepares and emails. */
+  oneAndDone: z.boolean().optional(),
   profileId: z.string().optional(),
   websiteVersion: z.string().optional(),
   expectedValues: z.record(z.string(), z.string()).optional(),
@@ -236,7 +238,7 @@ ${DNA_MERGE_INSTRUCTION}`,
 
 export async function PATCH(req: Request): Promise<NextResponse> {
   try {
-    const { orgId, org, profile: activeProfile } = await getActiveOrg();
+    const { orgId, org, user, profile: activeProfile } = await getActiveOrg();
     if (!planAllowsForOrg(org, "website_intelligence_refresh")) {
       return NextResponse.json(
         { error: PLAN_CAPABILITY_MESSAGES.website_intelligence_refresh, code: "FEATURE_FORBIDDEN" },
@@ -289,9 +291,11 @@ export async function PATCH(req: Request): Promise<NextResponse> {
     await recalcCompletionScore(profile.id as string);
     await syncGrantMemoryFromProfile(profile.id as string, orgId).catch(() => {});
     generateAndStoreProfileEmbedding(profile.id as string).catch(() => {});
+    const oneAndDone = parsed.data.oneAndDone === true;
     const refresh = await Promise.allSettled([
-      requestEligibilityRefresh(orgId, "profile.company_dna.applied"),
+      requestEligibilityRefresh(orgId, "profile.company_dna.applied", oneAndDone ? { sendNotifications: false } : {}),
       requestProfileEligibilityBackfill(orgId, profile.id as string, "profile.company_dna.applied"),
+      ...(oneAndDone ? [startOneAndDone({ orgId, profileId: profile.id as string, userId: String(user.id ?? "") })] : []),
     ]);
     revalidatePath("/profile"); revalidatePath("/dashboard"); revalidatePath("/grants/eligible");
 

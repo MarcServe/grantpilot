@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, CheckCircle2, CircleHelp, Clock, Link2, Loader2, Banknote, Sparkles, Timer, XCircle } from "lucide-react";
-import { getOnboardingMatches, saveOnboardingBusinessName, saveOnboardingTerms, saveOnboardingWebsite, type OnboardingMatch } from "@/app/(dashboard)/onboarding/actions";
+import { getOnboardingMatches, requestOneAndDone, saveOnboardingBusinessName, saveOnboardingTerms, saveOnboardingWebsite, type OnboardingMatch } from "@/app/(dashboard)/onboarding/actions";
 
 const START_KEY = "grantscopilot.start";
 const LOCATIONS = ["United Kingdom", "Ireland", "European Union", "United States", "Canada", "Australia", "Nigeria", "Other"];
@@ -25,7 +25,8 @@ const GUEST_STEPS: Step[] = [
   { title: "Free account", stages: [] },
 ];
 
-type Draft = { website?: string; location?: string; dna?: { businessName?: string; description?: string; sector?: string } };
+/** flow "one-and-done": started on Short on time, so the DNA is saved without a review step and the top applications are prepared. */
+type Draft = { website?: string; location?: string; flow?: "one-and-done"; dna?: { businessName?: string; description?: string; sector?: string } };
 const DNA_LABEL: Record<string, string> = { businessName: "Business name", description: "Business description", sector: "Sector" };
 const SIGN_UP = "/sign-up?redirect=%2Fonboarding";
 
@@ -107,6 +108,9 @@ export function StartWizard({ existingWebsite, guest = false }: { existingWebsit
   const [terms, setTerms] = useState({ amount: "", neededBy: "", guarantee: "", upfront: "" });
   const [guestReasons, setGuestReasons] = useState<Record<string, string>>({});
   const started = useRef(false);
+  // Short on time: save the DNA as soon as it's ready, then prepare the top applications in the background.
+  const [oneAndDone, setOneAndDone] = useState(false);
+  const autoSaved = useRef(false);
 
   /** Visitor flow: read the site and match in one call. Nothing is saved on our side. */
   const guestSearch = useCallback(
@@ -141,7 +145,8 @@ export function StartWizard({ existingWebsite, guest = false }: { existingWebsit
         }
         try {
           // Kept in this browser only, and applied to the account after sign-up.
-          window.localStorage.setItem(START_KEY, JSON.stringify({ website: site, location: place, dna: data.business } satisfies Draft));
+          const previous = JSON.parse(window.localStorage.getItem(START_KEY) ?? "null") as Draft | null;
+          window.localStorage.setItem(START_KEY, JSON.stringify({ website: site, location: place, dna: data.business, ...(previous?.flow ? { flow: previous.flow } : {}) } satisfies Draft));
         } catch {
           // Browser storage is optional.
         }
@@ -240,6 +245,8 @@ export function StartWizard({ existingWebsite, guest = false }: { existingWebsit
       stored = null;
     }
     const draft = stored?.dna;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the visitor's stored start
+    if (stored?.flow === "one-and-done") setOneAndDone(true);
     if (!guest && draft?.description?.trim()) {
       // Sign-up has just finished: attach what the visitor generated to their new account.
       const place = stored?.location && LOCATIONS.includes(stored.location) ? stored.location : "United Kingdom";
@@ -247,7 +254,6 @@ export function StartWizard({ existingWebsite, guest = false }: { existingWebsit
       const fields = (["businessName", "description", "sector"] as const)
         .filter((field) => draft[field]?.trim())
         .map((field) => ({ field, label: DNA_LABEL[field], value: String(draft[field]).trim() }));
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- one-off handoff from the visitor wizard
       setWebsite(site);
       setLocation(place);
       setSuggestions(fields);
@@ -340,7 +346,7 @@ export function StartWizard({ existingWebsite, guest = false }: { existingWebsit
         const response = await fetch("/api/profile/company-dna", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ profileId, updates, websiteVersion }),
+          body: JSON.stringify({ profileId, updates, websiteVersion, ...(oneAndDone ? { oneAndDone: true } : {}) }),
         });
         if (!response.ok) {
           const data = (await response.json().catch(() => ({}))) as { error?: string };
@@ -354,6 +360,8 @@ export function StartWizard({ existingWebsite, guest = false }: { existingWebsit
         return;
       }
     }
+    // Nothing changed in the DNA, so the save above didn't start the preparation: start it here.
+    if (oneAndDone && Object.keys(updates).length === 0) await requestOneAndDone().catch(() => null);
     try {
       window.localStorage.removeItem(START_KEY);
     } catch {
@@ -362,6 +370,14 @@ export function StartWizard({ existingWebsite, guest = false }: { existingWebsit
     setSaving(false);
     setStage("matching");
   }
+
+  // Short on time: no review step. Save as soon as the Business DNA is ready; it can be checked later.
+  useEffect(() => {
+    if (guest || !oneAndDone || stage !== "review" || !profileId || saving || autoSaved.current || manual) return;
+    autoSaved.current = true;
+    // After this render, so the save's own state updates don't run inside the effect.
+    setTimeout(() => void saveDna(), 0);
+  });
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-5">
@@ -646,14 +662,34 @@ export function StartWizard({ existingWebsite, guest = false }: { existingWebsit
             href={SIGN_UP}
             className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#2167e8] px-5 text-sm font-bold text-white hover:bg-[#1a56c9]"
           >
-            Create my free account <ArrowRight className="h-5 w-5" aria-hidden="true" />
+            {oneAndDone ? "Create my free account and prepare these" : "Create my free account"} <ArrowRight className="h-5 w-5" aria-hidden="true" />
           </Link>
-          <p className="mt-3 text-center text-xs text-muted-foreground">Your website and business details carry over. Nothing to type again.</p>
+          <p className="mt-3 text-center text-xs text-muted-foreground">
+            {oneAndDone
+              ? "That's the last thing you do. We check each grant, draft your answers and email you the funder's link to start."
+              : "Your website and business details carry over. Nothing to type again."}
+          </p>
           <p className="mt-2 text-center text-sm text-[#243a5a]">
             Already have an account?{" "}
             <Link href="/sign-in?redirect=%2Fonboarding" className="inline-flex min-h-11 items-center font-bold text-[#2167e8] hover:underline">
               Log in
             </Link>
+          </p>
+        </section>
+      )}
+
+      {stage === "done" && !guest && oneAndDone && (
+        <section role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-950 sm:p-6">
+          <h2 className="flex items-center gap-2 text-lg font-bold">
+            <Sparkles className="h-5 w-5" aria-hidden="true" /> We&apos;re preparing your applications
+          </h2>
+          <p className="mt-1 text-sm">
+            We&apos;re checking each of your top matches and drafting the answers. In about 15 minutes we&apos;ll email you the drafts and the funder&apos;s own link
+            to start each application. You don&apos;t need to stay on this page.
+          </p>
+          <p className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm font-bold">
+            <Link href="/profile" className="text-emerald-900 underline">Check your Business DNA</Link>
+            <Link href="/grant-assistant" className="text-emerald-900 underline">Ask the Grant Question Assistant</Link>
           </p>
         </section>
       )}

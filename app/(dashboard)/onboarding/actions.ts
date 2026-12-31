@@ -10,6 +10,7 @@ import { loadTopMatches } from "@/lib/top-matches";
 import { formatGrantFundingValue } from "@/lib/grant-value";
 import { grantDeadlineDisplay } from "@/lib/grant-deadline-display";
 import type { TopPickKind } from "@/lib/fit-checks";
+import { startOneAndDone } from "@/lib/eligibility-refresh-trigger";
 
 const FUNDER_LOCATION_BY_COUNTRY: Record<string, string> = {
   "United Kingdom": "UK",
@@ -168,4 +169,12 @@ export async function getOnboardingMatches(): Promise<{ matches: OnboardingMatch
       };
     }),
   };
+}
+
+/** Short on time: start "one and done" for the active business (used when no DNA changes were saved). */
+export async function requestOneAndDone(): Promise<{ ok: boolean }> {
+  const { orgId, user, profile } = await getActiveOrg();
+  if (!profile?.id || !user?.id) return { ok: false };
+  await startOneAndDone({ orgId, profileId: String(profile.id), userId: String(user.id) });
+  return { ok: true };
 }

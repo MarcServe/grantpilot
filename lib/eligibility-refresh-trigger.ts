@@ -7,7 +7,8 @@ import { inngest } from "@/inngest/client";
  */
 export async function requestEligibilityRefresh(
   orgId: string | null | undefined,
-  source: string
+  source: string,
+  options: { sendNotifications?: boolean } = {}
 ): Promise<void> {
   try {
     const id = orgId?.trim();
@@ -15,7 +16,7 @@ export async function requestEligibilityRefresh(
       clearEligibleMatchCaches();
       await inngest.send({
         name: "eligibility/refresh.requested",
-        data: { orgId: id, source },
+        data: { orgId: id, source, ...(options.sendNotifications === false ? { sendNotifications: false } : {}) },
       });
       return;
     }
@@ -53,5 +54,18 @@ export async function requestProfileEligibilityBackfill(
     });
   } catch (e) {
     console.error("[eligibility-profile-backfill-trigger]", source, e);
+  }
+}
+
+/**
+ * Start "one and done" for a business: score, pick the top grants, draft the answers and email
+ * the funder links (inngest/one-and-done.ts). Run at most once a day per business.
+ */
+export async function startOneAndDone(input: { orgId: string; profileId: string; userId: string }): Promise<void> {
+  try {
+    clearEligibleMatchCaches();
+    await inngest.send({ name: "one-and-done/requested", data: input });
+  } catch (e) {
+    console.error("[one-and-done-trigger]", e);
   }
 }
