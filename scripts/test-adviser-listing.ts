@@ -68,7 +68,7 @@ const bio = "We help manufacturers win Innovate UK and Made Smarter funding, sta
 
 // Ranking advisers for a grant
 {
-  const card = (name: string, specialisms: string[], regions: string[]): AdviserCard => ({ organisationId: name, name, logoUrl: null, bio, specialisms: specialisms as AdviserCard["specialisms"], regions: regions as AdviserCard["regions"] });
+  const card = (name: string, specialisms: string[], regions: string[]): AdviserCard => ({ organisationId: name, name, logoUrl: null, bio, specialisms: specialisms as AdviserCard["specialisms"], regions: regions as AdviserCard["regions"], bookingUrl: null });
   const advisers = [
     card("Zeta UK", ["innovation"], ["uk"]),
     card("Alpha Wales", ["innovation", "manufacturing"], ["wales"]),

@@ -9,6 +9,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ADVISER_REGIONS, MAX_BIO, MAX_SPECIALISMS, SPECIALISMS, type OwnListing } from "@/lib/adviser-specialisms";
 import { saveAdviserListing } from "@/app/(dashboard)/settings/listing-actions";
+import { Input } from "@/components/ui/input";
+import { BOOKING_PROVIDER_NAMES } from "@/lib/booking-links";
 
 const STATUS_TEXT: Record<string, { label: string; tone: string; detail: string }> = {
   none: { label: "Not listed", tone: "bg-slate-100 text-slate-700", detail: "Save your listing to send it to GrantsCopilot for approval." },
@@ -29,6 +31,7 @@ export function AdviserListingSettings({ listing }: { listing: OwnListing }) {
   const [regions, setRegions] = useState<string[]>(listing.regions);
   const [bio, setBio] = useState(listing.bio);
   const [accepting, setAccepting] = useState(listing.acceptingClients);
+  const [bookingUrl, setBookingUrl] = useState(listing.bookingUrl);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
@@ -40,7 +43,7 @@ export function AdviserListingSettings({ listing }: { listing: OwnListing }) {
     setBusy(true);
     setError(null);
     setSaved(null);
-    const result: { error?: string; status?: string } = await saveAdviserListing({ specialisms, regions, bio, acceptingClients: accepting }).catch(() => ({ error: "Could not save your listing. Please try again." }));
+    const result: { error?: string; status?: string } = await saveAdviserListing({ specialisms, regions, bio, acceptingClients: accepting, bookingUrl }).catch(() => ({ error: "Could not save your listing. Please try again." }));
     setBusy(false);
     if (result.error) return setError(result.error);
     setSaved(result.status === "approved" ? "Listing updated." : "Sent to GrantsCopilot for approval.");
@@ -108,6 +111,24 @@ export function AdviserListingSettings({ listing }: { listing: OwnListing }) {
           />
           <p className="text-right text-xs text-muted-foreground">{bio.trim().length}/{MAX_BIO}</p>
         </div>
+
+        {listing.bookingSupported && (
+          <div className="space-y-1.5">
+            <Label htmlFor="adviser-booking">Your booking or meeting link (optional)</Label>
+            <Input
+              id="adviser-booking"
+              type="url"
+              inputMode="url"
+              value={bookingUrl}
+              maxLength={500}
+              onChange={(e) => { setBookingUrl(e.target.value); setSaved(null); }}
+              placeholder="https://calendly.com/your-name/30min"
+            />
+            <p className="text-xs text-muted-foreground">
+              Businesses see a “Book a call” button on your listing. Use your own link from {BOOKING_PROVIDER_NAMES}.
+            </p>
+          </div>
+        )}
 
         <label className="flex min-h-11 cursor-pointer items-center gap-3">
           <input type="checkbox" checked={accepting} onChange={(e) => { setAccepting(e.target.checked); setSaved(null); }} className="h-5 w-5 accent-blue-600" />
