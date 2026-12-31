@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: refresh-both-layers
+expected_outcome: |
+  Both layers are refreshed in order (code then data), one load at a time, from a folder that has scripts/neo4j, and the reply explains the final counts and any stale removals in plain words.
