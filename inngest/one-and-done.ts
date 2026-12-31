@@ -48,10 +48,15 @@ export const oneAndDoneRequested = inngest.createFunction(
     const top = picks.slice(0, ONE_AND_DONE_MAX);
     const toDraft = preparationCount(top.length, remaining);
 
+    // Count successful drafts, not positions: a grant that fails to draft doesn't use a prep,
+    // so the next one still gets prepared.
     const grants: ReadyGrant[] = [];
-    for (const [index, pick] of top.entries()) {
+    let draftedCount = 0;
+    let skippedForPlan = 0;
+    for (const pick of top) {
       let drafted = false;
-      if (index < toDraft) {
+      if (draftedCount >= toDraft) skippedForPlan += 1;
+      else {
         drafted = await step.run(`draft-${pick.grantId}`, async () => {
           try {
             await draftAnswersForGrant({ orgId, profileId, userId, pick });
@@ -63,6 +68,7 @@ export const oneAndDoneRequested = inngest.createFunction(
             return false;
           }
         });
+        if (drafted) draftedCount += 1;
       }
       grants.push({
         grantId: pick.grantId,
@@ -76,7 +82,7 @@ export const oneAndDoneRequested = inngest.createFunction(
         directUrl: directLinkFor(pick),
       });
     }
-    const notDraftedForPlan = top.length - toDraft;
+    const notDraftedForPlan = skippedForPlan;
 
     const email = await step.run("email", () => sendOneAndDoneEmail({ orgId, profileId, userId, grants, notDraftedForPlan }));
     return { picks: top.length, drafted: grants.filter((g) => g.drafted).length, notDraftedForPlan, emailed: email.sent };

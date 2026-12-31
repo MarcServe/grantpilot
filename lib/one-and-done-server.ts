@@ -52,7 +52,10 @@ export async function draftAnswersForGrant(input: { orgId: string; profileId: st
 
   const reviewed = await loadReviewedGrantDocuments(db, [pick.grantId]);
   const doc = reviewed.documents.get(pick.grantId);
-  const questions = questionsToDraft(doc ? grantPreparationPrompts(doc, {}).questions : []);
+  // Only the form's own questions; eligibility criteria aren't application questions, so a grant
+  // with criteria but no published questions gets the standard ones instead.
+  const hasFormQuestions = Boolean(doc?.workload?.some((item) => item.kind === "question"));
+  const questions = questionsToDraft(doc && hasFormQuestions ? grantPreparationPrompts(doc, {}).questions : []);
 
   const { data: eligibility } = await db
     .from("EligibilityAssessment")
@@ -114,5 +117,7 @@ export async function sendOneAndDoneEmail(input: { orgId: string; profileId: str
   });
   const result = await sendEmail(email, message.subject, message.html);
   await db.from("NotificationLog").insert({ userId: input.userId, channel: "email", type: "one_and_done_ready", status: result.success ? "sent" : "failed", error: result.error ?? null });
-  return { sent: result.success, error: result.error };
+  // Throw so the job's step retries a provider failure rather than finishing without the email.
+  if (!result.success) throw new Error(`One-and-done email failed: ${result.error ?? "unknown"}`);
+  return { sent: true };
 }
