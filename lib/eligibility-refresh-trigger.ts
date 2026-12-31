@@ -61,7 +61,7 @@ export async function requestProfileEligibilityBackfill(
  * Start "one and done" for a business: score, pick the top grants, draft the answers and email
  * the funder links (inngest/one-and-done.ts). Run at most once a day per business.
  */
-export async function startOneAndDone(input: { orgId: string; profileId: string; userId: string }): Promise<void> {
+export async function startOneAndDone(input: { orgId: string; profileId: string; userId: string; grantIds?: string[] }): Promise<void> {
   try {
     clearEligibleMatchCaches();
     await inngest.send({ name: "one-and-done/requested", data: input });

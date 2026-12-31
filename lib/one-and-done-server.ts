@@ -7,8 +7,12 @@ import { loadFounderPackDraftContext } from "@/lib/founder-pack-vault";
 import { grantPreparationPrompts } from "@/lib/grant-preparation-prompts";
 import { resolveGrantSourceLinks } from "@/lib/grant-source-links";
 import { loadTopMatches } from "@/lib/top-matches";
+import { getProfileMatchWindow } from "@/lib/profile-matches";
+import { isGrantRecommendableNow } from "@/lib/grant-actionability";
+import { ONE_AND_DONE_MAX } from "@/lib/one-and-done";
 import { oneAndDoneEmail, questionsToDraft, type ReadyGrant } from "@/lib/one-and-done";
 import type { EligibleGrant } from "@/components/grants/eligible-grant-card";
+import { appBaseUrl } from "@/lib/app-url";
 
 /** The database and AI side of "one and done". The job in inngest/one-and-done.ts runs these as steps. */
 
@@ -32,6 +36,45 @@ export async function loadOneAndDonePicks(orgId: string, profileId: string): Pro
     applicationUrlQuality: grant.applicationUrlQuality ?? null,
     funderSiteHost: grant.funderSiteHost ?? null,
   }));
+}
+
+/**
+ * The picks to prepare: the grants the visitor was shown on Short on time first ("prepare these"),
+ * while they're still open, then the business's own top matches to make up the three.
+ */
+export async function loadOneAndDonePicksPreferring(orgId: string, profileId: string, shownGrantIds: string[]): Promise<OneAndDonePick[]> {
+  const top = await loadOneAndDonePicks(orgId, profileId);
+  const wanted = [...new Set(shownGrantIds.map((id) => id.trim()).filter(Boolean))].slice(0, ONE_AND_DONE_MAX);
+  if (wanted.length === 0) return top;
+
+  const { data } = await getSupabaseAdmin()
+    .from("Grant")
+    // Every field the "still open" check reads, so a grant the normal matching would reject isn't prepared.
+    .select("id, name, funder, deadline, deadlineType, opportunityType, eligibility, description, objectives, detailUrl, applicationUrl, directApplicationUrl, applicationUrlQuality, applicationUrlQualityReason, funderSiteHost, url_status, source, applicationUrlKind")
+    .in("id", wanted);
+  // Fit checks for the shown grants, where this business has been scored against them.
+  const window = await getProfileMatchWindow(orgId, profileId, 0).catch(() => null);
+  const scored = new Map(Object.values(window?.sections ?? {}).flat().map((grant) => [grant.grantId, grant]));
+  const rows = new Map(((data ?? []) as Array<Record<string, unknown>>).map((row) => [String(row.id), row]));
+  const shown: OneAndDonePick[] = wanted.flatMap((id) => {
+    const row = rows.get(id);
+    if (!row || !isGrantRecommendableNow(row as Parameters<typeof isGrantRecommendableNow>[0])) return [];
+    const match = scored.get(id);
+    return [{
+      grantId: id,
+      grantName: String(row.name ?? match?.grantName ?? "Grant"),
+      funder: String(row.funder ?? match?.funder ?? ""),
+      deadline: (row.deadline as string | null) ?? null,
+      fitChecks: match?.fitChecks,
+      detailUrl: (row.detailUrl as string | null) ?? null,
+      applicationUrl: (row.applicationUrl as string | null) ?? null,
+      directApplicationUrl: (row.directApplicationUrl as string | null) ?? null,
+      applicationUrlQuality: (row.applicationUrlQuality as string | null) ?? null,
+      funderSiteHost: (row.funderSiteHost as string | null) ?? null,
+    }];
+  });
+  const seen = new Set(shown.map((pick) => pick.grantId));
+  return [...shown, ...top.filter((pick) => !seen.has(pick.grantId))].slice(0, ONE_AND_DONE_MAX);
 }
 
 /** The only link we send someone to: a verified application start or the funder's own page. */
@@ -109,7 +152,7 @@ export async function sendOneAndDoneEmail(input: { orgId: string; profileId: str
   const email = String(user?.email ?? "").trim();
   if (!email) return { sent: false, error: "No email address for this user" };
   const message = oneAndDoneEmail({
-    appUrl: process.env.NEXT_PUBLIC_APP_URL ?? "https://www.grantscopilot.com",
+    appUrl: appBaseUrl(),
     businessName: (profile?.businessName as string | null) ?? null,
     grants: input.grants,
     notDraftedForPlan: input.notDraftedForPlan,

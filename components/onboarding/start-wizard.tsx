@@ -26,7 +26,7 @@ const GUEST_STEPS: Step[] = [
 ];
 
 /** flow "one-and-done": started on Short on time, so the DNA is saved without a review step and the top applications are prepared. */
-type Draft = { website?: string; location?: string; flow?: "one-and-done"; dna?: { businessName?: string; description?: string; sector?: string } };
+type Draft = { website?: string; location?: string; flow?: "one-and-done"; dna?: { businessName?: string; description?: string; sector?: string }; shownGrantIds?: string[] };
 const DNA_LABEL: Record<string, string> = { businessName: "Business name", description: "Business description", sector: "Sector" };
 const SIGN_UP = "/sign-up?redirect=%2Fonboarding";
 
@@ -110,6 +110,7 @@ export function StartWizard({ existingWebsite, guest = false }: { existingWebsit
   const started = useRef(false);
   // Short on time: save the DNA as soon as it's ready, then prepare the top applications in the background.
   const [oneAndDone, setOneAndDone] = useState(false);
+  const [shownGrantIds, setShownGrantIds] = useState<string[]>([]);
   const autoSaved = useRef(false);
 
   /** Visitor flow: read the site and match in one call. Nothing is saved on our side. */
@@ -146,7 +147,17 @@ export function StartWizard({ existingWebsite, guest = false }: { existingWebsit
         try {
           // Kept in this browser only, and applied to the account after sign-up.
           const previous = JSON.parse(window.localStorage.getItem(START_KEY) ?? "null") as Draft | null;
-          window.localStorage.setItem(START_KEY, JSON.stringify({ website: site, location: place, dna: data.business, ...(previous?.flow ? { flow: previous.flow } : {}) } satisfies Draft));
+          window.localStorage.setItem(
+            START_KEY,
+            JSON.stringify({
+              website: site,
+              location: place,
+              dna: data.business,
+              ...(previous?.flow ? { flow: previous.flow } : {}),
+              // Remembered so one-and-done prepares the grants shown here ("prepare these").
+              shownGrantIds: (data.matches ?? []).map((match) => match.grantId).slice(0, 3),
+            } satisfies Draft),
+          );
         } catch {
           // Browser storage is optional.
         }
@@ -245,8 +256,11 @@ export function StartWizard({ existingWebsite, guest = false }: { existingWebsit
       stored = null;
     }
     const draft = stored?.dna;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the visitor's stored start
-    if (stored?.flow === "one-and-done") setOneAndDone(true);
+    if (stored?.flow === "one-and-done") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the visitor's stored start
+      setOneAndDone(true);
+      setShownGrantIds(Array.isArray(stored.shownGrantIds) ? stored.shownGrantIds.map(String).slice(0, 3) : []);
+    }
     if (!guest && draft?.description?.trim()) {
       // Sign-up has just finished: attach what the visitor generated to their new account.
       const place = stored?.location && LOCATIONS.includes(stored.location) ? stored.location : "United Kingdom";
@@ -346,7 +360,7 @@ export function StartWizard({ existingWebsite, guest = false }: { existingWebsit
         const response = await fetch("/api/profile/company-dna", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ profileId, updates, websiteVersion, ...(oneAndDone ? { oneAndDone: true } : {}) }),
+          body: JSON.stringify({ profileId, updates, websiteVersion, ...(oneAndDone ? { oneAndDone: true, shownGrantIds } : {}) }),
         });
         if (!response.ok) {
           const data = (await response.json().catch(() => ({}))) as { error?: string };
@@ -361,7 +375,7 @@ export function StartWizard({ existingWebsite, guest = false }: { existingWebsit
       }
     }
     // Nothing changed in the DNA, so the save above didn't start the preparation: start it here.
-    if (oneAndDone && Object.keys(updates).length === 0) await requestOneAndDone().catch(() => null);
+    if (oneAndDone && Object.keys(updates).length === 0) await requestOneAndDone(shownGrantIds).catch(() => null);
     try {
       window.localStorage.removeItem(START_KEY);
     } catch {

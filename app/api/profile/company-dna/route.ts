@@ -44,6 +44,8 @@ const applySchema = z.object({
   updates: z.record(z.string(), z.string().min(1)).default({}),
   /** Started from Short on time: score quietly, then the one-and-done job prepares and emails. */
   oneAndDone: z.boolean().optional(),
+  /** The grants the visitor was shown on Short on time, prepared first. */
+  shownGrantIds: z.array(z.string().trim().min(1).max(100)).max(3).optional(),
   profileId: z.string().optional(),
   websiteVersion: z.string().optional(),
   expectedValues: z.record(z.string(), z.string()).optional(),
@@ -295,7 +297,7 @@ export async function PATCH(req: Request): Promise<NextResponse> {
     const refresh = await Promise.allSettled([
       requestEligibilityRefresh(orgId, "profile.company_dna.applied", oneAndDone ? { sendNotifications: false } : {}),
       requestProfileEligibilityBackfill(orgId, profile.id as string, "profile.company_dna.applied"),
-      ...(oneAndDone ? [startOneAndDone({ orgId, profileId: profile.id as string, userId: String(user.id ?? "") })] : []),
+      ...(oneAndDone ? [startOneAndDone({ orgId, profileId: profile.id as string, userId: String(user.id ?? ""), grantIds: parsed.data.shownGrantIds ?? [] })] : []),
     ]);
     revalidatePath("/profile"); revalidatePath("/dashboard"); revalidatePath("/grants/eligible");
 

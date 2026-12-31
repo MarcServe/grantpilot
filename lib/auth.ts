@@ -228,7 +228,13 @@ export const getCurrentUser = cache(
     const existingUser = await fetchFullUserBySupabaseId(admin, authUser.id);
     if (existingUser?.memberships?.length) return existingUser;
 
-    return ensureProvisionedUser(admin, authUser.id, email);
+    const provisioned = await ensureProvisionedUser(admin, authUser.id, email);
+    if (provisioned) return provisioned;
+    // First page after sign-up: another request may be creating the same account at this moment,
+    // and its rows can take a beat to read back. Look once more before treating them as signed out.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const retried = await fetchFullUserBySupabaseId(admin, authUser.id);
+    return retried?.memberships?.length ? retried : provisioned;
   },
 );
 

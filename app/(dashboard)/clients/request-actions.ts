@@ -5,9 +5,10 @@ import { getActiveOrg } from "@/lib/auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { sendEmail } from "@/lib/email";
 import { canRespond, contactEmails, displayName, requestOutcomeEmail, userEmail } from "@/lib/adviser-requests";
+import { appBaseUrl } from "@/lib/app-url";
 
 function appUrl(): string {
-  return process.env.NEXT_PUBLIC_APP_URL ?? "https://www.grantscopilot.com";
+  return appBaseUrl();
 }
 
 /**

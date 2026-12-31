@@ -7,11 +7,12 @@ import { sendEmail } from "@/lib/email";
 import { INVITE_DAYS, inviteEmail, inviteLink, newInviteToken, validInviteEmail } from "@/lib/client-invites";
 import { canAct } from "@/lib/permissions";
 import { loadPartnerBrand } from "@/lib/partner-branding";
+import { appBaseUrl } from "@/lib/app-url";
 
 type InviteForm = { profileId: string; email: string; adviserName: string; note?: string };
 
 function appUrl(): string {
-  return process.env.NEXT_PUBLIC_APP_URL ?? "https://www.grantscopilot.com";
+  return appBaseUrl();
 }
 
 /** The client profile this account may invite someone to, or an error to show. */

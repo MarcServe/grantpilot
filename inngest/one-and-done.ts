@@ -2,7 +2,7 @@ import { inngest } from "@/inngest/client";
 import { runEligibilityRefreshJob } from "@/inngest/eligibility-refresh";
 import { checkUsageLimit, recordUsage } from "@/lib/plan-check";
 import { ONE_AND_DONE_MAX, preparationCount, type ReadyGrant } from "@/lib/one-and-done";
-import { directLinkFor, draftAnswersForGrant, loadOneAndDonePicks, sendOneAndDoneEmail } from "@/lib/one-and-done-server";
+import { directLinkFor, draftAnswersForGrant, loadOneAndDonePicksPreferring, sendOneAndDoneEmail } from "@/lib/one-and-done-server";
 
 /**
  * "One and done" for Short on time: score the business against open funding, pick the top grants,
@@ -24,6 +24,8 @@ export const oneAndDoneRequested = inngest.createFunction(
     const profileId = String(event.data?.profileId ?? "").trim();
     const userId = String(event.data?.userId ?? "").trim();
     if (!orgId || !profileId || !userId) return { skipped: "missing ids" };
+    // The grants the visitor was shown before signing up ("Create my free account and prepare these").
+    const shownGrantIds = Array.isArray(event.data?.grantIds) ? (event.data.grantIds as unknown[]).map(String).slice(0, 3) : [];
 
     // Fresh scores for this business, without the usual digest email (this job sends its own).
     await step.run("score", () =>
@@ -33,11 +35,11 @@ export const oneAndDoneRequested = inngest.createFunction(
       })),
     );
 
-    let picks = await step.run("pick", () => loadOneAndDonePicks(orgId, profileId));
+    let picks = await step.run("pick", () => loadOneAndDonePicksPreferring(orgId, profileId, shownGrantIds));
     if (picks.length === 0) {
       // A brand-new profile is still being scored in the background: give it a few minutes.
       await step.sleep("wait-for-scores", "5m");
-      picks = await step.run("pick-again", () => loadOneAndDonePicks(orgId, profileId));
+      picks = await step.run("pick-again", () => loadOneAndDonePicksPreferring(orgId, profileId, shownGrantIds));
     }
 
     // Infinity doesn't survive a step's JSON, so "unlimited" is sent as a large number.

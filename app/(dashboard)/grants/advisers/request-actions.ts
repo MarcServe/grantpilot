@@ -15,9 +15,10 @@ import {
   requestProblem,
   requestsTableMissing,
 } from "@/lib/adviser-requests";
+import { appBaseUrl } from "@/lib/app-url";
 
 function appUrl(): string {
-  return process.env.NEXT_PUBLIC_APP_URL ?? "https://www.grantscopilot.com";
+  return appBaseUrl();
 }
 
 /** The business's own profile: never a client profile it keeps for someone else. */
