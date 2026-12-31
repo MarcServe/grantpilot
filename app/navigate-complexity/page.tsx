@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { Building2, ClipboardCheck, Headset, ShieldCheck, Waypoints } from "lucide-react";
-import { BOOK_CALL_HREF, ProofAside, type MiniProof } from "@/components/marketing/blocker-page-parts";
+import { bookCallHref, ProofAside, type MiniProof } from "@/components/marketing/blocker-page-parts";
 import { MarketingShell } from "@/components/marketing/marketing-shell";
 import { SituationHelper } from "@/components/marketing/situation-helper";
 import { getBlockerCounts, type BlockerCounts } from "@/lib/blocker-counts";
+import { getSiteBookingUrl } from "@/lib/site-settings";
 
 export const metadata: Metadata = {
   title: "Complex funding situation? Find funding that fits | GrantsCopilot",
@@ -32,7 +33,7 @@ async function loadCounts(): Promise<BlockerCounts | null> {
 }
 
 export default async function NavigateComplexityPage() {
-  const counts = await loadCounts();
+  const [counts, bookingUrl] = await Promise.all([loadCounts(), getSiteBookingUrl()]);
 
   // The proof under the card: how many open options stay open in each situation, and a person to ask.
   const tiles: MiniProof[] = [
@@ -43,7 +44,7 @@ export default async function NavigateComplexityPage() {
           { icon: Building2, figure: n(counts.byCircumstance.established_company.total), label: "For existing companies", note: "Not limited to new businesses" },
         ]
       : []),
-    { icon: Headset, figure: "1:1", label: "Help desk", note: "Stuck on a rule? Book a free call and we'll work it through", href: BOOK_CALL_HREF },
+    { icon: Headset, figure: "1:1", label: "Help desk", note: "Stuck on a rule? Book a free call and we'll work it through", href: bookCallHref(bookingUrl) },
   ];
 
   return (
