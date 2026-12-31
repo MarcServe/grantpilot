@@ -42,8 +42,10 @@ export function BookCallForm({ bookingUrl }: { bookingUrl: string }) {
       return;
     }
     const target = bookingHref(booking, website);
-    // Open the diary straight away, in the click, so pop-up blockers allow it.
-    const opened = window.open(target, "_blank", "noopener");
+    // Open the diary straight away, in the click, so pop-up blockers allow it. ("noopener" would
+    // make window.open return null even when it worked, so the opener is cut by hand instead.)
+    const opened = window.open(target, "_blank");
+    if (opened) opened.opener = null;
     setLink(target);
     setState("sending");
     await fetch("/api/public/enquiry", {
