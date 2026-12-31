@@ -49,7 +49,8 @@ export async function loadOneAndDonePicksPreferring(orgId: string, profileId: st
 
   const { data } = await getSupabaseAdmin()
     .from("Grant")
-    .select("id, name, funder, deadline, deadlineType, detailUrl, applicationUrl, directApplicationUrl, applicationUrlQuality, funderSiteHost, url_status, source, applicationUrlKind")
+    // Every field the "still open" check reads, so a grant the normal matching would reject isn't prepared.
+    .select("id, name, funder, deadline, deadlineType, opportunityType, eligibility, description, objectives, detailUrl, applicationUrl, directApplicationUrl, applicationUrlQuality, applicationUrlQualityReason, funderSiteHost, url_status, source, applicationUrlKind")
     .in("id", wanted);
   // Fit checks for the shown grants, where this business has been scored against them.
   const window = await getProfileMatchWindow(orgId, profileId, 0).catch(() => null);
