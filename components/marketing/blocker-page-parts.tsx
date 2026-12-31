@@ -1,4 +1,7 @@
 import type { ReactNode } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { BlockerCounts } from "@/lib/blocker-counts";
 
@@ -78,3 +81,61 @@ export function PageHero({ title, lead, intro, children, aside }: { title: strin
     </section>
   );
 }
+
+export type MiniProof = { icon: LucideIcon; figure: string; label: string; note?: string; href?: string };
+
+/**
+ * The right-hand side of a blocker page: the GrantsCopilot card with small proof tiles under it.
+ * On phones the card is hidden and only the tiles show, under the form.
+ */
+export function ProofAside({ tiles, label, cardLink }: { tiles: MiniProof[]; label: string; cardLink?: { href: string; text: string } }) {
+  return (
+    <div className="space-y-3 lg:sticky lg:top-6">
+      <div className="hidden flex-col items-center rounded-3xl border border-[#d8e2f2] bg-white p-8 shadow-[0_20px_45px_rgba(7,26,58,0.06)] lg:flex">
+        <Image src="/logogc.png" alt="" width={740} height={699} className="h-auto w-full max-w-[320px] object-contain" priority />
+        <p className="mt-3 text-center text-lg font-bold">
+          Find it. Fill it. Fund it. <span className="text-[#20a66b]">On autopilot.</span>
+        </p>
+        {cardLink && (
+          <Link href={cardLink.href} className="mt-3 inline-flex items-center gap-2 rounded-full border border-[#d8e2f2] px-5 py-2 text-sm font-bold hover:border-[#9db8e8]">
+            {cardLink.text} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        )}
+      </div>
+      {tiles.length > 0 && (
+        <ul aria-label={label} className="grid grid-cols-2 gap-3">
+          {tiles.map((tile) => {
+            const body = (
+              <>
+                <span className="flex items-center gap-2">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#eaf1ff] text-[#2167e8]">
+                    <tile.icon className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <span className="text-2xl font-black leading-none tracking-tight text-[#2167e8]">{tile.figure}</span>
+                </span>
+                <span className="mt-2 block text-sm font-bold leading-snug">{tile.label}</span>
+                {tile.note && <span className="mt-0.5 block text-xs text-slate-600">{tile.note}</span>}
+              </>
+            );
+            const box = "block h-full rounded-2xl border border-[#d8e2f2] bg-white p-3.5 shadow-sm";
+            return (
+              <li key={tile.label}>
+                {tile.href ? (
+                  <a href={tile.href} className={`${box} transition-colors hover:border-[#9db8e8]`}>
+                    {body}
+                  </a>
+                ) : (
+                  <div className={box}>{body}</div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** Where "Book a call" goes: the team's Calendly when set, otherwise the call form on the risk page. */
+export const CALENDLY_URL = (process.env.NEXT_PUBLIC_CALENDLY_URL ?? "").trim();
+export const BOOK_CALL_HREF = CALENDLY_URL || "/reduce-risk#book-call";
