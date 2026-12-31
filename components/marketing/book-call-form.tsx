@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { CalendarDays, CheckCircle2, Link as LinkIcon, Loader2 } from "lucide-react";
 import { EnquiryForm } from "@/components/marketing/enquiry-form";
+import { bookingHref, bookingLinkOrNull } from "@/lib/booking-links";
 
 /** A plain website address, with https:// added when it's missing. Null when it isn't one. */
 export function normaliseWebsite(value: string): string | null {
@@ -17,27 +18,22 @@ export function normaliseWebsite(value: string): string | null {
   }
 }
 
-/** Calendly with the website filled in as the first question's answer. */
-export function calendlyLink(base: string, website: string): string {
-  const url = new URL(base);
-  url.searchParams.set("a1", website);
-  return url.toString();
-}
-
 /**
  * "Book a call" with the least we can ask: the business website. The team gets a heads-up email,
- * then Calendly opens to pick a time (Calendly asks for name and email itself).
- * Without a Calendly link set, it falls back to the 1:1 call request form.
+ * then the booking page opens (Calendly, Google Calendar, Microsoft Bookings, a Teams or Meet link…).
+ * Without a booking link set, it falls back to the 1:1 call request form.
  */
-export function BookCallForm({ calendlyUrl }: { calendlyUrl: string }) {
+export function BookCallForm({ bookingUrl }: { bookingUrl: string }) {
   const [state, setState] = useState<"idle" | "sending" | "opened">("idle");
   const [error, setError] = useState<string | null>(null);
   const [link, setLink] = useState<string | null>(null);
 
-  if (!calendlyUrl) return <EnquiryForm kind="adviser" />;
+  const booking = bookingLinkOrNull(bookingUrl);
+  if (!booking) return <EnquiryForm kind="adviser" />;
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!booking) return;
     setError(null);
     const form = new FormData(event.currentTarget);
     const website = normaliseWebsite(String(form.get("businessWebsite") ?? ""));
@@ -45,10 +41,10 @@ export function BookCallForm({ calendlyUrl }: { calendlyUrl: string }) {
       setError("Enter your business website, for example yourbusiness.co.uk.");
       return;
     }
-    const booking = calendlyLink(calendlyUrl, website);
+    const target = bookingHref(booking, website);
     // Open the diary straight away, in the click, so pop-up blockers allow it.
-    const opened = window.open(booking, "_blank", "noopener");
-    setLink(booking);
+    const opened = window.open(target, "_blank", "noopener");
+    setLink(target);
     setState("sending");
     await fetch("/api/public/enquiry", {
       method: "POST",
@@ -56,7 +52,7 @@ export function BookCallForm({ calendlyUrl }: { calendlyUrl: string }) {
       body: JSON.stringify({ kind: "call", businessWebsite: website, website: String(form.get("website") ?? "") }),
     }).catch(() => null);
     setState("opened");
-    if (!opened) window.location.href = booking;
+    if (!opened) window.location.href = target;
   }
 
   if (state === "opened" && link) {
@@ -64,7 +60,7 @@ export function BookCallForm({ calendlyUrl }: { calendlyUrl: string }) {
       <div role="status" className="flex gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-900">
         <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
         <p>
-          <strong>Pick a time in the diary that just opened.</strong> If it didn&apos;t open,{" "}
+          <strong>{booking.kind === "booking" ? "Pick a time in the diary that just opened." : `Your ${booking.name} link just opened.`}</strong> If it didn&apos;t open,{" "}
           <a href={link} target="_blank" rel="noopener noreferrer" className="font-bold underline">
             open the booking page
           </a>

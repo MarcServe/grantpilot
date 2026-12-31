@@ -24,6 +24,8 @@ export async function saveAdviserListing(input: ListingInput): Promise<{ error?:
       adviserBio: cleaned.listing.bio,
       adviserAcceptingClients: cleaned.listing.acceptingClients,
       adviserListingStatus: status,
+      // Saved only once migration 086 has added the column.
+      ...(current.bookingSupported ? { adviserBookingUrl: cleaned.listing.bookingUrl } : {}),
     })
     .eq("id", orgId);
   if (error) return { error: "Could not save your listing. Please try again." };

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { BadgeCheck, FileCheck2, Landmark, ShieldCheck } from "lucide-react";
 import { MarketingShell } from "@/components/marketing/marketing-shell";
 import { BookCallForm } from "@/components/marketing/book-call-form";
-import { CALENDLY_URL, HowWeCount, JourneySteps, PageHero, ProofAside, formatCount as n, type MiniProof } from "@/components/marketing/blocker-page-parts";
+import { BOOKING_URL, HowWeCount, JourneySteps, PageHero, ProofAside, formatCount as n, type MiniProof } from "@/components/marketing/blocker-page-parts";
 import { getBlockerCounts, type BlockerCounts } from "@/lib/blocker-counts";
 
 export const metadata: Metadata = {
@@ -58,7 +58,7 @@ export default async function ReduceRiskPage() {
         aside={<ProofAside label="Low-risk funding open now" tiles={tiles} cardLink={{ href: "/find-funding", text: "See my low-risk options" }} />}
       >
         <div id="book-call" className="scroll-mt-6">
-          <BookCallForm calendlyUrl={CALENDLY_URL} />
+          <BookCallForm bookingUrl={BOOKING_URL} />
         </div>
       </PageHero>
 

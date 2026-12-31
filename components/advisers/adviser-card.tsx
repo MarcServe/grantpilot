@@ -1,7 +1,10 @@
+import { CalendarDays } from "lucide-react";
 import { regionLabel, specialismLabel, type AdviserCard as Card } from "@/lib/adviser-specialisms";
+import { bookingActionLabel, bookingLinkOrNull } from "@/lib/booking-links";
 
 /** One approved adviser: logo, name, how they help, grant areas and regions. */
 export function AdviserCard({ adviser, highlight = [], compact = false, action }: { adviser: Card; highlight?: readonly string[]; compact?: boolean; action?: React.ReactNode }) {
+  const booking = bookingLinkOrNull(adviser.bookingUrl);
   return (
     <article className="flex min-w-0 flex-col gap-3 rounded-2xl border bg-white p-4 shadow-sm">
       <div className="flex min-w-0 items-center gap-3">
@@ -27,7 +30,23 @@ export function AdviserCard({ adviser, highlight = [], compact = false, action }
           </li>
         ))}
       </ul>
-      {action && <div className="mt-auto pt-1">{action}</div>}
+      {(action || booking) && (
+        <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
+          {action}
+          {booking && (
+            <a
+              href={booking.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-blue-200 px-3 text-sm font-semibold text-blue-700 hover:bg-blue-50"
+            >
+              <CalendarDays className="h-4 w-4" aria-hidden="true" />
+              {bookingActionLabel(booking)}
+              <span className="sr-only">with {adviser.name} on {booking.name} (opens in a new tab)</span>
+            </a>
+          )}
+        </div>
+      )}
     </article>
   );
 }
