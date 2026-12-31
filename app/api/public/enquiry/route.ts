@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { sendEmail } from "@/lib/email";
+import { getCallNotifyEmails } from "@/lib/site-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -75,6 +76,15 @@ export async function POST(req: Request) {
         ? `Call booking started: ${data.businessWebsite}`
         : `Adviser call request: ${data.name}`;
   const sent = await sendEmail(to, subject, html);
+  // Book a call heads-ups also go to the addresses set in Admin → Site settings (e.g. the default adviser),
+  // each as its own email. A failure there is logged but doesn't fail the visitor's booking.
+  if (data.kind === "call") {
+    const extra = (await getCallNotifyEmails().catch(() => [])).filter((email) => email !== to.toLowerCase());
+    const results = await Promise.all(extra.map((email) => sendEmail(email, subject, html)));
+    results.forEach((result, i) => {
+      if (!result.success) console.error("[PUBLIC_ENQUIRY] heads-up to", extra[i], result.error);
+    });
+  }
   if (!sent.success) {
     console.error("[PUBLIC_ENQUIRY]", sent.error);
     return NextResponse.json({ error: "We couldn't send that just now. Please email contact@bizboosters.co.uk." }, { status: 502 });

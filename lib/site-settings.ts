@@ -9,6 +9,20 @@ import { bookingLinkOrNull } from "@/lib/booking-links";
 
 export const SITE_SETTINGS_TAG = "site-settings";
 export const BOOKING_URL_KEY = "bookingUrl";
+/** Extra addresses (comma-separated) that get the "Call booking started" heads-up, e.g. the default adviser. */
+export const CALL_NOTIFY_KEY = "callNotifyEmails";
+export const MAX_CALL_NOTIFY_EMAILS = 5;
+
+const EMAIL = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]{2,}$/;
+
+/** Tidies a typed list of addresses: commas, semicolons or new lines between them; duplicates dropped. */
+export function parseEmailList(raw: string | null | undefined): { emails: string[] } | { error: string } {
+  const emails = [...new Set(String(raw ?? "").split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter(Boolean))];
+  const bad = emails.find((e) => !EMAIL.test(e) || e.length > 200);
+  if (bad) return { error: `"${bad}" isn't an email address.` };
+  if (emails.length > MAX_CALL_NOTIFY_EMAILS) return { error: `Add up to ${MAX_CALL_NOTIFY_EMAILS} addresses.` };
+  return { emails };
+}
 
 const MISSING_TABLE = new Set(["42P01", "PGRST205"]);
 
@@ -31,6 +45,18 @@ const cachedSetting = unstable_cache(readSetting, ["site-setting"], { tags: [SIT
 export async function getSiteBookingUrl(): Promise<string> {
   const stored = await cachedSetting(BOOKING_URL_KEY).catch(() => null);
   return bookingLinkOrNull(stored)?.url ?? bookingLinkOrNull(process.env.NEXT_PUBLIC_BOOKING_URL)?.url ?? "";
+}
+
+/** Extra recipients for the "Call booking started" heads-up; empty when none are set. */
+export async function getCallNotifyEmails(): Promise<string[]> {
+  const parsed = parseEmailList(await readSetting(CALL_NOTIFY_KEY).catch(() => null));
+  return "emails" in parsed ? parsed.emails : [];
+}
+
+/** For the admin page: the saved heads-up recipients (uncached). */
+export async function loadCallNotifySetting(): Promise<string> {
+  const { data } = await getSupabaseAdmin().from("SiteSetting").select("value").eq("key", CALL_NOTIFY_KEY).maybeSingle();
+  return String(data?.value ?? "");
 }
 
 /** For the admin page: what's saved (uncached), and whether the table exists yet. */
