@@ -9,8 +9,10 @@ const LOCATIONS = ["United Kingdom", "Ireland", "European Union", "United States
 /**
  * The landing page's one action: type a website, pick a location, generate the Business DNA.
  * The website is kept in the browser and picked up by the profile form after sign-up.
+ * flow "one-and-done" (Short on time) saves the Business DNA straight after sign-up and prepares
+ * the top applications in the background.
  */
-export function StartWithWebsite({ isSignedIn }: { isSignedIn: boolean }) {
+export function StartWithWebsite({ isSignedIn, flow }: { isSignedIn: boolean; flow?: "one-and-done" }) {
   // Light styling to sit on the white landing page.
   const field =
     "h-12 w-full rounded-lg border border-[#c9d8ef] bg-white text-base text-[#071a3a] placeholder:text-slate-400 focus:border-[#2167e8] focus:outline-none focus:ring-2 focus:ring-[#2167e8]/25";
@@ -34,7 +36,7 @@ export function StartWithWebsite({ isSignedIn }: { isSignedIn: boolean }) {
       return;
     }
     try {
-      window.localStorage.setItem("grantscopilot.start", JSON.stringify({ website: withProtocol, location }));
+      window.localStorage.setItem("grantscopilot.start", JSON.stringify({ website: withProtocol, location, ...(flow ? { flow } : {}) }));
     } catch {
       // Browser storage is optional: the user can type the website again in their profile.
     }

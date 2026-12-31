@@ -56,7 +56,7 @@ export default async function SaveTimePage() {
           </div>
         }
       >
-        <StartWithWebsite isSignedIn={false} />
+        <StartWithWebsite isSignedIn={false} flow="one-and-done" />
       </PageHero>
 
       {counts && (

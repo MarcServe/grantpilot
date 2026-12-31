@@ -30,6 +30,7 @@ import {
   dailyNotificationSafeguard,
 } from "@/inngest/daily-notification-safeguard";
 import { grantPostprocessRequested } from "@/inngest/grant-postprocess";
+import { oneAndDoneRequested } from "@/inngest/one-and-done";
 
 // Preview builds register no jobs: see inngestJobsEnabled.
 export const { GET, POST, PUT } = serve({
@@ -56,5 +57,6 @@ export const { GET, POST, PUT } = serve({
     grantPostprocessRequested,
     dailyNotificationSafeguard,
     dailyNotificationDigestRequested,
+    oneAndDoneRequested,
   ],
 });
