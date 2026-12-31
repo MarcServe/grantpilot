@@ -1,19 +1,18 @@
 import type { Metadata } from "next";
-import Image from "next/image";
-import { BellRing, Clock, FileCheck2, Layers } from "lucide-react";
+import { Clock, FileCheck2, Layers, Timer } from "lucide-react";
 import { MarketingShell } from "@/components/marketing/marketing-shell";
 import { StartWithWebsite } from "@/components/marketing/start-with-website";
-import { HowWeCount, JourneySteps, PageHero, ProofTiles, formatCount as n } from "@/components/marketing/blocker-page-parts";
+import { HowWeCount, JourneySteps, PageHero, ProofAside, formatCount as n } from "@/components/marketing/blocker-page-parts";
 import { getBlockerCounts, QUICK_APPLY_MINUTES, type BlockerCounts } from "@/lib/blocker-counts";
 
 export const metadata: Metadata = {
-  title: "Short on time? Funding matched and forms filled for you | GrantsCopilot",
+  title: "Short on time? One and done: matched, filled in, sent | GrantsCopilot",
   description:
-    "Add your website once. GrantsCopilot matches you to open UK funding every day, shows how long each takes to apply for, and fills in the forms.",
+    "Add your website once. GrantsCopilot finds the UK funding that fits, fills in the forms, and you approve. No searching, no checking back every day.",
   alternates: { canonical: "/save-time" },
   openGraph: {
-    title: "Short on time? Let funding come to you",
-    description: "Matched every day, with the time each takes to apply for, and the forms filled in for you.",
+    title: "Short on time? Add your details once. We do the rest.",
+    description: "We find your matches, fill in the forms, and you approve. One and done.",
     images: ["/grantscopilot-social-preview.png"],
   },
 };
@@ -39,48 +38,44 @@ export default async function SaveTimePage() {
         title="Short on time?"
         lead={
           <>
-            Let funding <span className="text-[#20a66b]">come to you.</span>
+            Add your details once. <span className="text-[#20a66b]">We do the rest.</span>
           </>
         }
         intro={
           counts
-            ? `Add your website once. We match you against ${n(counts.total)} open UK funding options every day, tell you how long each takes to apply for, and fill in the forms.`
-            : "Add your website once. We match you against open UK funding every day, tell you how long each takes to apply for, and fill in the forms."
+            ? `One and done: add your website, we find your matches from ${n(counts.total)} open UK funding options, fill in the forms, and you approve. No searching, and no checking back every day.`
+            : "One and done: add your website, we find your matches, fill in the forms, and you approve. No searching, and no checking back every day."
         }
         aside={
-          <div className="hidden rounded-3xl border border-[#d8e2f2] bg-white p-10 shadow-[0_20px_45px_rgba(7,26,58,0.06)] lg:flex lg:flex-col lg:items-center">
-            <Image src="/logogc.png" alt="" width={740} height={699} className="h-auto w-full max-w-md object-contain" priority />
-            <p className="mt-4 text-center text-lg font-bold">
-              Find it. Fill it. Fund it. <span className="text-[#20a66b]">On autopilot.</span>
-            </p>
-          </div>
+          <ProofAside
+            label="Time saved"
+            cardLink={{ href: "/how-it-works", text: "See how it works" }}
+            tiles={[
+              { icon: Timer, figure: "30 mins", label: "Of your time", note: "From funding to a prepared application" },
+              { icon: FileCheck2, figure: "1", label: "Business DNA for every form", note: "Your answers are reused, never retyped" },
+              ...(counts
+                ? [
+                    { icon: Layers, figure: n(counts.total), label: "Open UK options searched for you", note: "You don't have to look" },
+                    { icon: Clock, figure: n(counts.quickToApply), label: `Under ${hours} hours to apply`, note: "With your Business DNA filled in" },
+                  ]
+                : []),
+            ]}
+          />
         }
       >
         <StartWithWebsite isSignedIn={false} flow="one-and-done" />
       </PageHero>
 
-      {counts && (
-        <ProofTiles
-          label="Time saved"
-          items={[
-            { icon: Layers, figure: n(counts.total), label: "Open UK options checked daily", note: "You hear only when one fits" },
-            { icon: Clock, figure: n(counts.quickToApply), label: `Under ${hours} hours to apply`, note: "With your Business DNA filled in" },
-            { icon: FileCheck2, figure: "1", label: "Business DNA, every form", note: "Your answers are reused for each application" },
-            { icon: BellRing, figure: "7 · 3 · 1", label: "Days' deadline reminders", note: "By email or WhatsApp" },
-          ]}
-        />
-      )}
-
       <JourneySteps
         heading={
           <>
-            From a busy week to <span className="text-[#20a66b]">applications done</span>
+            One and done: <span className="text-[#20a66b]">details in, application out</span>
           </>
         }
         steps={[
-          { title: "Add your website", body: "We read it and build your Business DNA in minutes. Check it once; it's reused for every application." },
-          { title: "See what fits, and how long", body: "Your matches arrive by email, each with an honest time to apply, so you start with the quick wins." },
-          { title: "We fill it in, you approve", body: "GrantsCopilot fills in the funder's forms from your Business DNA. You review and send." },
+          { title: "Add your details once", body: "Add your website. We read it and build your Business DNA in minutes. Check it once; it's reused for every application." },
+          { title: "We find your matches", body: "We pick the funding that fits, quickest first, with an honest time to apply for each. Nothing to search or check back on." },
+          { title: "We fill it in. Done.", body: "GrantsCopilot fills in the funder's forms from your Business DNA. You approve, and it's done." },
         ]}
       />
 

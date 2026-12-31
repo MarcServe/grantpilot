@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import Image from "next/image";
-import Link from "next/link";
-import { ArrowRight, ClipboardCheck, Landmark, Layers, ShieldCheck, Waypoints } from "lucide-react";
+import { Building2, ClipboardCheck, Headset, ShieldCheck, Waypoints } from "lucide-react";
+import { BOOK_CALL_HREF, ProofAside, type MiniProof } from "@/components/marketing/blocker-page-parts";
 import { MarketingShell } from "@/components/marketing/marketing-shell";
 import { SituationHelper } from "@/components/marketing/situation-helper";
 import { getBlockerCounts, type BlockerCounts } from "@/lib/blocker-counts";
@@ -35,14 +34,17 @@ async function loadCounts(): Promise<BlockerCounts | null> {
 export default async function NavigateComplexityPage() {
   const counts = await loadCounts();
 
-  const proof = counts
-    ? [
-        { icon: Layers, figure: n(counts.total), label: "Open UK funding options", note: "Checked and open to apply today" },
-        { icon: ShieldCheck, figure: n(counts.byCircumstance.poor_credit.total), label: "No credit check or personal guarantee", note: "Grants, not loans: nothing to repay" },
-        { icon: Waypoints, figure: n(counts.byCircumstance.no_match_funding.total), label: "Don't ask for match funding", note: "No money of your own required" },
-        { icon: Landmark, figure: n(counts.governmentBacked), label: "Backed by government or public bodies", note: "Innovate UK, councils, British Business Bank and more" },
-      ]
-    : [];
+  // The proof under the card: how many open options stay open in each situation, and a person to ask.
+  const tiles: MiniProof[] = [
+    ...(counts
+      ? [
+          { icon: ShieldCheck, figure: n(counts.byCircumstance.poor_credit.total), label: "For poor credit", note: "No credit check or personal guarantee" },
+          { icon: Waypoints, figure: n(counts.byCircumstance.no_match_funding.total), label: "No match funding required", note: "No money of your own to put in" },
+          { icon: Building2, figure: n(counts.byCircumstance.established_company.total), label: "For existing companies", note: "Not limited to new businesses" },
+        ]
+      : []),
+    { icon: Headset, figure: "1:1", label: "Help desk", note: "Stuck on a rule? Book a free call and we'll work it through", href: BOOK_CALL_HREF },
+  ];
 
   return (
     <MarketingShell>
@@ -64,40 +66,13 @@ export default async function NavigateComplexityPage() {
           </div>
         </div>
 
-        <div className="hidden min-w-0 lg:block">
-          <div className="sticky top-6 flex flex-col items-center rounded-3xl border border-[#d8e2f2] bg-white p-10 shadow-[0_20px_45px_rgba(7,26,58,0.06)]">
-            <Image src="/logogc.png" alt="" width={740} height={699} className="h-auto w-full max-w-md object-contain" priority />
-            <p className="mt-4 text-center text-lg font-bold">
-              Find it. Fill it. Fund it. <span className="text-[#20a66b]">On autopilot.</span>
-            </p>
-            <Link href="/how-it-works" className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#d8e2f2] px-5 py-2.5 text-sm font-bold hover:border-[#9db8e8]">
-              See how it works <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-          </div>
+        <div className="min-w-0">
+          <ProofAside label="What's open to you" tiles={tiles} cardLink={{ href: "/how-it-works", text: "See how it works" }} />
         </div>
       </section>
 
       {/* The funding plan appears here, full width, once the visitor runs the helper. */}
       <div id="situation-results" className="mx-auto max-w-[1480px] px-4 empty:hidden sm:px-6 lg:px-10 [&:not(:empty)]:mb-10" />
-
-      {proof.length > 0 && (
-        <section aria-label="What's open to you" className="mx-auto max-w-[1480px] px-4 sm:px-6 lg:px-10">
-          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {proof.map((item) => (
-              <li key={item.label} className="flex gap-3 rounded-2xl border border-[#d8e2f2] bg-white p-4 shadow-sm">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#eaf1ff] text-[#2167e8]">
-                  <item.icon className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-3xl font-black leading-tight tracking-tight text-[#2167e8]">{item.figure}</span>
-                  <span className="block font-bold">{item.label}</span>
-                  <span className="block text-sm text-slate-600">{item.note}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
 
       <section aria-labelledby="journey" className="mx-auto mt-14 max-w-[1480px] px-4 sm:px-6 lg:px-10">
         <h2 id="journey" className="text-center text-3xl font-black tracking-tight sm:text-4xl">

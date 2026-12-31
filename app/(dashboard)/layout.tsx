@@ -90,6 +90,7 @@ async function SidebarNavWithProfileStrength() {
       profileStrength={profileStrength}
       placement="sidebar"
       pendingOutcomes={await pendingOutcomeCount(orgId)}
+      workspaceId={orgId}
       clientsMode={clientsModeFor(user.memberships, await readAccountView(user.memberships))}
     />
   );
@@ -98,7 +99,7 @@ async function SidebarNavWithProfileStrength() {
 /** The phone menu, with the same outcome count as the sidebar. */
 async function HeaderNavWithOutcomeCount() {
   const { orgId, user } = await getActiveOrg();
-  return <DashboardNav profileStrength={0} placement="header" pendingOutcomes={await pendingOutcomeCount(orgId)} clientsMode={clientsModeFor(user.memberships, await readAccountView(user.memberships))} />;
+  return <DashboardNav profileStrength={0} placement="header" pendingOutcomes={await pendingOutcomeCount(orgId)} workspaceId={orgId} clientsMode={clientsModeFor(user.memberships, await readAccountView(user.memberships))} />;
 }
 
 export default function DashboardLayout({

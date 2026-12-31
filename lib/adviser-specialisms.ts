@@ -1,3 +1,4 @@
+import { parseBookingLink } from "@/lib/booking-links";
 /**
  * Adviser listings (no server imports, so client components can use it): the grant areas and regions an adviser, incubator or partner account helps with.
  * Businesses only ever see listings an admin has approved and that are accepting clients.
@@ -56,8 +57,8 @@ export function regionLabel(key: string): string {
   return ADVISER_REGIONS.find((r) => r.key === key)?.label ?? key;
 }
 
-export type ListingInput = { specialisms: unknown; regions: unknown; bio: unknown; acceptingClients: unknown };
-export type CleanListing = { specialisms: SpecialismKey[]; regions: RegionKey[]; bio: string | null; acceptingClients: boolean };
+export type ListingInput = { specialisms: unknown; regions: unknown; bio: unknown; acceptingClients: unknown; bookingUrl?: unknown };
+export type CleanListing = { specialisms: SpecialismKey[]; regions: RegionKey[]; bio: string | null; acceptingClients: boolean; bookingUrl: string | null };
 
 /** Check and tidy a listing as submitted. Returns the problem to show, or the clean listing. */
 export function cleanListing(input: ListingInput): { error: string } | { listing: CleanListing } {
@@ -69,9 +70,11 @@ export function cleanListing(input: ListingInput): { error: string } | { listing
   if (regions.length === 0) return { error: "Choose where you work." };
   if (bio.length < 40) return { error: "Write a short description of how you help (at least 40 characters)." };
   if (bio.length > MAX_BIO) return { error: `Keep your description under ${MAX_BIO} characters.` };
+  const booking = parseBookingLink(typeof input.bookingUrl === "string" ? input.bookingUrl : "");
+  if ("error" in booking) return { error: booking.error };
   // "Anywhere in the UK" already covers every region.
   const tidyRegions = regions.includes("uk") ? (["uk"] as RegionKey[]) : regions;
-  return { listing: { specialisms, regions: tidyRegions, bio, acceptingClients: input.acceptingClients !== false } };
+  return { listing: { specialisms, regions: tidyRegions, bio, acceptingClients: input.acceptingClients !== false, bookingUrl: booking.link?.url ?? null } };
 }
 
 /** The grant areas a grant falls in, from its title, sectors, type and summary. */
@@ -115,6 +118,8 @@ export type AdviserCard = {
   bio: string;
   specialisms: SpecialismKey[];
   regions: RegionKey[];
+  /** Their own booking or meeting link, already checked against the known hosts; null when none. */
+  bookingUrl: string | null;
 };
 
 /** Whether an adviser covers a place: "uk" advisers cover everywhere, and no filter matches all. */
@@ -149,6 +154,9 @@ export type OwnListing = {
   regions: RegionKey[];
   bio: string;
   acceptingClients: boolean;
+  bookingUrl: string;
+  /** False until migration 086 adds the booking link column. */
+  bookingSupported: boolean;
 };
 
 /**

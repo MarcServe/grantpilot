@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -82,23 +82,81 @@ function withClients(items: typeof primaryNavItems, mode: "none" | "clients" | "
   return mode === "adviser" ? [clients, ...renamed] : [renamed[0], clients, ...renamed.slice(1)];
 }
 
+/**
+ * The Outcome feedback badge works like a notification: opening the page marks today's count as
+ * seen, and the badge comes back only when more applications need an outcome than were seen.
+ * Kept in this browser (localStorage), so nothing is stored on our side.
+ */
+const OUTCOMES_SEEN_KEY = "grantscopilot.outcomes.seen";
+const OUTCOMES_SEEN_EVENT = "grantscopilot:outcomes-seen";
+
+/** Seen counts are per workspace, so switching workspace never hides another one's outcomes. */
+function seenKey(workspaceId: string): string {
+  return `${OUTCOMES_SEEN_KEY}.${workspaceId}`;
+}
+
+function readSeenOutcomes(workspaceId: string): number {
+  try {
+    return Number(window.localStorage.getItem(seenKey(workspaceId)) ?? 0) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+function subscribeSeenOutcomes(onChange: () => void): () => void {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(OUTCOMES_SEEN_EVENT, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(OUTCOMES_SEEN_EVENT, onChange);
+  };
+}
+
+function markOutcomesSeen(workspaceId: string, count: number) {
+  try {
+    if (readSeenOutcomes(workspaceId) === count) return;
+    window.localStorage.setItem(seenKey(workspaceId), String(count));
+    window.dispatchEvent(new Event(OUTCOMES_SEEN_EVENT));
+  } catch {
+    // Browser storage is optional: the badge just keeps showing.
+  }
+}
+
+/** How many to show on the badge: only those added since the page was last opened. */
+export function unseenOutcomes(pending: number, seen: number): number {
+  return Math.max(0, pending - seen);
+}
+
 function NavLinks({
   className,
   onLinkClick,
   compact = false,
-  pendingOutcomes = 0,
+  pendingOutcomes,
+  workspaceId,
   clientsMode = "none",
 }: {
   className?: string;
   onLinkClick?: () => void;
   compact?: boolean;
+  /** Undefined while it's still loading. */
   pendingOutcomes?: number;
+  workspaceId?: string;
   clientsMode?: "none" | "clients" | "adviser";
 }) {
   const pathname = usePathname();
   const currentPathname = pathname ?? "";
   const router = useRouter();
   const groups = [withClients(primaryNavItems, clientsMode), secondaryNavItems];
+  // On the server and the first paint, nothing counts as seen; the browser's record applies after.
+  const seenOutcomes = useSyncExternalStore(subscribeSeenOutcomes, () => (workspaceId ? readSeenOutcomes(workspaceId) : 0), () => 0);
+  const onOutcomesPage = isActive(currentPathname, "/applications/outcomes");
+  useEffect(() => {
+    // Only with a real count for a known workspace: the loading placeholder has neither, and must not
+    // overwrite what was seen. Opening the page sees them all; recording outcomes lowers the count.
+    if (!workspaceId || pendingOutcomes === undefined) return;
+    if (onOutcomesPage || pendingOutcomes < seenOutcomes) markOutcomesSeen(workspaceId, pendingOutcomes);
+  }, [workspaceId, onOutcomesPage, pendingOutcomes, seenOutcomes]);
+  const badgeCount = onOutcomesPage || pendingOutcomes === undefined ? 0 : unseenOutcomes(pendingOutcomes, seenOutcomes);
 
   return (
     <>
@@ -138,12 +196,12 @@ function NavLinks({
                 >
                   <Icon className="h-4.5 w-4.5 shrink-0" />
                   <span className="truncate">{item.label}</span>
-                  {item.href === "/applications/outcomes" && pendingOutcomes > 0 && (
+                  {item.href === "/applications/outcomes" && badgeCount > 0 && (
                     <span
                       className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-400 px-1.5 text-[11px] font-black text-[#071a3a]"
-                      aria-label={`${pendingOutcomes} ${pendingOutcomes === 1 ? "application needs" : "applications need"} an outcome`}
+                      aria-label={`${badgeCount} new ${badgeCount === 1 ? "application needs" : "applications need"} an outcome`}
                     >
-                      {pendingOutcomes}
+                      {badgeCount}
                     </span>
                   )}
                 </Link>
@@ -161,13 +219,16 @@ type DashboardNavPlacement = "sidebar" | "header";
 export function DashboardNav({
   profileStrength = 0,
   placement = "sidebar",
-  pendingOutcomes = 0,
+  pendingOutcomes,
+  workspaceId,
   clientsMode = "none",
 }: {
   profileStrength?: number;
   placement?: DashboardNavPlacement;
-  /** Submitted applications still waiting for the user to record a result. */
+  /** Submitted applications still waiting for the user to record a result; undefined while loading. */
   pendingOutcomes?: number;
+  /** The active workspace, so the badge's "seen" count is kept per workspace. */
+  workspaceId?: string;
   /** "adviser": an adviser account (Clients first); "clients": anyone else with clients. */
   clientsMode?: "none" | "clients" | "adviser";
 }) {
@@ -198,7 +259,7 @@ export function DashboardNav({
           </SheetHeader>
           {/* The sheet is full height, so the link list must scroll on short screens. */}
           <nav className="mt-6 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-6 [-webkit-overflow-scrolling:touch]">
-            <NavLinks compact onLinkClick={() => setOpen(false)} pendingOutcomes={pendingOutcomes} clientsMode={clientsMode} />
+            <NavLinks compact onLinkClick={() => setOpen(false)} pendingOutcomes={pendingOutcomes} workspaceId={workspaceId} clientsMode={clientsMode} />
           </nav>
         </SheetContent>
       </Sheet>
@@ -208,7 +269,7 @@ export function DashboardNav({
   return (
     <>
       <nav className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto [-webkit-overflow-scrolling:touch] pr-0.5">
-        <NavLinks pendingOutcomes={pendingOutcomes} clientsMode={clientsMode} />
+        <NavLinks pendingOutcomes={pendingOutcomes} workspaceId={workspaceId} clientsMode={clientsMode} />
       </nav>
 
       <Link

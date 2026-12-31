@@ -276,7 +276,7 @@ export default async function LandingPage() {
           <h2 id="holding-back-title" className="text-xl font-black text-[#071a3a] sm:text-2xl">What&apos;s holding you back?</h2>
           <div className="mt-3 grid gap-3 md:grid-cols-3">
             {[
-              { href: "/save-time", title: "No time to search and apply", body: "Matched every day, with the forms filled in for you." },
+              { href: "/save-time", title: "No time to search and apply", body: "Add your details once. We match you and fill in the forms." },
               { href: "/navigate-complexity", title: "A complex situation", body: "Poor credit, company age, no match funding or a past rejection." },
               { href: "/reduce-risk", title: "Worried about the risk", body: "No personal guarantee, government-backed, and a 1:1 adviser." },
             ].map((item) => (

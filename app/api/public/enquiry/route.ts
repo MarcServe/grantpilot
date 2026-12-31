@@ -7,12 +7,15 @@ export const dynamic = "force-dynamic";
 /**
  * POST /api/public/enquiry
  * The partner enquiry form (advisers, incubators, affiliates) and the "talk to an adviser" form
- * on the risk page. Sends the enquiry to the team by email; nothing is stored.
+ * on the risk page, plus "book a call", which sends only the business website before Calendly opens.
+ * Sends the enquiry to the team by email; nothing is stored.
  */
 const schema = z.object({
-  kind: z.enum(["partner", "adviser"]),
-  name: z.string().trim().min(2).max(120),
-  email: z.string().trim().email().max(200),
+  kind: z.enum(["partner", "adviser", "call"]),
+  // Required for partner and adviser enquiries; a "call" booking sends only the website (Calendly takes the rest).
+  name: z.string().trim().min(2).max(120).optional(),
+  email: z.string().trim().email().max(200).optional(),
+  businessWebsite: z.string().trim().url().max(300).optional(),
   organisation: z.string().trim().max(200).optional(),
   partnerType: z.string().trim().max(60).optional(),
   clientsPerMonth: z.string().trim().max(40).optional(),
@@ -44,23 +47,33 @@ export async function POST(req: Request) {
   const parsed = schema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ error: "Check your name and email, then try again." }, { status: 400 });
   const data = parsed.data;
+  if (data.kind === "call" ? !data.businessWebsite : !data.name || !data.email) {
+    return NextResponse.json({ error: data.kind === "call" ? "Enter your business website, then try again." : "Check your name and email, then try again." }, { status: 400 });
+  }
 
   const rows: Array<[string, string | undefined]> = [
     ["Name", data.name],
     ["Email", data.email],
+    ["Website", data.businessWebsite],
     ["Phone", data.phone],
     ["Organisation", data.organisation],
     ["Type", data.partnerType],
     ["Clients a month", data.clientsPerMonth],
     ["Message", data.message],
   ];
-  const html = `<h2>${data.kind === "partner" ? "New partner enquiry" : "Request for a 1:1 adviser call"}</h2><table cellpadding="6">${rows
+  const heading = data.kind === "partner" ? "New partner enquiry" : data.kind === "call" ? "Call booking started" : "Request for a 1:1 adviser call";
+  const html = `<h2>${heading}</h2><table cellpadding="6">${rows
     .filter(([, value]) => value)
     .map(([label, value]) => `<tr><td><strong>${label}</strong></td><td>${escape(String(value)).replace(/\n/g, "<br>")}</td></tr>`)
-    .join("")}</table><p>Sent from the GrantsCopilot website. Reply to ${escape(data.email)}.</p>`;
+    .join("")}</table><p>Sent from the GrantsCopilot website. ${data.email ? `Reply to ${escape(data.email)}.` : "They were sent to Calendly to pick a time; their booking arrives from Calendly."}</p>`;
 
   const to = process.env.ENQUIRY_EMAIL ?? "contact@bizboosters.co.uk";
-  const subject = data.kind === "partner" ? `Partner enquiry: ${data.organisation || data.name}` : `Adviser call request: ${data.name}`;
+  const subject =
+    data.kind === "partner"
+      ? `Partner enquiry: ${data.organisation || data.name}`
+      : data.kind === "call"
+        ? `Call booking started: ${data.businessWebsite}`
+        : `Adviser call request: ${data.name}`;
   const sent = await sendEmail(to, subject, html);
   if (!sent.success) {
     console.error("[PUBLIC_ENQUIRY]", sent.error);
